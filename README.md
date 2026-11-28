@@ -5,14 +5,14 @@
 Pick a system, scroll through the box art, press **A** to play. No keyboard, no settings menus —
 just your games, the way a console shows them.
 
-> **Status: 0.8.2 — early release.** Tested on Linux Mint 22.3 (Cinnamon, X11) with Xbox-style and
-> PlayStation controllers. It hasn't been tried on other
-> setups yet, so expect rough edges and please [report them](CONTRIBUTING.md).
+> **Status: 1.0.0-rc.1 — release candidate.** Tested on Linux Mint 22.3 (Cinnamon, X11) with Xbox-style and
+> PlayStation controllers; the AppImage is being tried on other computers before 1.0. Expect rough edges
+> and please [report them](CONTRIBUTING.md).
 >
-> Insert Coin currently needs a working RetroArch setup: it starts from RetroArch's playlists. Since
-> 0.4.0 it can also play games itself (**Built-in player**, beta; N64 too since 0.8),
-> and since 0.6 it can keep its own copies of the cores, BIOS files and box art — steps towards a
-> standalone version that sets everything up for you.
+> Insert Coin no longer needs RetroArch: the [AppImage](#the-appimage-no-retroarch-or-python-needed) sets
+> everything up from your game folders (emulator cores, game databases, BIOS check, box art) and plays the
+> games in its own **built-in player**. With RetroArch installed it can still show RetroArch's playlists and
+> open games in RetroArch.
 
 ![Insert Coin's game screen: a box-art carousel over a blurred in-game snapshot, with the title screen in a side panel](docs/screenshots/games.png)
 

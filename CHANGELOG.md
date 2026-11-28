@@ -4,6 +4,33 @@ All notable changes to Insert Coin. Versions follow [semantic versioning](https:
 before 1.0, minor versions add features and patch versions fix bugs.
 Each version is also a [GitHub Release](https://github.com/Madmartigan1/insert-coin/releases).
 
+## [1.0.0-rc.1] — 2026-11-28 (release candidate)
+
+A test build of 1.0, for trying the AppImage on other computers before the release.
+
+### Added
+- **The AppImage.** One file, `Insert-Coin-<version>-x86_64.AppImage`, with everything Insert Coin needs to
+  run: no RetroArch, Python or other installs. On its first start it adds itself to the applications menu
+  and puts an `insert-coin` command on your path; every command-line option works the same through it.
+- **Setup on the controller.** When there are no games yet, Insert Coin sets itself up: it finds the
+  folders with game files (home folder, plugged-in drives, disks under `/mnt`), you tick the ones to use or
+  choose another folder in a folder browser, then it gets the game databases, the emulator cores and BIOS
+  files, adds the games the databases recognise straight away and asks before downloading box art. Games
+  that need a test start carry on in the background while you play. **B** on the last page goes back to add
+  a forgotten folder; **Find games** in the B menu runs it again. `insert-coin --setup` does the same in a
+  terminal.
+- **Start on login**: the setup asks once (off unless you say yes); `insert-coin --autostart on|off`
+  changes it.
+- **Download box art** in the B menu, and `insert-coin --art`: says what's missing and how much, and
+  downloads it in the background.
+- **Search finds words in a version's brackets** too ("hack", "beta", a hack's name), apart from regions
+  and languages, and lists that version itself.
+
+### Changed
+- Box art comes from the libretro-thumbnails repositories on GitHub when the thumbnail server doesn't
+  answer, and checking what's missing takes about a second instead of minutes.
+- The scanner follows linked folders, and finds 7-Zip under any of its names.
+
 ## [0.8.2] — 2026-11-25
 
 ### Added
