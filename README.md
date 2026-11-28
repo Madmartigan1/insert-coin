@@ -106,7 +106,7 @@ vice versa.
 | **Home** — every system, plus Search, Favorites and Recently Played | **Favorites** — press Y on any game |
 | ![The Versions list: one game in five versions, the best one first](docs/screenshots/versions.png) | ![The built-in player's pause menu: Resume, Save state, Load state, Picture, Controls, Quit game](docs/screenshots/game_menu.png) |
 | **Versions** — X on a game with more than one | **Game menu** — Select + Start in the built-in player |
-| ![The built-in player's Controls screen: each game button with the controller button that does it](docs/screenshots/game_controls.png) | ![The menu: Resume, Sound, Player, Games, Library, Find games, Set up controller, Exit Insert Coin](docs/screenshots/menu.png) |
+| ![The built-in player's Controls screen: each game button with the controller button that does it](docs/screenshots/game_controls.png) | ![The menu: Resume, Sound, Player, Games, Library, Find games, Download box art, Set up controller, Exit Insert Coin](docs/screenshots/menu.png) |
 | **Controls** — this game's buttons, in the built-in player | **Menu** — B on the home screen |
 | ![Search: an on-screen keyboard, with the matching games listed as you type](docs/screenshots/search.png) | ![Controller set-up: press the button you want for each action](docs/screenshots/controller_setup.png) |
 | **Search** — R3, or the Search tile on the home screen | **Controller set-up** — for pads that aren't recognised |
@@ -152,6 +152,7 @@ back to the keyboard.
 | **Games: One per game / Show all** | Group copies and versions of a game into one entry, or list every ROM |
 | **Library: RetroArch / Insert Coin (beta)** | Where the list of games comes from: RetroArch's playlists, or Insert Coin's own library. The first time you choose Insert Coin, it copies your RetroArch playlists into its own library (a second or so); after that it reads its own copy. Same games, versions and box art either way. Insert Coin's library keeps its own Favorites and Recently Played too (copied from RetroArch's the first time), and every change is also written to RetroArch's, so switching back shows the same lists. If Insert Coin's library can't be read, it shows RetroArch's playlists and says so. Without RetroArch, Insert Coin's own library is used (see [Without RetroArch](#without-retroarch)) |
 | **Find games** | Run the setup again: look for folders with games and add what's new (see [Setting up](#setting-up-first-run)) |
+| **Download box art** | Ask the art server what's missing for your games, say how much (*N pictures, about X MB*) and, if you say yes, download it in the background while you play |
 | **Set up controller** | Redo the button set-up for an unrecognised pad |
 | **Exit Insert Coin** | Close Insert Coin |
 
@@ -443,6 +444,8 @@ cp ~/.local/share/applications/insert-coin.desktop ~/.config/autostart/
 
 ## Getting artwork: `sync_thumbnails.py`
 
+The easy way: **Download box art** in the B menu, or `insert-coin --art`. Both run the script below.
+
 Insert Coin keeps box art in its own folder, `~/.local/share/insert-coin/thumbnails/`, and also reads
 RetroArch's thumbnails folder: a game's picture is taken from Insert Coin's folder first, then from
 RetroArch's. `sync_thumbnails.py` fills in whatever is missing for
@@ -488,6 +491,7 @@ Start **Insert Coin** from your applications menu, or run:
 | `--setup [FOLDER]` | Set up Insert Coin in the terminal: find the folders with your games (or use the ones named), get the databases, cores and BIOS files, build the library and offer box art; see [Setting up](#setting-up-first-run) |
 | `--shot DIR` | Render sample screens to PNG files in `DIR` and exit — no display needed (for testing) |
 | `--bios` | Check the BIOS files the built-in player's cores can use, and give Insert Coin its own BIOS folder (a copy of RetroArch's); see below |
+| `--art` | Download the box art your games are missing: says how much first and asks (the B menu's *Download box art* in the terminal) |
 | `--copy-art` | Copy RetroArch's box art into Insert Coin's own art folder and check every picture and every game; see [Copying RetroArch's art](#copying-retroarchs-art---copy-art) |
 | `--cores` | Copy the built-in player's emulator cores into Insert Coin's own folder (downloading any RetroArch doesn't have); see below |
 | `--databases` | Download the game databases (which game a file is, its year and publisher) into Insert Coin's own folder; see [Insert Coin's own game databases](#insert-coins-own-game-databases) |
@@ -531,7 +535,7 @@ When Insert Coin starts with no games, it sets itself up, all on the controller:
    among your games are picked up too: only known good ones, never replacing one). Then it scans the folders
    and adds every game the databases recognise by checksum, straight away.
 3. **Box art:** it asks the art server what it has for your games and asks before downloading (*N pictures,
-   about X MB*).
+   about X MB*). Said no? **Download box art** in the B menu (or `insert-coin --art`) asks again any time.
 4. **Ready.** The games that need a test start (unrecognised files, arcade sets) are tested in the background
    while you play; the home screen shows how far it has got, and they appear when it's done. Box art downloads
    in the background too. Closing Insert Coin doesn't stop it. Forgot a folder? **B** goes back to the folder

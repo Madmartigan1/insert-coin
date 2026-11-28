@@ -219,7 +219,28 @@ def art_estimate():
 
 def get_art(out=None):
     """Download the missing pictures (sync_thumbnails.py). Returns its exit code."""
-    return subprocess.run([sys.executable, f"{HERE}/sync_thumbnails.py"], stdout=out, stderr=subprocess.STDOUT).returncode
+    return subprocess.run([sys.executable, f"{HERE}/sync_thumbnails.py", "--quiet"], stdout=out, stderr=subprocess.STDOUT).returncode
+
+
+def amount(pics, mb):
+    """'1 picture, under 1 MB' / '37 pictures, about 3 MB'."""
+    return f"{pics:,} picture{'' if pics == 1 else 's'}, " + (f"about {mb:,} MB" if mb >= 1 else "under 1 MB")
+
+
+def ask_art(ask=input):
+    """In the terminal: how much box art is missing, and download it if the player says yes."""
+    try:
+        print("Asking the box-art server what it has for your games...")
+        pics, mb = art_estimate()
+    except Exception as e:
+        print(f"Box art: couldn't reach the art server ({e}). Try again later: insert-coin --art"); return
+    if not pics: print("Every game that has box art on the server already has it."); return
+    if ask(f"Download box art: {amount(pics, mb)}? [y/N] ").strip().lower() in ("y", "yes"): get_art()
+
+
+def terminal_art(ask=input):
+    """insert-coin --art: download the box art that's missing (for example after saying no during the setup)."""
+    print("Insert Coin box art\n"); ask_art(ask); return 0
 
 
 # ---------------------------------------------------------------- 4. the background run
@@ -262,15 +283,17 @@ def finish(folders, art=False, out=None):
     from insertcoin import adding
     from insertcoin.scanner import scan
     base = dict(pid=os.getpid(), art=art, started=time.time())
-    write_status(**base, phase="tests", n=0, total=0)
+    write_status(**base, phase="tests" if folders else "art", n=0, total=0)
     art_job = None
     if art:                                  # network while the test starts use the processors
         art_job = threading.Thread(target=get_art, args=(out,), daemon=True); art_job.start()
     last = [0.0]
     def progress(n, t):
         if time.time() - last[0] > 1 or n == t: last[0] = time.time(); write_status(**base, phase="tests", n=n, total=t)
-    report = scan(roots=folders)                                    # cached: only the folder listing
-    result = adding.add_found(report, progress=progress)
+    result = {"added": {}, "not_added": []}                         # no folders: box art only (the B menu)
+    if folders:
+        report = scan(roots=folders)                                # cached: only the folder listing
+        result = adding.add_found(report, progress=progress)
     added = sum(result["added"].values())
     if art_job:
         write_status(**base, phase="art", n=0, total=0, added=added)
@@ -340,14 +363,6 @@ def terminal(folders, ask=input, interactive=None):
         print(f"\nTest-starting {n:,} more games (60 seconds of game time each, no window or sound)...")
         result = adding.add_found(report, progress=lambda a, t: line.show(f"  {a:,} of {t:,}..."))
         line.clear(); print(adding.summary(result))
-    if interactive:
-        try:
-            print("\nAsking the box-art server what it has for your games...")
-            pics, mb = art_estimate()
-            if pics and ask(f"Download box art: {pics:,} pictures, about {mb:,} MB? [y/N] ").strip().lower() in ("y", "yes"):
-                get_art()
-            elif not pics: print("Every game that has box art on the server already has it.")
-        except Exception as e:
-            print(f"Box art: couldn't reach the art server ({e}). Later: python3 sync_thumbnails.py")
+    if interactive: print(); ask_art(ask)
     print("\nDone. Start Insert Coin to play.")
     return 0

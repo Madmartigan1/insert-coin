@@ -140,12 +140,40 @@ class Background(unittest.TestCase):
         self.assertTrue(setup.running({"phase": "tests", "pid": os.getpid()}))
         self.assertFalse(setup.running({"phase": "tests", "pid": 0x7ffffff0}))           # it stopped (closed, crashed)
 
+    def test_box_art_only(self):
+        arts = []
+        with mock.patch("insertcoin.scanner.scan", side_effect=AssertionError("no folders: nothing to scan")), \
+             mock.patch.object(adding, "add_found", side_effect=AssertionError("nothing to test-start")), \
+             mock.patch.object(setup, "get_art", lambda out=None: arts.append(1) or 0):
+            setup.finish([], art=True)
+        st = setup.read_status()
+        self.assertEqual((st["phase"], st["added"], st["art"]), ("done", 0, True))
+        self.assertGreaterEqual(len(arts), 1)
+
 
 class Options(unittest.TestCase):
     def test_setup_takes_folders(self):
         self.assertIsNone(check_options(["--setup"]))
         self.assertIsNone(check_options(["--setup", S.TMP]))
         self.assertIn("no such folder", check_options(["--setup", f"{S.TMP}/nothing"])[0])
+
+    def test_art_on_its_own(self):
+        self.assertIsNone(check_options(["--art"]))
+        self.assertIn("--art", check_options(["--help"])[0])
+
+    def test_how_much_art(self):
+        self.assertEqual(setup.amount(1, 0), "1 picture, under 1 MB")
+        self.assertEqual(setup.amount(1_234, 160), "1,234 pictures, about 160 MB")
+
+    def test_art_in_the_terminal(self):
+        got = []
+        with mock.patch.object(setup, "art_estimate", lambda: (40, 5)), \
+             mock.patch.object(setup, "get_art", lambda out=None: got.append(1) or 0), redirect_stdout(io.StringIO()) as out:
+            setup.terminal_art(ask=lambda q: "n"); self.assertEqual(got, [])              # no: nothing downloaded
+            setup.terminal_art(ask=lambda q: "y"); self.assertEqual(got, [1])
+        with mock.patch.object(setup, "art_estimate", lambda: (0, 0)), redirect_stdout(io.StringIO()) as out:
+            setup.terminal_art(ask=lambda q: self.fail("nothing to ask"))
+        self.assertIn("already has it", out.getvalue())
 
 
 class Terminal(unittest.TestCase):
@@ -328,6 +356,34 @@ class PadScreens(unittest.TestCase):
         self.assertEqual((app.screen_mode, app.fr["from_menu"]), ("firstrun", True))
         self.press("b")
         self.assertEqual(app.screen_mode, "systems")                                   # B goes back, not out
+
+    def test_the_menu_downloads_box_art(self):
+        app = self.app; started = []
+        S.write(paths.LIBRARY, {"version": 1, "systems": [{"name": NES, "default_core": S.core("mesen_libretro.so"),
+                "games": [{"label": "Star Pilot (USA)", "path": S.rom("nes/Star Pilot (USA).nes"), "core": None, "db": f"{NES}.lpl"}]}]})
+        app.reload_library()
+        def menu():
+            app.screen_mode = "quit"; app.quit_sel = app.POWER_MENU.index("Download box art"); self.press("a")
+        with mock.patch.object(setup, "art_estimate", lambda: (40, 5)), \
+             mock.patch.object(setup, "start_background", lambda f, art=False: started.append((f, art))):
+            menu(); self.assertEqual((app.screen_mode, app.fr["page"]), ("firstrun", "art"))
+            self.press("b"); self.assertEqual((app.screen_mode, started), ("systems", []))   # not now
+            menu(); self.press("a")
+        self.assertEqual((app.screen_mode, started), ("systems", [([], True)]))
+        with mock.patch.object(setup, "art_estimate", lambda: (0, 0)):
+            menu()
+        self.assertEqual(app.screen_mode, "systems")                                       # nothing missing: says so
+        with mock.patch.object(setup, "art_estimate", side_effect=OSError("no network")):
+            menu()
+        self.assertEqual(app.screen_mode, "systems")
+        with mock.patch.object(setup, "read_status", lambda: {"phase": "art", "pid": os.getpid()}):
+            menu()
+        self.assertEqual(app.screen_mode, "systems")                                       # one at a time
+        setup.write_status(phase="done", art=True, added=0)
+        with mock.patch.object(app, "say") as said:
+            app._bg_next = 0; app.poll_background()
+        said.assert_called_with("Box art downloaded", 4.0)
+
 
 
 if __name__ == "__main__":

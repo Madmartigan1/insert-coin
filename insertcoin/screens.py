@@ -283,7 +283,7 @@ class Screens:
                 f"Player: {'Built-in (beta)' if self.settings.get('engine') else 'RetroArch'}",
                 f"Games: {'One per game' if self.settings['one_per_game'] else 'Show all'}",
                 f"Library: {'Insert Coin (beta)' if self.settings.get('library') == 'insertcoin' else 'RetroArch'}",
-                "Find games", "Set up controller", "Exit Insert Coin")
+                "Find games", "Download box art", "Set up controller", "Exit Insert Coin")
 
     def draw_quit(self):
         self.draw_systems(hints=False)

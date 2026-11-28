@@ -4,8 +4,9 @@ and for the games in Insert Coin's own library (library.json: e.g. games added b
 New pictures go into Insert Coin's own art folder (~/.local/share/insert-coin/thumbnails/); a game
 counts as having a picture when either that folder or RetroArch's has it.
 
-Usage:  python3 sync_thumbnails.py --dry   # show what would be downloaded
-        python3 sync_thumbnails.py         # download
+Usage:  python3 sync_thumbnails.py --dry     # show what would be downloaded, per system
+        python3 sync_thumbnails.py           # download (the table, then a progress line and the result)
+        python3 sync_thumbnails.py --quiet   # download without the table (insert-coin --art uses this)
 
 Looks up each playlist entry's label on thumbnails.libretro.com: exact name first,
 then a fuzzy match ignoring (tags)/[tags]/punctuation, preferring the same region.
@@ -24,7 +25,7 @@ BASE = "https://thumbnails.libretro.com"; TYPES = ["Named_Boxarts", "Named_Snaps
 GH_API = "https://api.github.com/repos/libretro-thumbnails/{repo}/git/trees/master?recursive=1"
 GH_RAW = "https://raw.githubusercontent.com/libretro-thumbnails/{repo}/master/{t}/{name}.png"
 SOURCE = {}                                           # (system, type) -> "server" or "github": where its pictures come from
-DRY = "--dry" in sys.argv
+DRY = "--dry" in sys.argv; QUIET = "--quiet" in sys.argv and not DRY
 os.makedirs(f"{S}/idx", exist_ok=True)
 def get(url):
     req = urllib.request.Request(url, headers={"User-Agent": "retroarch-thumb-sync"})
@@ -36,12 +37,17 @@ def key(s):
     s = re.sub(r"\bthe\b", " ", s)
     return re.sub(r"[^a-z0-9]", "", s)
 UNIT = {"K": 1e3, "M": 1e6, "G": 1e9}
+INDEXES = {}                                          # (system, type) -> its file list, read once per run
 def index(system, t):
+    if (system, t) not in INDEXES: INDEXES[(system, t)] = read_index(system, t)
+    return INDEXES[(system, t)]
+def read_index(system, t):
     cache = f"{S}/idx/{sanitize(system)}__{t}.json"
-    if os.path.exists(cache) and time.time() - os.path.getmtime(cache) < 7 * 86400:
-        got = json.load(open(cache))
-        if set(got) == {"source", "files"}: SOURCE[(system, t)] = got["source"]; return got["files"]
-        SOURCE[(system, t)] = "server"; return got                     # a list saved before 0.8.3: the server's
+    if os.path.exists(cache):
+        got = json.load(open(cache)); age = time.time() - os.path.getmtime(cache)
+        files = got["files"] if set(got) == {"source", "files"} else got           # a flat list: saved before 0.8.3
+        if age < (7 if files else 1) * 86400:                                    # nothing there: ask again tomorrow
+            SOURCE[(system, t)] = got["source"] if files is not got else "server"; return files
     out = {}
     try:
         page = get(f"{BASE}/{urllib.parse.quote(system)}/{t}/").decode("utf-8", "replace")
@@ -53,7 +59,7 @@ def index(system, t):
     if not out:                                       # the server didn't answer: GitHub has the same pictures
         out, source = github_index(system, t), "github"
     SOURCE[(system, t)] = source
-    if out: json.dump({"source": source, "files": out}, open(cache, "w"))
+    json.dump({"source": source, "files": out}, open(cache, "w"))
     return out
 def github_index(system, t):
     """{picture name: bytes} for one system and type from the libretro-thumbnails repository on GitHub (the whole
@@ -115,8 +121,8 @@ for db, label in games():
         else: st["none"] += 1; continue
         if any(j[1] == local for j in jobs): continue
         st["bytes"] += idx[src]; jobs.append((picture_url(system, t, src), local))
-for k, v in stats.items(): print(f"{k:50} have {v['have']:5}  exact {v['exact']:5}  fuzzy {v['fuzzy']:5}  not-on-server {v['none']:5}  ~{v['bytes']/1e6:.0f} MB")
-print("TOTAL downloads:", len(jobs), f"~{sum(v['bytes'] for v in stats.values())/1e6:.0f} MB")
+for k, v in (() if QUIET else stats.items()): print(f"{k:50} have {v['have']:5}  exact {v['exact']:5}  fuzzy {v['fuzzy']:5}  not-on-server {v['none']:5}  ~{v['bytes']/1e6:.0f} MB")
+if not QUIET: print("TOTAL downloads:", len(jobs), f"~{sum(v['bytes'] for v in stats.values())/1e6:.0f} MB")
 if DRY: sys.exit()
 def dl(j):
     url, local = j
@@ -125,12 +131,19 @@ def dl(j):
         if not data.startswith(b"\x89PNG") and len(data) < 400 and data.strip().endswith(b".png") and "githubusercontent" in url:
             target = data.decode("utf-8", "replace").strip()           # a link in the repository: the same picture
             data = get(urllib.parse.urljoin(url, urllib.parse.quote(target)))
-        if not data.startswith(b"\x89PNG"): return "notpng"
+        if not data.startswith((b"\x89PNG", b"\xff\xd8\xff")): return "notpng"   # a few repository pictures are JPEGs
         tmp = local + ".part"; open(tmp, "wb").write(data); os.replace(tmp, local); return "ok"
     except Exception as e: return "err"
 res = {}
+tty = sys.stdout.isatty()
 with cf.ThreadPoolExecutor(6) as ex:
-    for i, r in enumerate(ex.map(dl, jobs)):
+    for i, r in enumerate(ex.map(dl, jobs), 1):
         res[r] = res.get(r, 0) + 1
-        if i % 500 == 0: print(i, res, flush=True)
-print("done", res)
+        if tty: print(f"\r  {i:,} of {len(jobs):,} pictures...", end="", flush=True)
+        elif i % 500 == 0: print(f"  {i:,} of {len(jobs):,} pictures", flush=True)   # a log: a line now and then
+if tty and jobs: print("\r" + " " * 40 + "\r", end="")
+def pictures(n): return f"{n:,} picture" + ("" if n == 1 else "s")
+lines = [f"Downloaded {pictures(res.get('ok', 0))}." if jobs else "Nothing to download: every game the server has pictures for has them."]
+if res.get("notpng"): lines.append(f"{pictures(res['notpng'])} couldn't be used (the server sent something that isn't a picture).")
+if res.get("err"): lines.append(f"{pictures(res['err'])} couldn't be downloaded (no answer or an error); they're tried again next time.")
+print(" ".join(lines))

@@ -146,6 +146,7 @@ class App(Pads, Launcher, Screens, FirstRun):
             elif choice.startswith("Games"): self.toggle_grouping()
             elif choice.startswith("Library"): self.toggle_library()
             elif choice == "Find games": self.sfx.play("select"); self.start_firstrun(from_menu=True)
+            elif choice == "Download box art": self.sfx.play("select"); self.start_art_check()
             else: self.sfx.play("select"); self.setup_from_menu()
 
     def toggle_grouping(self):
@@ -438,12 +439,13 @@ Options:
   --cores                copy the built-in player's emulator cores into Insert Coin's own folder
   --databases            download the game databases (which game a file is, its year and publisher)
   --bios                 check the BIOS files (and give Insert Coin its own BIOS folder, copied from RetroArch's)
+  --art                  download the box art your games are missing (asks first, says how much)
   --copy-art             copy RetroArch's box art into Insert Coin's own art folder, and check every picture
   --shot DIR             render sample screens to PNG files and exit (no display needed)
   --help, -h             show this help
 
 More: https://github.com/Madmartigan1/insert-coin#usage"""
-OPTIONS = {"--windowed", "--setup", "--finish-setup", "--scan", "--add", "--retry", "--cores", "--databases", "--bios", "--copy-art", "--shot", "--help", "-h"}
+OPTIONS = {"--windowed", "--setup", "--finish-setup", "--scan", "--add", "--retry", "--cores", "--databases", "--bios", "--art", "--copy-art", "--shot", "--help", "-h"}
 
 
 def check_options(a):
@@ -494,6 +496,9 @@ def main():
     if "--setup" in a:                   # the whole setup in the terminal
         from insertcoin import setup
         raise SystemExit(setup.terminal(folders))
+    if "--art" in a:                     # the box art that's missing
+        from insertcoin import setup
+        raise SystemExit(setup.terminal_art())
     if "--finish-setup" in a:            # the setup's background run (started by the pad setup; not for typing)
         from insertcoin import setup
         setup.finish(folders, art=os.environ.get("INSERT_COIN_SETUP_ART") == "1", out=sys.stdout)

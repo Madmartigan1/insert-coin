@@ -1,6 +1,7 @@
 """First-run setup on the pad (1.0 step 3): the screens. The work itself is in setup.py, shared with
 `insert-coin --setup`, and runs in a thread so the screen keeps moving.
 
+  B menu "Download box art": artcheck -> art (only that question) -> back home, the download in the background
   welcome -> looking -> folders (or nofolders) -> working -> art (if the art server has pictures) -> done
                                        ^-------------------------- B on done (a folder forgotten) -----'
                           folders / nofolders -> browse (choose a folder by hand) -> folders
@@ -49,6 +50,21 @@ class FirstRun:
         else: fr["found"].append((folder, n, True)); k = len(fr["found"]) - 1
         fr["pick"].add(k); fr["sel"] = k; fr["page"] = "folders"
         log.info("Setup: folder chosen by hand: %s (%d game files)", folder, n)
+
+    # -- box art on its own (B menu)
+    def start_art_check(self):
+        if setup.running(setup.read_status()):
+            self.screen_mode = "systems"; self.say("Games or box art are already being got ready in the background"); return
+        self.start_firstrun(from_menu=True)
+        self.fr.update(page="artcheck", art_only=True); self._thread(self._art_check)
+
+    def _art_check(self):
+        fr = self.fr
+        try: fr["art"] = setup.art_estimate()
+        except Exception as e:
+            log.warning("Box art: %s", e); self.screen_mode = "systems"; self.err(f"Couldn't reach the art server: {e}"); return
+        if fr["art"][0]: fr["page"] = "art"
+        else: self.screen_mode = "systems"; self.say("All the box art the server has for your games is already here")
 
     # -- choosing a folder by hand
     def open_browser(self):
@@ -102,7 +118,7 @@ class FirstRun:
             p("asking the art server what it has")
             fr["art"] = setup.art_estimate()
             pics, mb = fr["art"]
-            return True, f"{pics:,} pictures available (about {mb:,} MB)" if pics else "nothing to download"
+            return True, f"{setup.amount(pics, mb)} to download" if pics else "nothing to download"
         step("art", art)
         fr["page"] = "art" if fr["art"] and fr["art"][0] else "done"
 
@@ -148,6 +164,14 @@ class FirstRun:
                 log.info("Setup: folders chosen: %s", ", ".join(fr["folders"]))
                 fr["page"] = "working"; self.sfx.play("select"); self._thread(self._work)
             elif act == "b": fr["page"] = "welcome"; self.sfx.play("back")
+        elif page == "art" and fr.get("art_only"):
+            if act in ("a", "go"):
+                try:
+                    setup.start_background([], art=True)
+                    self.say("Box art is downloading in the background")
+                except Exception as e: log.exception("Box art: background run"); self.err(f"Couldn't start the download: {e}")
+                self.screen_mode = "systems"; self.sfx.play("select")
+            elif act == "b": self.leave_firstrun()
         elif page == "art":
             if act in ("a", "go", "b"):
                 fr["want_art"] = act != "b"; fr["page"] = "done"; self.sfx.play("select" if act != "b" else "back")
@@ -193,6 +217,7 @@ class FirstRun:
             if st.get("added"):
                 self.reload_library()
                 self.say(f"{st['added']:,} more games added (they passed their test start)", 5.0)
+            elif st.get("art"): self.say("Box art downloaded", 4.0)
 
     def draw_background_note(self):
         st = getattr(self, "bg", None)
@@ -218,6 +243,9 @@ class FirstRun:
             mid("you choose which folders to use. Then it gets the game databases, the emulators", 494)
             mid("and BIOS files, and builds your library.", 548)
             self.draw_hints([("a", "Start"), ("b", back)])
+        elif page == "artcheck":
+            self.draw_header("Box art", "Download box art")
+            mid("Asking the art server what it has for your games…", 420, 44, (255, 255, 255), True)
         elif page == "looking":
             self.draw_header("Finding your games", "Set up")
             mid("Looking for game files…", 420, 44, (255, 255, 255), True)
@@ -278,9 +306,9 @@ class FirstRun:
                 if sub: text(self.screen, self.fonts(26), sub, (382, y + 46), (190, 195, 210), maxw=1300)
         elif page == "art":
             pics, mb = fr["art"]
-            self.draw_header("Box art", "Set up")
+            self.draw_header("Box art", "Download box art" if fr.get("art_only") else "Set up")
             mid("Download box art for your games?", 380, 44, (255, 255, 255), True)
-            mid(f"{pics:,} pictures, about {mb:,} MB. They download in the background while you play.", 470)
+            mid(f"{setup.amount(pics, mb)}. They download in the background while you play.", 470)
             self.draw_hints([("a", "Download"), ("b", "Not now")])
         elif page == "done":
             self.draw_header("Ready", "Set up")
