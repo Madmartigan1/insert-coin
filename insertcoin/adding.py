@@ -20,8 +20,8 @@ the built-in player can't run are listed there as "not tested" (none since 0.8, 
 size and time (and the cores tried), so running it again only tests what is new or changed. With retry, the
 games left out for a black screen are started again, up to RETRY_STARTS times each, and added if one start
 shows something."""
-import os, shutil, subprocess, sys, tempfile, time
-from concurrent.futures import ThreadPoolExecutor
+import copy, os, shutil, subprocess, sys, tempfile, time
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from paths import APPDIR, CACHE, CORES_DIR, HERE, LIBRARY, RA, SYSTEM
 from insertcoin.coreinstall import own_core
 from insertcoin.cores import DEFAULT_CORE, core_file, is_builtin
@@ -38,6 +38,7 @@ FRAMES = 3600                                                           # 60 sec
 PRESSES = ("start@300-306", "a@900-906", "b@1500-1506", "start@2100-2106", "a@2700-2706", "b@3300-3306")
 TIMEOUT = 180                                                           # seconds of real time for one test start
 RETRY_STARTS = 6                                                        # starts per core for a black-screen game, with retry
+CHECKPOINT = 120                                                        # seconds: games that passed so far are saved this often
 # arcade sets: the playlist's own core first, then the other arcade cores (a set may only run in one of them)
 ARCADE_CORES = {"MAME 2003-Plus": ("mame2003_plus_libretro.so", "mame2003_libretro.so", "fbneo_libretro.so",
                                    "fbalpha2012_cps3_libretro.so"),
@@ -149,10 +150,38 @@ def sandbox():
     return tmp, env
 
 
-def add_found(report, starter=test_start, workers=None, progress=None, retry=False, trust=False):
+def stamp(path):
+    """A file's size and time: a test result stands while they stay the same."""
+    try: st = os.stat(split_archive(path)[0]); return [st.st_size, int(st.st_mtime)]
+    except OSError: return None
+
+
+def still_good(k, sy, path, defaults):
+    """Does an earlier test result stand? Same file, same cores tried, same rules."""
+    return bool(k and k.get("file") == stamp(path) and same_tries(k, cores_to_try(sy, defaults)) and k.get("rules") == RULES
+                and not false_pass(k, path))
+
+
+def untested(report):
+    """How many of the report's games a run would really test-start now: those not in the library whose earlier
+    result doesn't stand. A game that failed before, with nothing changed since, isn't counted."""
+    doc = read_json(LIBRARY) if os.path.exists(LIBRARY) else None
+    systems = doc.get("systems", []) if isinstance(doc, dict) else []
+    have = {g["path"] for s in systems for g in s.get("games", [])}
+    defaults = {s["name"]: s.get("default_core") for s in systems}
+    old = read_json(RESULTS) or {}
+    known = old.get("games", {}) if old.get("version") == VERSION else {}
+    return sum(1 for sy, path, _ in candidates(report)
+               if path not in have and not still_good(known.get(path), sy, path, defaults))
+
+
+def add_found(report, starter=test_start, workers=None, progress=None, retry=False, trust=False, saved=None):
     """Test-start every candidate in the report, add those that start to library.json, list the rest. With retry,
     games left out earlier for a black screen get up to RETRY_STARTS starts per core. trust = recognised console
     games go straight in even though the library has games (the setup that made it is adding another folder).
+    Every CHECKPOINT seconds the games that passed so far go into library.json (and the results into the cache),
+    so a long run shows its games as it goes and one cut short (a restart) carries on from there; saved(n) is
+    then told how many have been added so far.
     Returns a summary: {"added": {system: n}, "not_added": [...], "tested": n, "retried": n, "backup": path or None}."""
     t0 = time.time()
     if not os.path.exists(LIBRARY):
@@ -169,22 +198,15 @@ def add_found(report, starter=test_start, workers=None, progress=None, retry=Fal
 
     old = read_json(RESULTS) or {}
     known = old.get("games", {}) if old.get("version") == VERSION else {}
-    def stamp(path):
-        try: st = os.stat(split_archive(path)[0]); return [st.st_size, int(st.st_mtime)]
-        except OSError: return None
 
-    def still_good(sy, path):                       # tested before: same file, same cores, same rules
-        k = known.get(path)
-        return (k and k.get("file") == stamp(path) and same_tries(k, cores_to_try(sy, defaults)) and k.get("rules") == RULES
-                and not false_pass(k, path))
     def was_black(k):                                # left out because a core showed only a black screen
         return not k["passed"] and (k.get("black") or k.get("why", "").startswith("black"))
     results, jobs, retried = {}, [], set()
     for sy, path, label in todo:
-        if still_good(sy, path) and not (retry and was_black(known[path])): results[path] = known[path]
+        if still_good(known.get(path), sy, path, defaults) and not (retry and was_black(known[path])): results[path] = known[path]
         else:
             jobs.append((sy, path, label))
-            if retry and still_good(sy, path): retried.add(path)
+            if retry and still_good(known.get(path), sy, path, defaults): retried.add(path)
     def judged_now(path):                            # added by an earlier run: tested again only if the file or rules changed
         k = known.get(path)
         return k and k.get("file") == stamp(path) and k.get("rules") == RULES and not false_pass(k, path)
@@ -219,42 +241,63 @@ def add_found(report, starter=test_start, workers=None, progress=None, retry=Fal
         if first and len(tried) > 1: why = f"{first} (also tried: {', '.join(tried[1:])})"
         return path, {"file": stamp(path), "tries": tries, "rules": RULES, "passed": False, "core": tries[0], "why": why,
                       "black": black}
+    def build(done):
+        """The library with the results so far: (library, added, taken_out, not_added). Always built from the
+        library as it was read, so it can be built again when more results are in."""
+        new = copy.deepcopy(doc)
+        added, not_added, taken_out = {}, [], {}
+        by_name = {s["name"]: s for s in new["systems"]}
+        for sy, path, label in recheck:              # added earlier, but don't pass now: out of the library again
+            res = done.get(path)
+            if not res or res["passed"]: continue
+            s = by_name[sy]; s["games"] = [g for g in s["games"] if not (g["path"] == path and g.get("added"))]
+            not_added.append({"system": sy, "path": path, "name": label, "core": res.get("core"), "why": res["why"]})
+            taken_out[sy] = taken_out.get(sy, 0) + 1
+        for sy, path, label in todo:
+            res = done.get(path)
+            if not res: continue                     # not tested yet (a checkpoint)
+            if not res["passed"]:
+                not_added.append({"system": sy, "path": path, "name": label, "core": res.get("core"), "why": res["why"]})
+                continue
+            s = by_name.get(sy)
+            if s is None:
+                s = by_name[sy] = {"name": sy, "default_core": (cores_to_try(sy, defaults) or [None])[0], "games": []}
+                new["systems"].append(s)
+            core = res["core"]
+            s["games"].append({"label": label, "path": path,
+                               "core": None if core == s.get("default_core") else core, "db": f"{sy}.lpl",
+                               "added": time.strftime("scan %Y-%m-%d")})
+            added[sy] = added.get(sy, 0) + 1
+        return new, added, taken_out, not_added
+
+    backup = None
+    def commit(done):
+        """Save the results so far: the cache, and the library if anything changed. -> (added, taken_out, not_added)"""
+        nonlocal backup
+        known.update(done)
+        save(RESULTS, {"version": VERSION, "games": known})
+        new, added, taken_out, not_added = build(done)
+        if added or taken_out:
+            if not backup:                           # once, of the library as it was before this run
+                backup = f"{LIBRARY}.pre-scan-{time.strftime('%Y-%m-%d-%H%M%S')}"
+                shutil.copy2(LIBRARY, backup)
+            save(LIBRARY, new)
+        return added, taken_out, not_added
+
+    last = time.time()
     try:
         with ThreadPoolExecutor(workers or max(1, (os.cpu_count() or 2) - 1)) as pool:
-            for n, (path, res) in enumerate(pool.map(run, jobs), 1):
+            for n, job in enumerate(as_completed([pool.submit(run, j) for j in jobs]), 1):
+                path, res = job.result()
                 results[path] = res
                 if progress: progress(n, len(jobs))
+                if n < len(jobs) and time.time() - last >= CHECKPOINT:
+                    last = time.time()
+                    so_far = commit(results)[0]
+                    if saved: saved(sum(so_far.values()))
     finally:
         if tmp: shutil.rmtree(tmp, ignore_errors=True)
-    known.update(results)
-    save(RESULTS, {"version": VERSION, "games": known})
-
-    added, not_added, backup, taken_out = {}, [], None, {}
-    by_name = {s["name"]: s for s in doc["systems"]}
-    for sy, path, label in recheck:                  # added earlier, but don't pass now: out of the library again
-        res = results[path]
-        if res["passed"]: continue
-        s = by_name[sy]; s["games"] = [g for g in s["games"] if not (g["path"] == path and g.get("added"))]
-        not_added.append({"system": sy, "path": path, "name": label, "core": res.get("core"), "why": res["why"]})
-        taken_out[sy] = taken_out.get(sy, 0) + 1
-    for sy, path, label in todo:
-        res = results[path]
-        if not res["passed"]:
-            not_added.append({"system": sy, "path": path, "name": label, "core": res.get("core"), "why": res["why"]})
-            continue
-        s = by_name.get(sy)
-        if s is None:
-            s = by_name[sy] = {"name": sy, "default_core": (cores_to_try(sy, defaults) or [None])[0], "games": []}
-            doc["systems"].append(s)
-        core = res["core"]
-        s["games"].append({"label": label, "path": path,
-                           "core": None if core == s.get("default_core") else core, "db": f"{sy}.lpl",
-                           "added": time.strftime("scan %Y-%m-%d")})
-        added[sy] = added.get(sy, 0) + 1
-    if added or taken_out:
-        backup = f"{LIBRARY}.pre-scan-{time.strftime('%Y-%m-%d-%H%M%S')}"
-        shutil.copy2(LIBRARY, backup)
-        save(LIBRARY, doc)
+    added, taken_out, not_added = commit(results)
     save(NOT_ADDED, {"version": VERSION, "updated": round(time.time()),
                      "about": "Games the scanner found that were not added, and why. Nothing here was deleted.",
                      "games": not_added})

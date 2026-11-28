@@ -52,10 +52,25 @@ class FirstRun:
         fr["pick"].add(k); fr["sel"] = k; fr["page"] = "folders"
         log.info("Setup: folder chosen by hand: %s (%d game files)", folder, n)
 
+    # -- only one background run at a time
+    def still_busy(self):
+        """True (and says so) while a background run is going: a second one would test the same games and write
+        the library and the pictures over the first one's."""
+        doing = setup.busy()
+        if doing: self.screen_mode = "systems"; self.say(f"Still busy: {doing}. Try again when it's done", 5.0)
+        return bool(doing)
+
+    def start_find_games(self):
+        if not self.still_busy(): self.start_firstrun(from_menu=True)
+
+    def resume_background(self):
+        try: note = setup.resume()
+        except Exception: log.exception("Setup: carrying on the background run"); note = None
+        if note: self.say(note, 5.0)
+
     # -- box art on its own (B menu)
     def start_art_check(self):
-        if setup.running(setup.read_status()):
-            self.screen_mode = "systems"; self.say("Games or box art are already being got ready in the background"); return
+        if self.still_busy(): return
         self.start_firstrun(from_menu=True)
         self.fr.update(page="artcheck", art_only=True); self._thread(self._art_check)
 
@@ -199,7 +214,9 @@ class FirstRun:
 
     def finish_firstrun(self):
         fr = self.fr
-        if fr["tests"] or fr.get("want_art"):
+        if (fr["tests"] or fr.get("want_art")) and setup.busy():
+            log.info("Setup: a background run is already going; not starting another")
+        elif fr["tests"] or fr.get("want_art"):
             try: setup.start_background(fr["folders"], art=bool(fr.get("want_art")))
             except Exception as e: log.exception("Setup: background run"); self.err(f"Couldn't start the background run: {e}")
         self.reload_library()
@@ -224,13 +241,18 @@ class FirstRun:
         self._bg_next = now + 2
         st = setup.read_status()
         self.bg = st if setup.running(st) else None
-        if st and st.get("phase") == "done" and not st.get("seen"):
-            setup.write_status(**dict(st, seen=True))
-            self.img.forget_missing()                                    # pictures that arrived meanwhile
-            if st.get("added"):
-                self.reload_library()
-                self.say(f"{st['added']:,} more games added (they passed their test start)", 5.0)
-            elif st.get("art"): self.say("Box art downloaded", 4.0)
+        if not st: return
+        if getattr(self, "_bg_run", ()) != st.get("started"):            # a run not seen before: what's in the library already
+            mid_run = st.get("phase") in ("tests", "art")                # (one that has finished is told about below)
+            self._bg_run, self._bg_shown = st.get("started"), (st.get("added", 0) if mid_run else 0)
+        done = st.get("phase") == "done" and not st.get("seen")
+        if done: setup.write_status(**dict(st, seen=True)); self.img.forget_missing()     # pictures that arrived meanwhile
+        more = st.get("added", 0) - self._bg_shown                       # games saved to the library since the last look
+        if more > 0 and (done or self.screen_mode == "systems"):         # not while the player is in a list
+            self._bg_shown = st["added"]; self.reload_library()
+            self.say(f"{more:,} more games added (they passed their test start)" +
+                     ("" if done or st.get("phase") == "art" else "; more to come"), 5.0)
+        elif done and st.get("art"): self.say("Box art downloaded", 4.0)
 
     def draw_background_note(self):
         st = getattr(self, "bg", None)

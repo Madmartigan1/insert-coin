@@ -4,6 +4,24 @@ All notable changes to Insert Coin. Versions follow [semantic versioning](https:
 before 1.0, minor versions add features and patch versions fix bugs.
 Each version is also a [GitHub Release](https://github.com/Madmartigan1/insert-coin/releases).
 
+## [1.0.0-rc.3] — 2026-11-28 (release candidate)
+
+### Fixed
+- **Games the setup test-started in the background only appeared once the box art had downloaded too.** The
+  games that pass now go into the library every two minutes while the test starts run, and the home screen
+  shows them as they come ("12 more games added; more to come"), never while you're in a list of games.
+- **Find games during a background run started a second one**, which tested the same games again and could
+  write the library and the pictures over the first one's. Only one runs at a time now: Find games, Download
+  box art, `insert-coin --setup`, `--art` and `--scan --add` say what it is doing and wait.
+- **A background run cut short by a restart or a log-out was never finished.** Insert Coin now carries it on
+  at its next start (also when it starts on login): test starts from where they were, then the box art.
+  Box-art downloads that rc.1 or rc.2 started are carried on too.
+- **The setup counted games that had already failed a test start as still to test** ("2,124 more games are
+  being test-started") when it was run again. Only games that are new or changed count now.
+- **README, Uninstall**: now lists every folder Insert Coin uses (settings, logs and the box-art list cache
+  were missing), says that removing its data folder also removes the built-in player's saves and save
+  states, and explains that moving to a newer AppImage needs no uninstall.
+
 ## [1.0.0-rc.2] — 2026-11-28 (release candidate)
 
 ### Fixed

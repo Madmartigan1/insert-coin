@@ -7,7 +7,9 @@
    files found in the chosen folders);
 3. scan the chosen folders and add the games the databases recognise by checksum (on an empty library);
 4. the rest runs in the background (`--finish-setup`): test-starting the games that need it, and box art if the
-   player said yes. Its progress is written to setup-status.json, which the app shows and reloads from.
+   player said yes. Its progress is written to setup-status.json, which the app shows and reloads from. The games
+   that pass go into the library every few minutes, so they appear while it runs. Only one runs at a time, and one
+   cut short (the computer restarted, or the player logged out) carries on at Insert Coin's next start.
 
 Every step can be run again: what is already there is kept."""
 import json, os, shutil, subprocess, sys, threading, time
@@ -19,6 +21,7 @@ BACKGROUND_LOG = f"{LOGDIR}/setup-background.log"
 MIN_FILES = 5                                   # fewer game files than this in a folder (and below it): not suggested
 SKIP = {"snap", "node_modules", "__pycache__", "site-packages", "venv", "proc", "lost+found"}
 ART_MB_PER_PICTURE = 0.13                       # thumbnails.libretro.com pictures average ~130 KB
+RESUME_TIMES = 3                                # a run cut short is carried on at most this often in a row
 
 
 # ---------------------------------------------------------------- 1. where the games are
@@ -176,12 +179,11 @@ def find_games(folders, progress=None):
 
 
 def to_test(report):
-    """How many games are left to test-start: those found that aren't in the library yet."""
-    from insertcoin.adding import candidates
-    try:
-        with open(LIBRARY) as f: have = {g["path"] for s in json.load(f).get("systems", []) for g in s.get("games", [])}
-    except (OSError, ValueError): have = set()
-    return sum(1 for _, path, _ in candidates(report) if path not in have)
+    """How many games are left to test-start: those found that aren't in the library yet, apart from those that
+    failed an earlier test start with nothing changed since (they would only fail again)."""
+    from insertcoin.adding import untested
+    try: return untested(report)
+    except (OSError, ValueError, AttributeError, TypeError): return 0
 
 
 def add_recognised(report, progress=None, fresh=False):
@@ -278,25 +280,66 @@ def read_status():
     except (OSError, ValueError): return None
 
 
+def boot_id():
+    """This boot of the computer (after a restart, a process number from before means nothing)."""
+    try:
+        with open("/proc/sys/kernel/random/boot_id") as f: return f.read().strip()
+    except OSError: return None
+
+
 def running(st):
     """Is the background run this status describes still going?"""
     if not st or st.get("phase") == "done": return False
+    if st.get("boot") and boot_id() and st["boot"] != boot_id(): return False      # written before a restart
     try: os.kill(int(st.get("pid", 0)), 0); return True
     except (OSError, ValueError, TypeError): return False
 
 
-def start_background(folders, art=False):
+def doing(st):
+    """What a running background run is doing, in a few words."""
+    if st.get("phase") == "tests" and st.get("total"): return f"Test-starting new games: {st.get('n', 0):,} of {st['total']:,}"
+    return "Downloading box art" if st.get("phase") == "art" else "Getting new games ready"
+
+
+def busy():
+    """None, or what the background run that is going is doing (only one runs at a time: two would test the
+    same games and write the library and the pictures over each other)."""
+    st = read_status()
+    return doing(st) if running(st) else None
+
+
+def busy_message():
+    return (f"Insert Coin is busy getting games ready in the background ({busy()}).\n"
+            "Try again when it's done: Insert Coin shows its progress at the top right.")
+
+
+def resume():
+    """Carry on a background run that was cut short (the computer restarted, the player logged out, or it
+    stopped). Called when Insert Coin starts. Returns what to tell the player, or None."""
+    st = read_status()
+    if not st or st.get("phase") == "done" or running(st) or st.get("resumes", 0) >= RESUME_TIMES: return None
+    art = bool(st.get("art"))
+    folders = [f for f in st.get("folders") or [] if os.path.isdir(f)]   # 1.0.0-rc.1/rc.2 didn't keep the folders
+    if not folders and not art: return None
+    if st.get("phase") == "art": folders = []                            # the test starts were done and saved
+    start_background(folders, art=art, resumes=st.get("resumes", 0) + 1)
+    log.info("Setup: carrying on a background run that was cut short (%s)", st.get("phase"))
+    return "Carrying on getting your games ready" if folders else "Carrying on with the box art download"
+
+
+def start_background(folders, art=False, resumes=0):
     """Start the background run (test starts, then box art) as its own process, so it carries on if Insert Coin
-    is closed. Returns its process id."""
+    is closed. Returns its process id. resumes = how often in a row it has been carried on after being cut short."""
     os.makedirs(LOGDIR, exist_ok=True)
     out = open(BACKGROUND_LOG, "w")
-    env = dict(os.environ, INSERT_COIN_SETUP_ART="1" if art else "")
+    env = dict(os.environ, INSERT_COIN_SETUP_ART="1" if art else "", INSERT_COIN_SETUP_RESUMES=str(resumes))
     from insertcoin.desktop import appimage
     # from the AppImage: start it again (its files are only there while an AppImage process runs, and this one may close)
     me = [appimage()] if appimage() else [sys.executable, f"{HERE}/insert_coin.py"]
     p = subprocess.Popen([*me, "--finish-setup", *folders], stdout=out,
                          stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, env=env, start_new_session=True)
-    write_status(pid=p.pid, phase="starting", n=0, total=0, art=art, started=time.time())
+    write_status(pid=p.pid, phase="starting", n=0, total=0, art=art, started=time.time(), folders=list(folders),
+                 boot=boot_id(), resumes=resumes)
     log.info("Setup: background run started (pid %d): %s%s", p.pid, ", ".join(folders), ", with box art" if art else "")
     return p.pid
 
@@ -306,18 +349,24 @@ def finish(folders, art=False, out=None):
     alongside, then once more for the games added. Writes its progress to setup-status.json."""
     from insertcoin import adding
     from insertcoin.scanner import scan
-    base = dict(pid=os.getpid(), art=art, started=time.time())
-    write_status(**base, phase="tests" if folders else "art", n=0, total=0)
+    try: resumes = int(os.environ.get("INSERT_COIN_SETUP_RESUMES") or 0)
+    except ValueError: resumes = 0
+    base = dict(pid=os.getpid(), art=art, started=time.time(), folders=list(folders), boot=boot_id(), resumes=resumes)
+    now = {"phase": "tests" if folders else "art", "n": 0, "total": 0, "added": 0}
+    write_status(**base, **now)
     art_job = None
     if art:                                  # network while the test starts use the processors
         art_job = threading.Thread(target=get_art, args=(out,), daemon=True); art_job.start()
     last = [0.0]
     def progress(n, t):
-        if time.time() - last[0] > 1 or n == t: last[0] = time.time(); write_status(**base, phase="tests", n=n, total=t)
+        now.update(n=n, total=t)
+        if time.time() - last[0] > 1 or n == t: last[0] = time.time(); write_status(**base, **now)
+    def saved(n):                                                   # games in the library so far: the app shows them
+        now.update(added=n); write_status(**base, **now)
     result = {"added": {}, "not_added": []}                         # no folders: box art only (the B menu)
     if folders:
         report = scan(roots=folders)                                # cached: only the folder listing
-        result = adding.add_found(report, progress=progress)
+        result = adding.add_found(report, progress=progress, saved=saved)
     added = sum(result["added"].values())
     if art_job:
         write_status(**base, phase="art", n=0, total=0, added=added)

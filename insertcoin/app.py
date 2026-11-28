@@ -56,6 +56,7 @@ class App(Pads, Launcher, Screens, FirstRun):
         self.clock = pygame.time.Clock(); self.bg = None
         if self.lib_note: self.say(self.library_message(), 4.0)
         if not self.lib.systems and not shot: self.start_firstrun()      # no games yet: set up
+        elif not shot: self.resume_background()                          # a setup run cut short by a restart
 
     # -- display / input
     def open_display(self):
@@ -145,7 +146,7 @@ class App(Pads, Launcher, Screens, FirstRun):
             elif choice.startswith("Player"): self.toggle_engine()
             elif choice.startswith("Games"): self.toggle_grouping()
             elif choice.startswith("Library"): self.toggle_library()
-            elif choice == "Find games": self.sfx.play("select"); self.start_firstrun(from_menu=True)
+            elif choice == "Find games": self.sfx.play("select"); self.start_find_games()
             elif choice == "Download box art": self.sfx.play("select"); self.start_art_check()
             else: self.sfx.play("select"); self.setup_from_menu()
 
@@ -507,6 +508,7 @@ def main():
     folders = [os.path.abspath(os.path.expanduser(o)) for o in a if not o.startswith("-")]
     if "--setup" in a:                   # the whole setup in the terminal
         from insertcoin import setup
+        if setup.busy(): print(setup.busy_message(), file=sys.stderr); raise SystemExit(1)
         raise SystemExit(setup.terminal(folders))
     if "--autostart" in a:               # start on login
         from insertcoin import desktop
@@ -514,6 +516,7 @@ def main():
         print(msg, file=sys.stdout if code == 0 else sys.stderr); raise SystemExit(code)
     if "--art" in a:                     # the box art that's missing
         from insertcoin import setup
+        if setup.busy(): print(setup.busy_message(), file=sys.stderr); raise SystemExit(1)
         raise SystemExit(setup.terminal_art())
     if "--finish-setup" in a:            # the setup's background run (started by the pad setup; not for typing)
         from insertcoin import setup
@@ -565,6 +568,8 @@ def main():
         return
     if "--scan" in a:                    # report what a scan finds (changes nothing); with --add, test-start and add them
         from insertcoin.scanner import default_roots, listed_games, scan, summary
+        from insertcoin import setup
+        if "--add" in a and setup.busy(): print(setup.busy_message(), file=sys.stderr); raise SystemExit(1)
         if not folders and not default_roots([p for _, p in listed_games()]):
             print("Your library has no games yet, so Insert Coin doesn't know where to look. Name the folder that holds\n"
                   "your games, for example:  insert-coin --scan --add ~/Games"); raise SystemExit(2)

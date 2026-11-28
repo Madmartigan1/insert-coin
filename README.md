@@ -5,7 +5,7 @@
 Pick a system, scroll through the box art, press **A** to play. No keyboard, no settings menus —
 just your games, the way a console shows them.
 
-> **Status: 1.0.0-rc.2 — release candidate.** Tested on Linux Mint 22.3 (Cinnamon, X11) with Xbox-style and
+> **Status: 1.0.0-rc.3 — release candidate.** Tested on Linux Mint 22.3 (Cinnamon, X11) with Xbox-style and
 > PlayStation controllers; the AppImage is being tried on other computers before 1.0. Expect rough edges
 > and please [report them](CONTRIBUTING.md).
 >
@@ -573,9 +573,11 @@ When Insert Coin starts with no games, it sets itself up, all on the controller:
 3. **Box art:** it asks the art server what it has for your games and asks before downloading (*N pictures,
    about X MB*). Said no? **Download box art** in the B menu (or `insert-coin --art`) asks again any time.
 4. **Ready.** The games that need a test start (unrecognised files, arcade sets) are tested in the background
-   while you play; the home screen shows how far it has got, and they appear when it's done. Box art downloads
-   in the background too. Closing Insert Coin doesn't stop it. Forgot a folder? **B** goes back to the folder
-   list to add it.
+   while you play; the home screen shows how far it has got, and the games that pass appear every few minutes
+   as it goes. Box art downloads in the background too. Closing Insert Coin doesn't stop it, and if the computer
+   restarts or you log out, it carries on where it was the next time Insert Coin starts. Only one runs at a
+   time: **Find games** and **Download box art** wait until it's done. Forgot a folder? **B** goes back to the
+   folder list to add it.
 
 Run it again at any time from the B menu: **Find games** (for example after copying games to a new folder).
 
@@ -759,15 +761,28 @@ also runs in a window, and that is not saved.
 
 ## Uninstall
 
+**Moving to a newer version?** You don't need to uninstall. Delete the old AppImage file and start the new
+one once: it points the menu entry, the `insert-coin` command and start on login at itself, and keeps your
+library, box art, saves and settings.
+
+To remove Insert Coin completely, close it first, then:
+
 ```bash
-rm -rf ~/.local/share/insert-coin ~/.cache/insert-coin ~/insert-coin
+# The app menu entry, start on login, the insert-coin command and the icon
 rm -f ~/.local/share/applications/insert-coin.desktop ~/.config/autostart/insert-coin.desktop
 rm -f ~/.local/bin/insert-coin ~/.local/share/icons/hicolor/256x256/apps/insert-coin.png
+
+# Insert Coin's data: library, favorites, recently played, cores, BIOS copies, game databases,
+# box art, and the built-in player's saves and save states (copy saves/ and states/ first to keep them)
+rm -rf ~/.local/share/insert-coin
+
+# Settings, controller mappings and button layouts; logs; caches
+rm -rf ~/.config/insert-coin ~/.local/state/insert-coin ~/.cache/insert-coin ~/.cache/retroarch-thumb-sync
 ```
 
-and delete the AppImage file if you used one.
+Then delete the AppImage file, or the `~/insert-coin` folder if you installed from the source code.
 
-Your RetroArch setup, games, saves and favorites are not touched.
+Your games and your RetroArch setup (its saves, favorites and box art) are not touched.
 
 ## Credits
 
