@@ -161,17 +161,32 @@ class Options(unittest.TestCase):
         self.assertIsNone(check_options(["--art"]))
         self.assertIn("--art", check_options(["--help"])[0])
 
+    def test_the_art_check_reports_progress(self):
+        class P:
+            def __init__(self, out): self.stdout, self.code = iter(out), 0
+            def wait(self, timeout=None): return 0
+            def poll(self): return 0
+            def kill(self): pass
+        out = ["Looking up box art: 1 of 2 systems (Star Console)\n", "Looking up box art: 2 of 2 systems (Comet 16)\n",
+               "Star Console      have 0 ...\n", "TOTAL downloads: 40 ~5 MB\n"]
+        seen = []
+        with mock.patch("subprocess.Popen", lambda *a, **k: P(out)):
+            self.assertEqual(setup.art_estimate(seen.append), (40, 5))
+        self.assertEqual(seen, ["1 of 2 systems (Star Console)", "2 of 2 systems (Comet 16)"])
+        with mock.patch("subprocess.Popen", lambda *a, **k: P(["no list on GitHub either\n"])):
+            with self.assertRaisesRegex(RuntimeError, "GitHub"): setup.art_estimate()
+
     def test_how_much_art(self):
         self.assertEqual(setup.amount(1, 0), "1 picture, under 1 MB")
         self.assertEqual(setup.amount(1_234, 160), "1,234 pictures, about 160 MB")
 
     def test_art_in_the_terminal(self):
         got = []
-        with mock.patch.object(setup, "art_estimate", lambda: (40, 5)), \
+        with mock.patch.object(setup, "art_estimate", lambda p=None: (40, 5)), \
              mock.patch.object(setup, "get_art", lambda out=None: got.append(1) or 0), redirect_stdout(io.StringIO()) as out:
             setup.terminal_art(ask=lambda q: "n"); self.assertEqual(got, [])              # no: nothing downloaded
             setup.terminal_art(ask=lambda q: "y"); self.assertEqual(got, [1])
-        with mock.patch.object(setup, "art_estimate", lambda: (0, 0)), redirect_stdout(io.StringIO()) as out:
+        with mock.patch.object(setup, "art_estimate", lambda p=None: (0, 0)), redirect_stdout(io.StringIO()) as out:
             setup.terminal_art(ask=lambda q: self.fail("nothing to ask"))
         self.assertIn("already has it", out.getvalue())
 
@@ -188,7 +203,7 @@ class Terminal(unittest.TestCase):
              mock.patch.object(setup, "get_bios", lambda f, p=None: (calls.append(("bios", tuple(f))), (True, "3 files"))[1]), \
              mock.patch.object(setup, "find_games", lambda f, p=None: rep), \
              mock.patch.object(setup, "add_recognised", lambda r, p=None: 12), \
-             mock.patch.object(setup, "art_estimate", lambda: (40, 5)), \
+             mock.patch.object(setup, "art_estimate", lambda p=None: (40, 5)), \
              mock.patch.object(setup, "get_art", lambda out=None: calls.append("art")):
             answers = iter(["4", "y", "n"])                                        # folder 4, box art yes, login no
             out = io.StringIO()
@@ -231,7 +246,7 @@ class PadScreens(unittest.TestCase):
              mock.patch.object(setup, "get_bios", lambda f, p=None: (True, "3 files")), \
              mock.patch.object(setup, "find_games", lambda f, p=None: {"systems": {NES: {"listed": 0, "new": [], "by_type": [], "copies": [], "not_games": []}}}), \
              mock.patch.object(setup, "add_recognised", add), mock.patch.object(setup, "to_test", lambda r: 25), \
-             mock.patch.object(setup, "art_estimate", lambda: (40, 5)), \
+             mock.patch.object(setup, "art_estimate", lambda p=None: (40, 5)), \
              mock.patch.object(setup, "start_background", lambda f, art=False: started.append((f, art))):
             self.press("a")
             self.assertEqual((app.fr["page"], app.fr["pick"]), ("folders", {0}))     # the likely one is ticked
@@ -279,7 +294,7 @@ class PadScreens(unittest.TestCase):
              mock.patch.object(setup, "find_games", lambda f, p=None: empty), \
              mock.patch.object(setup, "library_is_empty", side_effect=[True, False]), \
              mock.patch.object(setup, "add_recognised", add), mock.patch.object(setup, "to_test", lambda r: 0), \
-             mock.patch.object(setup, "art_estimate", lambda: (0, 0)):
+             mock.patch.object(setup, "art_estimate", lambda p=None: (0, 0)):
             self.press("a", "down", "down", "down", "a")                               # Continue with the first folder
             self.assertEqual(app.fr["page"], "login")
             self.press("b")                                                            # not on login
@@ -373,13 +388,13 @@ class PadScreens(unittest.TestCase):
         app.reload_library()
         def menu():
             app.screen_mode = "quit"; app.quit_sel = app.POWER_MENU.index("Download box art"); self.press("a")
-        with mock.patch.object(setup, "art_estimate", lambda: (40, 5)), \
+        with mock.patch.object(setup, "art_estimate", lambda p=None: (40, 5)), \
              mock.patch.object(setup, "start_background", lambda f, art=False: started.append((f, art))):
             menu(); self.assertEqual((app.screen_mode, app.fr["page"]), ("firstrun", "art"))
             self.press("b"); self.assertEqual((app.screen_mode, started), ("systems", []))   # not now
             menu(); self.press("a")
         self.assertEqual((app.screen_mode, started), ("systems", [([], True)]))
-        with mock.patch.object(setup, "art_estimate", lambda: (0, 0)):
+        with mock.patch.object(setup, "art_estimate", lambda p=None: (0, 0)):
             menu()
         self.assertEqual(app.screen_mode, "systems")                                       # nothing missing: says so
         with mock.patch.object(setup, "art_estimate", side_effect=OSError("no network")):

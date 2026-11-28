@@ -61,7 +61,7 @@ class FirstRun:
 
     def _art_check(self):
         fr = self.fr
-        try: fr["art"] = setup.art_estimate()
+        try: fr["art"] = setup.art_estimate(lambda t: fr.__setitem__("line", f"Looking up {t}"))
         except Exception as e:
             log.warning("Box art: %s", e); self.screen_mode = "systems"; self.err(f"Couldn't reach the art server: {e}"); return
         if fr["art"][0]: fr["page"] = "art"
@@ -116,8 +116,8 @@ class FirstRun:
             return True, f"{fr['quick']:,} added" + (f"; {fr['tests']:,} more to test-start" if fr["tests"] else "")
         step("add", add)
         def art(p):
-            p("asking the art server what it has")
-            fr["art"] = setup.art_estimate()
+            p("asking the art server what it has (the first time takes a minute or two)")
+            fr["art"] = setup.art_estimate(lambda t: p(f"looking up {t}"))
             pics, mb = fr["art"]
             return True, f"{setup.amount(pics, mb)} to download" if pics else "nothing to download"
         step("art", art)
@@ -259,6 +259,7 @@ class FirstRun:
         elif page == "artcheck":
             self.draw_header("Box art", "Download box art")
             mid("Asking the art server what it has for your games…", 420, 44, (255, 255, 255), True)
+            if fr.get("line"): mid(fr["line"], 500, 30, (190, 195, 210))
         elif page == "looking":
             self.draw_header("Finding your games", "Set up")
             mid("Looking for game files…", 420, 44, (255, 255, 255), True)

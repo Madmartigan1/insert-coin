@@ -5,7 +5,7 @@
 Pick a system, scroll through the box art, press **A** to play. No keyboard, no settings menus —
 just your games, the way a console shows them.
 
-> **Status: 1.0.0-rc.1 — release candidate.** Tested on Linux Mint 22.3 (Cinnamon, X11) with Xbox-style and
+> **Status: 1.0.0-rc.2 — release candidate.** Tested on Linux Mint 22.3 (Cinnamon, X11) with Xbox-style and
 > PlayStation controllers; the AppImage is being tried on other computers before 1.0. Expect rough edges
 > and please [report them](CONTRIBUTING.md).
 >

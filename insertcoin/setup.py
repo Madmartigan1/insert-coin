@@ -207,14 +207,23 @@ def use_own_library():
 
 
 # ---------------------------------------------------------------- box art
-def art_estimate():
-    """(pictures to download, MB) from a dry run of sync_thumbnails.py (it asks the art server what it has)."""
-    r = subprocess.run([sys.executable, f"{HERE}/sync_thumbnails.py", "--dry"], capture_output=True, text=True, timeout=900)
-    for ln in r.stdout.splitlines():
-        if ln.startswith("TOTAL downloads:"):
-            n = int(ln.split(":")[1].split()[0]); mb = int(ln.rsplit("~", 1)[1].split()[0])
-            return n, mb
-    raise RuntimeError((r.stderr or r.stdout).strip()[-200:] or "no answer from the art server")
+def art_estimate(progress=None):
+    """(pictures to download, MB) from a dry run of sync_thumbnails.py (it asks the art server what it has).
+    progress gets its "Looking up box art: 3 of 15 systems (...)" lines as they come."""
+    p = subprocess.Popen([sys.executable, f"{HERE}/sync_thumbnails.py", "--dry"], stdout=subprocess.PIPE,
+                         stderr=subprocess.STDOUT, text=True)
+    lines, total = [], None
+    try:
+        for ln in p.stdout:
+            ln = ln.rstrip("\n"); lines.append(ln)
+            if ln.startswith("Looking up box art:") and progress: progress(ln[len("Looking up box art:"):].strip())
+            if ln.startswith("TOTAL downloads:"):
+                total = int(ln.split(":")[1].split()[0]), int(ln.rsplit("~", 1)[1].split()[0])
+        p.wait(timeout=60)
+    finally:
+        if p.poll() is None: p.kill()
+    if total: return total
+    raise RuntimeError("\n".join(lines).strip()[-200:] or "no answer from the art server")
 
 
 def get_art(out=None):
@@ -230,8 +239,10 @@ def amount(pics, mb):
 def ask_art(ask=input):
     """In the terminal: how much box art is missing, and download it if the player says yes."""
     try:
-        print("Asking the box-art server what it has for your games...")
-        pics, mb = art_estimate()
+        print("Asking the box-art server what it has for your games (the first time takes a minute or two)...")
+        line = __import__("insertcoin.app", fromlist=["Progress"]).Progress()
+        try: pics, mb = art_estimate(lambda t: line.show(f"  {t}..."))
+        finally: line.clear()
     except Exception as e:
         print(f"Box art: couldn't reach the art server ({e}). Try again later: insert-coin --art"); return
     if not pics: print("Every game that has box art on the server already has it."); return

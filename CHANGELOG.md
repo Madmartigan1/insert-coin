@@ -4,6 +4,17 @@ All notable changes to Insert Coin. Versions follow [semantic versioning](https:
 before 1.0, minor versions add features and patch versions fix bugs.
 Each version is also a [GitHub Release](https://github.com/Madmartigan1/insert-coin/releases).
 
+## [1.0.0-rc.2] — 2026-11-28 (release candidate)
+
+### Fixed
+- **The box-art check on a new computer took 10 minutes or more with no sign of progress.** The lists of
+  pictures are now fetched several at a time, the art server is no longer asked once it clearly isn't
+  answering, and a slow duplicate check is gone: about 15 seconds for a large collection. The setup shows
+  which system it is looking up ("3 of 15 systems").
+- **Box art for whole systems could be missing** when GitHub answered a list request with an error (it does
+  that now and then for the largest lists): such requests are tried again, and a failure is no longer saved
+  as "no pictures" for a day. Lists saved empty by rc.1 are asked for again.
+
 ## [1.0.0-rc.1] — 2026-11-28 (release candidate)
 
 A test build of 1.0, for trying the AppImage on other computers before the release.
