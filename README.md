@@ -69,7 +69,9 @@ vice versa.
   that year ("1991"), a decade ("1990s"), or a company's name to find the games it developed or
   published ("capcom"; from the 4th letter, so "capc" is enough). Mix them with words of the name to narrow it down
   ("capcom 1991", "capcom street"). Years and companies come from the game databases, so
-  games they don't know have none. The results open as a list you can play from, and stay on the
+  games they don't know have none. Words in a version's brackets count too, apart from regions and
+  languages: "red comet" finds *Star Pilot (Red Comet Hack)*, and "hack", "beta" or "proto" find those
+  versions, each shown under its full name, even when it is one of the versions under a game's **X**. The results open as a list you can play from, and stay on the
   Search tile.
 - **Favorites** — press **Y** on any game to add or remove it.
 - **Jump by letter** — **LB / RB** skip through long lists alphabetically.

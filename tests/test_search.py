@@ -40,6 +40,20 @@ class Matching(unittest.TestCase):
         self.assertEqual(len(star), 1)
         self.assertEqual(len(star[0].versions), 4)                           # X still lists them
 
+    def test_a_word_in_the_brackets_finds_that_version(self):
+        found = self.lib.search("ger")                                       # "[T+Ger]": one of Star Pilot's versions
+        self.assertEqual([g.label for g in found], ["Star Pilot (USA) [T+Ger]"])
+        self.assertTrue(self.lib.by_tag(found[0]))                           # shown under its full name
+        self.assertEqual(self.labels("star ger"), ["Star Pilot (USA) [T+Ger]"])   # name and bracket words together
+        self.assertEqual(self.labels("moon ger"), [])                        # every word still has to match
+        star = self.lib.search("star pilot")
+        self.assertEqual((len(star), self.lib.by_tag(star[0])), (1, False))  # the name alone: the game, as before
+
+    def test_regions_and_languages_in_brackets_dont_count(self):
+        self.assertEqual(self.labels("japan"), [])
+        self.assertEqual(self.labels("europe"), [])
+        self.assertEqual(self.labels("usa"), [])
+
     def test_show_all_lists_every_rom(self):
         self.assertEqual(len(Library(one_per_game=False).search("star pilot")), 5)
 

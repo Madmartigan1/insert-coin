@@ -8,6 +8,11 @@ from paths import APPDIR, CONFDIR
 from insertcoin.systems import FRIENDLY, ORDER
 from insertcoin.names import REGION_RANK, ROMAN, rom_stem, tags, title_key
 from insertcoin.games import Game
+
+# words in (brackets) that search leaves out: regions, countries and languages
+NOT_TAG_WORDS = set("""usa us u ue ju jp world europe eu e japan j jp asia korea k china taiwan hong kong brazil b
+    germany g france f spain s italy i netherlands sweden australia canada uk scandinavia russia en fr de es it ja ko
+    zh nl sv no da fi pl ru""".split())
 from insertcoin.retroarch import RetroArch, read_json
 from insertcoin.web import WebGame, load_web_playlists
 
@@ -74,7 +79,7 @@ class Library:
         self.source = source or RetroArch()                         # where the games, favorites and history come from
         self.hidden = 0                                             # duplicate copies not shown
         self.systems = []          # list of dicts: id, name, maker, color, games, special
-        self.query, self.results, self._index = "", [], None        # the last search and its games
+        self.query, self.results, self._index, self._by_tag = "", [], None, set()   # the last search and its games
         self.load()
 
     def load(self):
@@ -157,13 +162,25 @@ class Library:
     # -- search: every game with the typed words in its name, from every system
     info_of = None          # g -> (year, publisher, developer) from RetroArch's databases, or None; set by the app
 
+    def tag_words(g):
+        """The words in a game's (brackets) that tell its versions apart, for search: "(Red Comet Hack)",
+        "(Beta)", "(Proto)". Regions and languages are left out, or "world" would find half the library."""
+        return {w for t in tags(g.label) for w in re.findall(r"[a-z0-9]+", t.lower())} - NOT_TAG_WORDS
+    tag_words = staticmethod(tag_words)
+
+    def by_tag(self, g):
+        """Found through a word in its brackets: shown under its full name (in the results pane)."""
+        return id(g) in self._by_tag
+
     def search(self, query):
         """Games whose name has every typed word at the start of one of its words ("nin gai" finds "Ninja Gaiden";
         Roman numerals and numbers match each other, "2" finds "II"), A-Z, from every system and browser playlist.
         A year ("1991") also finds the games released that year and a decade ("1990s") those of the ten years;
         the start of a word of the developer's or publisher's name, from COMPANY_FROM letters ("capc"), or the
         whole word ("snk"), finds their games. Every word must match
-        one way or another, so "capcom 1991 street" narrows it down."""
+        one way or another, so "capcom 1991 street" narrows it down. A word can also match a word in the brackets
+        ("red comet" finds "Star Pilot (Red Comet Hack)"): then that version itself is found, even when it is one of
+        the versions under a game's X button."""
         words = re.findall(r"[a-z0-9]+", query.lower())
         if not words: return []
         years = {q: year_range(q) for q in words}
@@ -173,7 +190,8 @@ class Library:
                 if s["special"]: continue
                 for g in s["games"]:
                     raw = re.findall(r"[a-z0-9]+", g.title.lower())
-                    self._index.append((g, raw, {ROMAN.get(w, w) for w in raw}))
+                    every = [(v, self.tag_words(v)) for v in (g.versions or [g])]
+                    self._index.append((g, raw, {ROMAN.get(w, w) for w in raw}, every))
 
         def info(g):                                   # (year or None, {words of the developer and publisher})
             got = self._info.get(id(g))
@@ -191,7 +209,12 @@ class Library:
             if q in makers or (len(q) >= COMPANY_FROM and any(w.startswith(q) for w in makers)): return True
             span = years[q]
             return bool(span) and y is not None and span[0] <= y <= span[1]
-        found = [g for g, raw, num in self._index if all(hit(q, g, raw, num) for q in words)]
+        found, self._by_tag = [], set()
+        for g, raw, num, every in self._index:
+            if all(hit(q, g, raw, num) for q in words): found.append(g); continue
+            for v, tw in every:                                      # not by the name alone: words in brackets too
+                if all(hit(q, g, raw, num) or any(t.startswith(q) for t in tw) for q in words):
+                    found.append(v); self._by_tag.add(id(v))
         return sorted(found, key=lambda g: (g.key, ORDER.get(g.system, 99)))
 
     def set_search(self, query):
