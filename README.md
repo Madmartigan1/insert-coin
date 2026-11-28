@@ -351,6 +351,10 @@ appears on the home screen after the consoles:
 
 ## Prerequisites
 
+**With the [AppImage](#the-appimage-no-retroarch-or-python-needed)** you need only a 64-bit Linux desktop and your
+own games: the setup gets the rest. The table below is for running from the source code, and for using
+Insert Coin as a front end to RetroArch.
+
 | Requirement | Notes |
 |---|---|
 | **Linux desktop** | Developed on Linux Mint 22.3 (Ubuntu 24.04 base), Cinnamon, X11. Other distributions and Wayland should work but are untested. |
@@ -369,13 +373,41 @@ games). Insert Coin doesn't provide them; `insert-coin --bios` checks which ones
 
 ## Installation
 
-### 1. Get the code
+### The AppImage (no RetroArch or Python needed)
+
+One file holds Insert Coin with everything it needs to run: its own Python, pygame-ce and 7-Zip. It runs on
+64-bit (x86_64) Linux desktops using the computer's own graphics driver, sound and controllers. Download
+`Insert-Coin-<version>-x86_64.AppImage` from the [releases page](https://github.com/Madmartigan1/insert-coin/releases),
+then:
+
+```bash
+chmod +x Insert-Coin-*-x86_64.AppImage
+./Insert-Coin-*-x86_64.AppImage
+```
+
+(or tick *Allow executing file as program* in the file's Properties and double-click it). The first start adds
+**Insert Coin** to your applications menu and puts an `insert-coin` command in `~/.local/bin`, both pointing at the
+AppImage. If you move the AppImage, start it once from its new place and they follow it. Then the
+[setup](#setting-up-first-run) finds your games and downloads the emulator cores (they aren't inside the
+AppImage: several have licenses that don't allow selling them, so they come straight from the libretro buildbot),
+the game databases and, if you want it, box art. It asks once whether to start Insert Coin when you log in;
+`insert-coin --autostart on` or `off` changes that later.
+
+Every option below works the same with the AppImage: `insert-coin --help`, `insert-coin --setup` and so on.
+
+To build the AppImage yourself: `packaging/build-appimage.sh` (see [CONTRIBUTING](CONTRIBUTING.md#building-the-appimage)).
+
+### From the source code
+
+The steps below run Insert Coin from a copy of this repository instead, with Python from your system.
+
+#### 1. Get the code
 
 ```bash
 git clone https://github.com/Madmartigan1/insert-coin.git ~/insert-coin
 ```
 
-### 2. Create a private Python environment with pygame-ce
+#### 2. Create a private Python environment with pygame-ce
 
 ```bash
 sudo apt install python3-venv        # Debian / Ubuntu / Linux Mint
@@ -403,7 +435,7 @@ Check it works:
 ~/.local/share/insert-coin/venv/bin/python -c "import pygame; print(pygame.version.ver)"
 ```
 
-### 3. Create a launcher command
+#### 3. Create a launcher command
 
 ```bash
 cat > ~/.local/share/insert-coin/insert-coin <<'EOF'
@@ -422,7 +454,7 @@ Optionally, to type just `insert-coin` in a terminal, link it into a folder on y
 mkdir -p ~/.local/bin && ln -s ~/.local/share/insert-coin/insert-coin ~/.local/bin/insert-coin
 ```
 
-### 4. Add it to your applications menu
+#### 4. Add it to your applications menu
 
 ```bash
 cat > ~/.local/share/applications/insert-coin.desktop <<EOF
@@ -437,12 +469,13 @@ Categories=Game;
 EOF
 ```
 
-### 5. *(Optional)* Start on login
+#### 5. *(Optional)* Start on login
 
 ```bash
-mkdir -p ~/.config/autostart
-cp ~/.local/share/applications/insert-coin.desktop ~/.config/autostart/
+insert-coin --autostart on        # or: ~/.local/share/insert-coin/insert-coin --autostart on
 ```
+
+(`--autostart off` switches it off again; the setup also asks.)
 
 ## Getting artwork: `sync_thumbnails.py`
 
@@ -493,6 +526,7 @@ Start **Insert Coin** from your applications menu, or run:
 | `--setup [FOLDER]` | Set up Insert Coin in the terminal: find the folders with your games (or use the ones named), get the databases, cores and BIOS files, build the library and offer box art; see [Setting up](#setting-up-first-run) |
 | `--shot DIR` | Render sample screens to PNG files in `DIR` and exit — no display needed (for testing) |
 | `--bios` | Check the BIOS files the built-in player's cores can use, and give Insert Coin its own BIOS folder (a copy of RetroArch's); see below |
+| `--autostart on`, `off` | Start Insert Coin when you log in, or not (on its own: says which it is). The setup asks once; off unless you say yes |
 | `--art` | Download the box art your games are missing: says how much first and asks (the B menu's *Download box art* in the terminal) |
 | `--copy-art` | Copy RetroArch's box art into Insert Coin's own art folder and check every picture and every game; see [Copying RetroArch's art](#copying-retroarchs-art---copy-art) |
 | `--cores` | Copy the built-in player's emulator cores into Insert Coin's own folder (downloading any RetroArch doesn't have); see below |
@@ -684,6 +718,8 @@ can overwrite each other's settings.
 | `~/.local/share/insert-coin/scan-not-added.json` | Games `--scan --add` found but didn't add, and why (nothing is deleted) |
 | `~/.local/state/insert-coin/setup-status.json` | How far the setup's background run (test starts, box art) has got |
 | `~/.local/state/insert-coin/setup-background.log` | What the setup's background run printed |
+| `~/.config/autostart/insert-coin.desktop` | Start on login (`--autostart on`; the setup asks). Only there while it's on |
+| `~/.local/share/applications/insert-coin.desktop`, `~/.local/bin/insert-coin`, `~/.local/share/icons/hicolor/256x256/apps/insert-coin.png` | The AppImage's menu entry, command and icon (written at its start; entries made another way are left alone) |
 | `~/.cache/insert-coin/test-starts.json` | The result of each test start, so later runs only test what is new or changed |
 | `~/.local/share/insert-coin/favorites.json`, `history.json` | Favorites and Recently Played for **Library: Insert Coin**, copied from RetroArch's the first time |
 | `~/.config/insert-coin/played.json` | Favorites and Recently Played for browser games, and the time of each game launch (to place them in Recently Played) |
@@ -726,7 +762,10 @@ also runs in a window, and that is not saved.
 ```bash
 rm -rf ~/.local/share/insert-coin ~/.cache/insert-coin ~/insert-coin
 rm -f ~/.local/share/applications/insert-coin.desktop ~/.config/autostart/insert-coin.desktop
+rm -f ~/.local/bin/insert-coin ~/.local/share/icons/hicolor/256x256/apps/insert-coin.png
 ```
+
+and delete the AppImage file if you used one.
 
 Your RetroArch setup, games, saves and favorites are not touched.
 
@@ -767,7 +806,13 @@ own license:
   window-less OpenGL context through your system's graphics driver (on Linux usually
   [Mesa](https://mesa3d.org), whose `EGL_MESA_platform_surfaceless` extension makes this possible).
 - [Ruffle](https://ruffle.rs) (MIT / Apache 2.0): plays Flash games.
-- [7-Zip](https://www.7-zip.org) / p7zip (LGPL): reads `.7z` archives.
+- [7-Zip](https://www.7-zip.org) (© Igor Pavlov; LGPL 2.1 with the unRAR restriction) / p7zip: reads `.7z` archives.
+  The AppImage carries 7-Zip's own Linux program, `7zz`, with its license.
+- [python-build-standalone](https://github.com/astral-sh/python-build-standalone) (© Gregory Szorc and Astral;
+  MPL 2.0 for the build scripts, Python under the PSF license and each bundled library under its own): the
+  AppImage's Python. The licenses are inside the AppImage under `usr/share/licenses` and `usr/python`.
+- [appimagetool](https://github.com/AppImage/appimagetool) and its type 2 runtime (MIT, © the AppImage project):
+  packs and starts the AppImage.
 
 **Data and file formats:**
 - The [libretro database](https://github.com/libretro/libretro-database) by the libretro team and its

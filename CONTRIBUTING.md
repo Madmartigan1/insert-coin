@@ -85,6 +85,23 @@ To experiment without touching them, test with a throwaway RetroArch config
 (`retroarch --config=/path/to/test.cfg`) that points its save, state and system directories
 somewhere temporary.
 
+### Building the AppImage
+
+```bash
+packaging/build-appimage.sh
+```
+
+builds `dist/Insert-Coin-<version>-x86_64.AppImage` (about 40 MB, in under a minute): a standalone Python,
+pygame-ce, 7-Zip's `7zz` and Insert Coin, packed with appimagetool. Each download is pinned by its SHA-256 in
+the script and cached in `~/.cache/insert-coin-build`, so rebuilding needs no network. Never put emulator cores,
+games, BIOS files or box art in it. Try a build in a throwaway home folder before sharing it:
+
+```bash
+mkdir -p /tmp/ic-home && HOME=/tmp/ic-home dist/Insert-Coin-*-x86_64.AppImage --setup ~/Games
+```
+
+The icon is drawn by `packaging/make_icon.py`.
+
 ## Code guidelines
 
 - **Small modules, few dependencies.** `insert_coin.py` starts the app; the code lives in the

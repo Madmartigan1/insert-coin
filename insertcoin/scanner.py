@@ -20,7 +20,7 @@ Sources: checksums are looked up in the libretro database (RetroArch's .rdb file
 https://github.com/libretro/libretro-database); the iNES header (NESdev wiki, https://www.nesdev.org/wiki/INES),
 the SNES copier header and the Super Magic Drive (.smd) interleave follow public community documentation.
 No code was copied."""
-import json, os, re, subprocess, time, zipfile, zlib
+import json, os, re, shutil, subprocess, time, zipfile, zlib
 from collections import Counter
 from paths import APPDIR, CACHE, DATABASES, LIBRARY, RA, RA_DATABASES
 from insertcoin.logs import log
@@ -148,7 +148,9 @@ def read_file(path):
         except zipfile.BadZipFile:
             pass                                                    # some zips only 7z can read: try it below
     if ext in (".zip", ".7z"):
-        out = subprocess.run(["7z", "l", "-slt", "-ba", path], capture_output=True, text=True, timeout=120)
+        exe = shutil.which("7z") or shutil.which("7za") or shutil.which("7zz")     # 7zz: the AppImage's own 7-Zip
+        if not exe: raise OSError("needs 7-Zip to read it (package p7zip-full or 7zip)")
+        out = subprocess.run([exe, "l", "-slt", "-ba", path], capture_output=True, text=True, timeout=120)
         if out.returncode: raise OSError(f"7z could not list it (exit {out.returncode})")
         members, name = [], None
         for line in out.stdout.splitlines():
@@ -157,7 +159,7 @@ def read_file(path):
         for m in members:                                               # (rare: .nes / .smd inside a 7z)
             e = os.path.splitext(m[0])[1].lower()
             if e in NEEDS_DATA or e in SNES_EXTS:
-                data = subprocess.run(["7z", "e", "-so", path, m[0]], capture_output=True, timeout=120).stdout
+                data = subprocess.run([exe, "e", "-so", path, m[0]], capture_output=True, timeout=120).stdout
                 m[2] = second_checksum(e, data)
         return {"members": members}
     if ext in NO_CHECKSUM: return {"crc": None}

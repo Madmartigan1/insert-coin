@@ -238,6 +238,16 @@ def ask_art(ask=input):
     if ask(f"Download box art: {amount(pics, mb)}? [y/N] ").strip().lower() in ("y", "yes"): get_art()
 
 
+def ask_autostart(ask=input):
+    """In the terminal: start Insert Coin when you log in? (asked only while it's off)"""
+    from insertcoin import desktop
+    if desktop.autostart_on(): return
+    if ask("\nStart Insert Coin when you log in (like a console)? [y/N] ").strip().lower() in ("y", "yes"):
+        try: desktop.set_autostart(True); print("It will. Change it with: insert-coin --autostart off")
+        except OSError as e: print(f"Couldn't switch it on: {e}")
+    else: print("Not switched on. Change it any time with: insert-coin --autostart on")
+
+
 def terminal_art(ask=input):
     """insert-coin --art: download the box art that's missing (for example after saying no during the setup)."""
     print("Insert Coin box art\n"); ask_art(ask); return 0
@@ -270,7 +280,10 @@ def start_background(folders, art=False):
     os.makedirs(LOGDIR, exist_ok=True)
     out = open(BACKGROUND_LOG, "w")
     env = dict(os.environ, INSERT_COIN_SETUP_ART="1" if art else "")
-    p = subprocess.Popen([sys.executable, f"{HERE}/insert_coin.py", "--finish-setup", *folders], stdout=out,
+    from insertcoin.desktop import appimage
+    # from the AppImage: start it again (its files are only there while an AppImage process runs, and this one may close)
+    me = [appimage()] if appimage() else [sys.executable, f"{HERE}/insert_coin.py"]
+    p = subprocess.Popen([*me, "--finish-setup", *folders], stdout=out,
                          stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, env=env, start_new_session=True)
     write_status(pid=p.pid, phase="starting", n=0, total=0, art=art, started=time.time())
     log.info("Setup: background run started (pid %d): %s%s", p.pid, ", ".join(folders), ", with box art" if art else "")
@@ -364,5 +377,6 @@ def terminal(folders, ask=input, interactive=None):
         result = adding.add_found(report, progress=lambda a, t: line.show(f"  {a:,} of {t:,}..."))
         line.clear(); print(adding.summary(result))
     if interactive: print(); ask_art(ask)
+    if interactive: ask_autostart(ask)
     print("\nDone. Start Insert Coin to play.")
     return 0

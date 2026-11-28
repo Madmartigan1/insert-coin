@@ -439,13 +439,14 @@ Options:
   --cores                copy the built-in player's emulator cores into Insert Coin's own folder
   --databases            download the game databases (which game a file is, its year and publisher)
   --bios                 check the BIOS files (and give Insert Coin its own BIOS folder, copied from RetroArch's)
+  --autostart on|off     start Insert Coin when you log in, or not (without on/off: say which it is)
   --art                  download the box art your games are missing (asks first, says how much)
   --copy-art             copy RetroArch's box art into Insert Coin's own art folder, and check every picture
   --shot DIR             render sample screens to PNG files and exit (no display needed)
   --help, -h             show this help
 
 More: https://github.com/Madmartigan1/insert-coin#usage"""
-OPTIONS = {"--windowed", "--setup", "--finish-setup", "--scan", "--add", "--retry", "--cores", "--databases", "--bios", "--art", "--copy-art", "--shot", "--help", "-h"}
+OPTIONS = {"--windowed", "--setup", "--finish-setup", "--scan", "--add", "--retry", "--cores", "--databases", "--bios", "--autostart", "--art", "--copy-art", "--shot", "--help", "-h"}
 
 
 def check_options(a):
@@ -457,6 +458,11 @@ def check_options(a):
     folders = [o for o in rest if not o.startswith("-")] if {"--scan", "--setup", "--finish-setup"} & set(rest) else []
     missing = [f for f in folders if not os.path.isdir(os.path.expanduser(f))]
     if missing: return f"insert-coin: no such folder: {missing[0]}\nTry: insert-coin --help", 2
+    if "--autostart" in rest:                                 # its value is a word, not an option or a folder
+        k = rest.index("--autostart")
+        if k + 1 < len(rest) and not rest[k + 1].startswith("-"):
+            if rest[k + 1] not in ("on", "off"): return "insert-coin: --autostart takes on or off\nTry: insert-coin --help", 2
+            rest = rest[:k + 1] + rest[k + 2:]
     unknown = [o for o in rest if o not in OPTIONS and o not in folders]
     if unknown: return f"insert-coin: unknown option {unknown[0]}\nTry: insert-coin --help", 2
     if ("--add" in a or "--retry" in a) and "--scan" not in a:
@@ -492,10 +498,20 @@ def main():
     shot = a[a.index("--shot") + 1] if "--shot" in a else None
     if shot: os.environ["SDL_VIDEODRIVER"] = "dummy"; os.environ["SDL_AUDIODRIVER"] = "dummy"
     if not shot: start_log()
+    if not shot:                         # the AppImage: menu entry, icon and insert-coin command point at it
+        from insertcoin import desktop
+        try:
+            done = desktop.integrate()
+            if done: log.info("AppImage on the desktop: %s", ", ".join(done))
+        except Exception: log.exception("AppImage desktop entries")
     folders = [os.path.abspath(os.path.expanduser(o)) for o in a if not o.startswith("-")]
     if "--setup" in a:                   # the whole setup in the terminal
         from insertcoin import setup
         raise SystemExit(setup.terminal(folders))
+    if "--autostart" in a:               # start on login
+        from insertcoin import desktop
+        k = a.index("--autostart"); msg, code = desktop.autostart_command(a[k + 1] if k + 1 < len(a) else None)
+        print(msg, file=sys.stdout if code == 0 else sys.stderr); raise SystemExit(code)
     if "--art" in a:                     # the box art that's missing
         from insertcoin import setup
         raise SystemExit(setup.terminal_art())

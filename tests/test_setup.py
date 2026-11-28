@@ -5,7 +5,7 @@ from contextlib import redirect_stdout
 from unittest import mock
 import support as S
 import paths
-from insertcoin import adding, bios, setup
+from insertcoin import adding, bios, desktop, setup
 from insertcoin.app import check_options
 
 NES, MAME = S.NES, "MAME 2003-Plus"
@@ -190,10 +190,12 @@ class Terminal(unittest.TestCase):
              mock.patch.object(setup, "add_recognised", lambda r, p=None: 12), \
              mock.patch.object(setup, "art_estimate", lambda: (40, 5)), \
              mock.patch.object(setup, "get_art", lambda out=None: calls.append("art")):
-            answers = iter(["4", "y"])
+            answers = iter(["4", "y", "n"])                                        # folder 4, box art yes, login no
             out = io.StringIO()
             with redirect_stdout(out): code = setup.terminal([], ask=lambda q: next(answers), interactive=True)
         self.assertEqual(code, 0)
+        self.assertFalse(desktop.autostart_on())
+        self.assertIn("insert-coin --autostart on", out.getvalue())
         self.assertEqual(calls, ["db", "cores", ("bios", (f"{HOME}/Games/gb",)), "art"])
         self.assertIn("12 games the databases recognise were added", out.getvalue())
         self.assertIn("* 1. ", out.getvalue()); self.assertIn("    3. ", out.getvalue())   # marked / not marked
@@ -241,7 +243,11 @@ class PadScreens(unittest.TestCase):
             self.assertEqual(steps["cores"], ("failed", "15 ready; not installed: Stella"))
             self.assertEqual(steps["add"][0], "done")
             self.press("a")                                                            # download box art
+            self.assertEqual(app.fr["page"], "login")
+            self.assertFalse(desktop.autostart_on())
+            self.press("a")                                                            # start on login: yes
             self.assertEqual(app.fr["page"], "done")
+            self.assertTrue(desktop.autostart_on())
             self.press("a")
         self.assertEqual(started, [([f"{S.TMP}/b"], True)])
         self.assertEqual(app.screen_mode, "systems")
@@ -275,7 +281,10 @@ class PadScreens(unittest.TestCase):
              mock.patch.object(setup, "add_recognised", add), mock.patch.object(setup, "to_test", lambda r: 0), \
              mock.patch.object(setup, "art_estimate", lambda: (0, 0)):
             self.press("a", "down", "down", "down", "a")                               # Continue with the first folder
+            self.assertEqual(app.fr["page"], "login")
+            self.press("b")                                                            # not on login
             self.assertEqual(app.fr["page"], "done")
+            self.assertFalse(desktop.autostart_on())
             self.press("b")                                                            # forgot one: back to the list
             self.assertEqual((app.fr["page"], app.fr["sel"]), ("folders", 2))          # on Choose another folder…
             self.press("up", "a", "down", "down", "a")                                 # tick the second, Continue

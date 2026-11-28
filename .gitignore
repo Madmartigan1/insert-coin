@@ -3,3 +3,5 @@ __pycache__/
 *.png
 venv/
 !docs/screenshots/*.png
+!packaging/insert-coin.png
+dist/

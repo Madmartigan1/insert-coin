@@ -2,7 +2,8 @@
 `insert-coin --setup`, and runs in a thread so the screen keeps moving.
 
   B menu "Download box art": artcheck -> art (only that question) -> back home, the download in the background
-  welcome -> looking -> folders (or nofolders) -> working -> art (if the art server has pictures) -> done
+  welcome -> looking -> folders (or nofolders) -> working -> art (if the art server has pictures)
+          -> login (start on login? only on the first setup, while it's off) -> done
                                        ^-------------------------- B on done (a folder forgotten) -----'
                           folders / nofolders -> browse (choose a folder by hand) -> folders
 
@@ -11,7 +12,7 @@ that need a test start (and the box art, if wanted) carry on in the background; 
 that has got, and the library is read again when it is done."""
 import os, threading, time, pygame
 from paths import HOME
-from insertcoin import setup
+from insertcoin import desktop, setup
 from insertcoin.draw import H, W, rrect, text
 from insertcoin.logs import log
 
@@ -120,7 +121,7 @@ class FirstRun:
             pics, mb = fr["art"]
             return True, f"{setup.amount(pics, mb)} to download" if pics else "nothing to download"
         step("art", art)
-        fr["page"] = "art" if fr["art"] and fr["art"][0] else "done"
+        fr["page"] = "art" if fr["art"] and fr["art"][0] else self.after_art()
 
     def _thread(self, target):
         threading.Thread(target=target, daemon=True).start()
@@ -174,11 +175,23 @@ class FirstRun:
             elif act == "b": self.leave_firstrun()
         elif page == "art":
             if act in ("a", "go", "b"):
-                fr["want_art"] = act != "b"; fr["page"] = "done"; self.sfx.play("select" if act != "b" else "back")
+                fr["want_art"] = act != "b"; fr["page"] = self.after_art(); self.sfx.play("select" if act != "b" else "back")
+        elif page == "login":
+            if act in ("a", "go", "b"):
+                if act != "b":
+                    try: desktop.set_autostart(True); log.info("Setup: start on login switched on")
+                    except OSError as e: self.err(f"Couldn't switch it on: {e}")
+                fr["asked_login"] = True; fr["page"] = "done"; self.sfx.play("select" if act != "b" else "back")
         elif page == "done":
             if act in ("a", "go"): self.finish_firstrun()
             elif act == "b":                                     # a folder forgotten: back to the list
                 fr["page"], fr["sel"] = "folders", len(fr["found"]); self.sfx.play("back")
+
+    def after_art(self):
+        """The start-on-login question comes once, on the first setup (not from the menu), while it's off."""
+        fr = self.fr
+        ask = not fr["from_menu"] and not fr.get("asked_login") and not desktop.autostart_on()
+        return "login" if ask else "done"
 
     def leave_firstrun(self):
         if self.fr["from_menu"] or self.lib.systems: self.screen_mode = "systems"; self.sfx.play("back")
@@ -310,6 +323,12 @@ class FirstRun:
             mid("Download box art for your games?", 380, 44, (255, 255, 255), True)
             mid(f"{setup.amount(pics, mb)}. They download in the background while you play.", 470)
             self.draw_hints([("a", "Download"), ("b", "Not now")])
+        elif page == "login":
+            self.draw_header("Start on login", "Set up")
+            mid("Start Insert Coin when you log in?", 380, 44, (255, 255, 255), True)
+            mid("Like a console: turn the computer on and your games are there.", 470)
+            mid("Change it later with insert-coin --autostart on or off.", 524, 28, (190, 195, 210))
+            self.draw_hints([("a", "Yes"), ("b", "No")])
         elif page == "done":
             self.draw_header("Ready", "Set up")
             games = fr.get("added", fr["quick"])
