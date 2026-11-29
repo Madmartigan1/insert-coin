@@ -20,7 +20,7 @@ Open an issue and include:
 1. **What happened** and **what you expected**.
 2. **Steps to reproduce**, as precisely as you can.
 3. **Your setup**:
-   - The Insert Coin version (the first line of `insert-coin --help`), and whether you use the AppImage
+   - The Insert Coin version (`insert-coin --version`), and whether you use the AppImage
      or run it from the source code
    - Linux distribution and version, desktop environment, X11 or Wayland
    - `retroarch --version`, if you use RetroArch

@@ -5,6 +5,11 @@ minor versions add features and patch versions fix bugs (before 1.0, minor versi
 things work).
 Each version is also a [GitHub Release](https://github.com/Madmartigan1/insert-coin/releases).
 
+## [1.0.3] — 2026-11-29
+
+### Added
+- **`insert-coin --version`** (or `-V`) shows which version of Insert Coin this is, and nothing else.
+
 ## [1.0.2] — 2026-11-29
 
 ### Fixed

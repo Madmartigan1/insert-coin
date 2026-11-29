@@ -456,13 +456,14 @@ Options:
   --copy-art             copy RetroArch's box art into Insert Coin's own art folder, and check every picture
   --shot DIR             render sample screens to PNG files and exit (no display needed)
   --log                  show the end of Insert Coin's log and the last game's errors (for bug reports)
+  --version, -V          show which version of Insert Coin this is
   --help, -h             show this help
 
 Logs: {logdir}/insert-coin.log, and engine-last.log / retroarch-last.log
       beside it for the last game played
 
 More: https://github.com/Madmartigan1/insert-coin#usage"""
-OPTIONS = {"--windowed", "--setup", "--finish-setup", "--scan", "--add", "--retry", "--cores", "--databases", "--bios", "--autostart", "--art", "--copy-art", "--shot", "--log", "--help", "-h"}
+OPTIONS = {"--windowed", "--setup", "--finish-setup", "--scan", "--add", "--retry", "--cores", "--databases", "--bios", "--autostart", "--art", "--copy-art", "--shot", "--log", "--version", "-V", "--help", "-h"}
 
 
 def check_options(a):
@@ -471,6 +472,7 @@ def check_options(a):
     if "--help" in a or "-h" in a:
         from insertcoin.logs import tilde; from paths import LOGDIR
         return USAGE.format(version=__version__, logdir=tilde(LOGDIR)), 0
+    if "--version" in a or "-V" in a: return f"Insert Coin {__version__}", 0
     rest = a[:a.index("--shot")] + a[a.index("--shot") + 2:] if "--shot" in a else a
     if "--shot" in a and len(a) <= a.index("--shot") + 1: return "insert-coin: --shot needs a folder\nTry: insert-coin --help", 2
     folders = [o for o in rest if not o.startswith("-")] if {"--scan", "--setup", "--finish-setup"} & set(rest) else []

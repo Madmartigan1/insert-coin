@@ -19,6 +19,11 @@ class Options(unittest.TestCase):
             self.assertIn(__version__, text)
             for o in ("--scan --add --retry", "--cores", "--databases", "--bios", "--windowed"): self.assertIn(o, text)
 
+    def test_version(self):
+        for a in (["--version"], ["-V"], ["--scan", "--version"]):
+            self.assertEqual(check_options(a), (f"Insert Coin {__version__}", 0), a)
+        self.assertIn("--version", check_options(["--help"])[0])
+
     def test_mistakes_are_refused(self):
         for a in (["--hlep"], ["help"], ["--scan", "--ad"], ["--add"], ["--retry"], ["--scan", "--retry"],
                   ["--shot"], ["--windowed", "-x"], ["--database"]):

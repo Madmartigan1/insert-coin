@@ -5,7 +5,7 @@
 Pick a system, scroll through the box art, press **A** to play. No keyboard, no settings menus —
 just your games, the way a console shows them.
 
-> **Status: 1.0.2.** Tested on Linux Mint 22.3 (Cinnamon, X11) and Zorin OS 18 with Xbox-style and
+> **Status: 1.0.3.** Tested on Linux Mint 22.3 (Cinnamon, X11) and Zorin OS 18 with Xbox-style and
 > PlayStation controllers. Found a rough edge? Please [report it](CONTRIBUTING.md).
 >
 > Insert Coin doesn't need RetroArch: the [AppImage](#the-appimage-no-retroarch-or-python-needed) sets
@@ -537,6 +537,7 @@ Start **Insert Coin** from your applications menu, or run:
 | `--scan [FOLDER]` | Look through your game folders (or the folders named) and report the games that aren't in your library yet, system by system — **changes nothing** (see below) |
 | `--scan --add [FOLDER]` | The same, then test-start each game found and add the ones that start to Insert Coin's own library (see below). Without RetroArch, this is how a library is made: `insert-coin --scan --add ~/Games` |
 | `--scan --add --retry` | The same, and give the games left out for a black screen up to 6 more starts each |
+| `--version`, `-V` | Show which version of Insert Coin this is, for example `Insert Coin 1.0.3` |
 | `--help`, `-h` | List these options. An option Insert Coin doesn't know is refused with a message; it never opens the app |
 
 ### Adding new games
