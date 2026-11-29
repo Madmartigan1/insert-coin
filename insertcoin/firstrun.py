@@ -36,7 +36,7 @@ class FirstRun:
         except Exception as e: log.exception("Setup: looking for game folders"); found = []
         fr["found"], fr["pick"], fr["sel"] = found, {k for k, (_, _, likely) in enumerate(found) if likely}, 0
         fr["page"] = "folders" if found else "nofolders"
-        log.info("Setup: %d folders with game files found", len(found))
+        log.info("Setup: %d folder%s with game files found", len(found), "" if len(found) == 1 else "s")
 
     def _count(self):
         """The folder chosen by hand: how many game files it holds; it joins the list, ticked."""
@@ -222,13 +222,13 @@ class FirstRun:
         self.reload_library()
         self.screen_mode = "systems"; self.sfx.play("select")
 
-    def reload_library(self):
-        """Read the library again (after setup, or when the background run has added games)."""
+    def reload_library(self, quiet=False):
+        """Read the library again (after setup, or when the background run has added games: quiet, logged there)."""
         from insertcoin.settings import load_settings
         from insertcoin.meta import Meta
         sid = self.sys["id"] if self.lib.systems else None
         self.settings = load_settings()
-        self.lib = self.make_library(); self.gi = {}
+        self.lib = self.make_library(quiet); self.gi = {}
         self.meta = Meta({s["id"] for s in self.lib.systems if not s["special"]})
         self.si = next((i for i, s in enumerate(self.lib.systems) if s["id"] == sid),
                        next((i for i, s in enumerate(self.lib.systems) if not s["special"]), 0))
@@ -249,9 +249,15 @@ class FirstRun:
         if done: setup.write_status(**dict(st, seen=True)); self.img.forget_missing()     # pictures that arrived meanwhile
         more = st.get("added", 0) - self._bg_shown                       # games saved to the library since the last look
         if more > 0 and (done or self.screen_mode == "systems"):         # not while the player is in a list
-            self._bg_shown = st["added"]; self.reload_library()
-            self.say(f"{more:,} more games added (they passed their test start)" +
+            self._bg_shown = st["added"]; self.reload_library(quiet=True)
+            log.info("Background run: %d more game%s added to the library (%d in this run so far)",
+                     more, "" if more == 1 else "s", st["added"])
+            self.say(f"{more:,} more game{'' if more == 1 else 's'} added (they passed their test start)" +
                      ("" if done or st.get("phase") == "art" else "; more to come"), 5.0)
+        elif done and st.get("art") and st.get("art_missing"):         # a system's picture list didn't come
+            names = st["art_missing"]
+            self.say(f"Box art downloaded, except for {', '.join(names[:-1]) + ' and ' if len(names) > 1 else ''}{names[-1]}: "
+                     "its picture list didn't come\nB menu > Download box art tries again", 10.0)
         elif done and st.get("art"): self.say("Box art downloaded", 4.0)
 
     def draw_background_note(self):

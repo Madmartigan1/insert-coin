@@ -5,6 +5,36 @@ minor versions add features and patch versions fix bugs (before 1.0, minor versi
 things work).
 Each version is also a [GitHub Release](https://github.com/Madmartigan1/insert-coin/releases).
 
+## [1.0.1] — 2026-11-29
+
+### Changed
+- **Test starts step aside for your games.** They now run at a lower priority, so a game you're playing and
+  the desktop always come first while the setup's background run works; with nothing else going on, they
+  still use the whole processor and take no longer.
+- **The desktop names Insert Coin.** While it keeps the screen on, the desktop lists it as "Insert Coin:
+  Browsing games" (or "Playing" the game) instead of "My SDL application: Playing a game", and sound settings
+  show "Insert Coin" too.
+
+### Fixed
+- **A whole system could end up with no box art** (the Arcade system did, on a test computer): GitHub sometimes
+  fails to send the picture list of its biggest repositories, and three tries weren't enough. Insert Coin now
+  waits a little longer between tries, then asks for each picture folder on its own (much smaller lists, which
+  GitHub sends readily). If a list still doesn't come, the end of the download names the system ("Box art
+  downloaded, except for Arcade") and says that *Download box art* in the B menu tries again.
+- **Emulator messages showed as "…" in the logs** with newer emulator builds (FinalBurn Neo, Stella), which send
+  their text as a separate part of the message. Insert Coin now fills it in, so the logs and `insert-coin --log`
+  say what the emulator said, for example which file an arcade game is missing ("ROM … with name
+  star-pilot.key … is required").
+- **The setup's background run now writes each batch to the log** ("Scan: tested 400 of 2,500 so far; 380
+  added to the library so far"), so `insert-coin --log` shows how far it has got; before, only the end of the
+  run was logged.
+- **When games from the background run arrive, the log says so** ("Background run: 40 more games added to the
+  library"), instead of a bare "Library: Insert Coin" line every two minutes.
+- The log said "1 folders with game files found", and the home screen "1 more games added".
+- **README, Setting up**: box art downloads once the test starts are done (so it covers the games that pass),
+  how to check how far the background run has got from a terminal, and how long a large first setup takes
+  (several hours on a small laptop).
+
 ## [1.0.0] — 2026-11-28 · "Game On"
 
 Insert Coin 1.0: it no longer needs RetroArch. Download one file, point it at your game folders, and it sets

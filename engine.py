@@ -112,7 +112,48 @@ SAMPLE_T = C.CFUNCTYPE(None, C.c_int16, C.c_int16)
 BATCH_T = C.CFUNCTYPE(C.c_size_t, C.c_void_p, C.c_size_t)
 POLL_T = C.CFUNCTYPE(None)
 STATE_T = C.CFUNCTYPE(C.c_int16, C.c_uint, C.c_uint, C.c_uint, C.c_uint)
-LOG_T = C.CFUNCTYPE(None, C.c_int, C.c_char_p)          # really printf-style; only the format string is read
+LOG_ARGS = 8                                            # printf arguments a core's log line can fill in
+# retro_log_printf_t is printf-style: (level, fmt, ...). On x86-64 (Linux's System V calling convention, and
+# Windows' too) the first variadic integer/pointer arguments travel in the same registers, and later ones in the
+# same stack slots, as fixed arguments would; so a callback declared with extra pointer-sized arguments receives
+# them. Only those the format names are used (see format_core_log); floating-point ones travel elsewhere and are
+# shown as "…". Unused slots hold leftovers and are never read.
+LOG_T = C.CFUNCTYPE(None, C.c_int, C.c_char_p, *([C.c_void_p] * LOG_ARGS))
+LOG_SPEC = re.compile(rb"%([-+ #0]*)(\*|\d+)?(?:\.(\*|\d+))?(hh|h|ll|l|z|j|t|L|q)?([diouxXcsp%feEgGaA])")
+
+
+def format_core_log(fmt, args):
+    """A core's printf-style log line with its arguments filled in (%s, %d, %i, %u, %x, %X, %o, %c, %p and their
+    width/length forms). Text arguments longer than 1,000 bytes are cut; floating-point arguments show as "…"."""
+    out, k = [], 0
+    def take():
+        nonlocal k
+        v = args[k] if k < len(args) else None; k += 1; return v or 0
+    pos = 0
+    for m in LOG_SPEC.finditer(fmt):
+        out.append(fmt[pos:m.start()]); pos = m.end()
+        flags, width, prec, size, conv = m.groups()
+        if conv == b"%": out.append(b"%"); continue
+        if width == b"*": width = str(C.c_int(take() & 0xFFFFFFFF).value).encode()
+        if prec == b"*": prec = str(C.c_int(take() & 0xFFFFFFFF).value).encode()
+        if conv in b"feEgGaA": out.append("…".encode()); continue      # in floating-point registers: not available
+        v = take()
+        if conv == b"s":
+            s = (C.c_char_p(v).value or b"")[:1000] if v else b"(null)"     # up to its own end: never past it
+            if prec is not None and prec.isdigit(): s = s[:int(prec)]
+            if width and width.lstrip(b"-").isdigit():
+                s = s.ljust(int(width)) if b"-" in (flags or b"") else s.rjust(int(width))
+            out.append(s); continue
+        if conv == b"c": v = v & 0xFF
+        elif conv == b"p": conv = b"x"; flags = (flags or b"") + b"#"
+        elif size not in (b"l", b"ll", b"z", b"j", b"t", b"q"):            # an int: 32 bits
+            v &= 0xFFFFFFFF
+            if conv in b"di": v = C.c_int(v).value
+        elif conv in b"di": v = C.c_longlong(v).value
+        spec = "%" + (flags or b"").decode() + (width or b"").decode() + ("." + prec.decode() if prec else "") + conv.decode()
+        out.append((spec % v).encode())
+    out.append(fmt[pos:])
+    return b"".join(out)
 
 DEVICE_JOYPAD, DEVICE_KEYBOARD, DEVICE_ANALOG = 1, 3, 5
 ID_MASK = 256                                            # "all buttons as a bitmask" (GET_INPUT_BITMASKS)
@@ -420,9 +461,11 @@ class Player:
         C.cast(data, C.POINTER(C.c_void_p))[0] = C.cast(b, C.c_void_p).value
         return True
 
-    def core_log(self, level, fmt):
+    def core_log(self, level, fmt, *args):
         if level >= 2 and fmt:                               # warnings and errors only
-            log("WARN" if level == 2 else "ERROR", fmt.decode(errors="replace").strip().replace("%s", "…"))
+            try: text = format_core_log(fmt, args)
+            except Exception: text = fmt                     # never let a log line stop the game
+            log("WARN" if level == 2 else "ERROR", text.decode(errors="replace").strip())
 
     # -- loading the game (zips handled like RetroArch: extract unless the core reads zips itself)
     def load_game(self):
@@ -1195,11 +1238,25 @@ except Exception:
     controller_style = None
 
 
+PROBE_NICE = 10                                          # test starts: below the player's games and the desktop
+
+
+def background_priority():
+    """A test start (--probe) runs at a lower priority, so a game being played and the desktop always come first;
+    with nothing else to do it still gets the whole processor. Where that isn't possible, it runs as it is."""
+    try: os.nice(PROBE_NICE)
+    except (AttributeError, OSError): pass
+
+
 def main():
     a = sys.argv[1:]
     if len(a) < 2: print(__doc__); sys.exit(2)
+    if "--probe" in a: background_priority()
     frames = int(a[a.index("--frames") + 1]) if "--frames" in a else None
     shot = a[a.index("--shot") + 1] if "--shot" in a else None
+    title = a[a.index("--title") + 1] if "--title" in a else None
+    os.environ["SDL_APP_NAME"] = "Insert Coin"                # how the desktop names it (see insertcoin/app.py)
+    os.environ["SDL_SCREENSAVER_INHIBIT_ACTIVITY_NAME"] = f"Playing {title}" if title else "Playing a game"
     pygame.display.init(); pygame.joystick.init(); sdlc.init(); pygame.font.init()
     from pygame._sdl2 import sdl2
     sdl2.init_subsystem(sdl2.INIT_AUDIO)                     # SDL's audio system, without pygame's mixer: we feed the device ourselves
@@ -1208,7 +1265,6 @@ def main():
         if x == "--press" and k + 1 < len(a):
             name, rng = a[k + 1].rsplit("@", 1); f0, f1 = (rng.split("-") + [rng])[:2]
             press.append((name.lower(), int(f0), int(f1)))
-    title = a[a.index("--title") + 1] if "--title" in a else None
     system = a[a.index("--system") + 1] if "--system" in a else None
     p = Player(a[0], a[1], windowed="--windowed" in a, frames=frames, shot=shot, press=press, title=title,
                probe="--probe" in a, system=system)

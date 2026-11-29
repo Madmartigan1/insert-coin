@@ -12,9 +12,11 @@ SNES = "Nintendo - Super Nintendo Entertainment System"
 
 
 class Net:
-    """A fake internet: the art server sends 404s; GitHub sends each repository's list, or errors."""
-    def __init__(self, errors=None):
-        self.errors = dict(errors or {})                  # repository -> how many 500s before it answers (99: never)
+    """A fake internet: the art server sends 404s; GitHub sends each repository's list (whole, or one picture folder
+    at a time), or errors."""
+    def __init__(self, errors=None, folder_errors=()):
+        self.errors = dict(errors or {})                  # repository -> how many 500s for its whole list (99: never)
+        self.folder_errors = set(folder_errors)           # repositories whose folder lists fail too
         self.calls = []
 
     def __call__(self, req, timeout=None):
@@ -23,13 +25,20 @@ class Net:
         if "thumbnails.libretro.com" in url: raise urllib.error.HTTPError(url, 404, "Not Found", {}, None)
         if "api.github.com" in url:
             repo = urllib.parse.unquote(url.split("/repos/libretro-thumbnails/")[1].split("/")[0])
-            if self.errors.get(repo, 0) > 0:
-                self.errors[repo] -= 1; raise urllib.error.HTTPError(url, 500, "Internal Server Error", {}, None)
             names = {"Nintendo_-_Nintendo_Entertainment_System": ["Star Pilot (USA)", "Comet Dash (USA)"],
                      "Nintendo_-_Super_Nintendo_Entertainment_System": ["Pixel Knights, The (Europe)"],
                      "MAME": ["Moon Raiders"]}.get(repo, [])
-            tree = [{"path": f"{t}/{n}.png", "type": "blob", "size": 1000}
-                    for n in names for t in ("Named_Boxarts", "Named_Snaps", "Named_Titles")]
+            kinds = ("Named_Boxarts", "Named_Snaps", "Named_Titles")
+            sha = url.split("/git/trees/")[1].split("?")[0]
+            if "recursive=1" in url:                                         # the whole list
+                if self.errors.get(repo, 0) > 0:
+                    self.errors[repo] -= 1; raise urllib.error.HTTPError(url, 500, "Internal Server Error", {}, None)
+                tree = [{"path": f"{t}/{n}.png", "type": "blob", "size": 1000} for n in names for t in kinds]
+            elif repo in self.folder_errors: raise urllib.error.HTTPError(url, 500, "Internal Server Error", {}, None)
+            elif sha == "master":                                            # the top folder: one entry per folder
+                tree = [{"path": t, "type": "tree", "sha": f"sha-{t}"} for t in kinds] + [{"path": "README.md", "type": "blob"}]
+            else:                                                            # one picture folder
+                tree = [{"path": f"{n}.png", "type": "blob", "size": 1000} for n in names]
             return io.BytesIO(json.dumps({"tree": tree}).encode())
         raise urllib.error.URLError("no network in tests")
 
@@ -77,12 +86,24 @@ class BoxArtCheck(unittest.TestCase):
         self.assertIn("exact     3", line(out, SNES))
 
     def test_a_list_github_couldnt_send_isnt_saved_as_empty(self):
-        out = run(Net({"Nintendo_-_Super_Nintendo_Entertainment_System": 99}))
+        snes = "Nintendo_-_Super_Nintendo_Entertainment_System"
+        out = run(Net({snes: 99}, folder_errors=[snes]))
         self.assertIn("couldn't get the box-art list", out)
         self.assertIn("not-on-server     3", line(out, SNES))
         self.assertIn("TOTAL downloads: 6", out)
+        self.assertEqual(json.load(open(f"{paths.THUMB_SYNC_CACHE}/lists-missing.json")), [SNES])   # told to the app
         out2 = run(Net())                                                   # GitHub answers next time
         self.assertIn("TOTAL downloads: 9", out2)
+        self.assertEqual(json.load(open(f"{paths.THUMB_SYNC_CACHE}/lists-missing.json")), [])
+
+    def test_a_big_list_github_wont_send_whole_comes_folder_by_folder(self):
+        snes = "Nintendo_-_Super_Nintendo_Entertainment_System"
+        net = Net({snes: 99})                                               # the whole list never comes (FBNeo did that)
+        out = run(net)
+        self.assertIn("exact     3", line(out, SNES))
+        self.assertNotIn("couldn't get", out)
+        self.assertEqual(len([u for u in net.calls if snes in u and "recursive" in u]), 3)   # tried 3 times first
+        self.assertEqual(len([u for u in net.calls if snes in u and "recursive" not in u]), 4)  # top + 3 folders
 
     def test_an_empty_list_from_an_older_version_is_asked_again(self):
         idx = f"{paths.THUMB_SYNC_CACHE}/idx"; os.makedirs(idx, exist_ok=True)

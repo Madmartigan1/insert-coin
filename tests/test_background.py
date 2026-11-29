@@ -22,9 +22,11 @@ class SavedAsItGoes(unittest.TestCase):
         new = {"Comet Run (USA)", "Comet Run (Hack)", "Galaxy Run", "Byte Rally (USA)", "Dark Run (USA)"}
         before = (library_labels() & new) if os.path.exists(paths.LIBRARY) else set()
         snaps = []                                                              # (games added so far, the library then)
-        with mock.patch.object(adding, "CHECKPOINT", 0):
+        with mock.patch.object(adding, "CHECKPOINT", 0), self.assertLogs("insert-coin", "INFO") as logged:
             r = adding.add_found(report(), starter=FakeStarts(fails=["Dark Run"]), workers=1,
                                  saved=lambda n: snaps.append((n, library_labels() & new)))
+        batches = [ln for ln in logged.output if "so far" in ln]                # each batch is in the log as it comes
+        self.assertEqual(len(batches), 4); self.assertIn("Scan: tested 1 of 5 so far", batches[0])
         self.assertEqual(before, set())
         self.assertEqual(len(snaps), 4)                                         # after each of the first 4 of 5 starts
         for n, there in snaps: self.assertEqual(len(there), n)                  # what it says is in the library is there
@@ -161,9 +163,12 @@ class OnThePad(unittest.TestCase):
         self.add_arcade(); setup.write_status(pid=os.getpid(), phase="tests", n=10, total=900, added=1, started=1.0)
         app.screen_mode = "games"; self.poll()
         self.assertNotIn(MAME, [s["id"] for s in app.lib.systems])              # not while the player is in a list
-        app.screen_mode = "systems"; self.poll()
+        app.screen_mode = "systems"
+        with self.assertLogs("insert-coin", "INFO") as logged: self.poll()
         self.assertIn(MAME, [s["id"] for s in app.lib.systems])
-        self.assertIn("1 more games added", app.toast[0]); self.assertIn("more to come", app.toast[0])
+        self.assertIn("1 more game added", app.toast[0]); self.assertIn("more to come", app.toast[0])
+        self.assertTrue(any("Background run: 1 more game added to the library" in ln for ln in logged.output))
+        self.assertFalse(any(ln.endswith("Library: Insert Coin") for ln in logged.output))   # not the bare reload line
         app.toast = None; self.poll(); self.assertIsNone(app.toast)             # said once
         setup.write_status(pid=os.getpid(), phase="art", added=1, started=1.0)  # tests done, box art next
         self.poll(); self.assertIsNone(app.toast)
@@ -175,6 +180,20 @@ class OnThePad(unittest.TestCase):
         self.poll()
         self.assertIn(MAME, [s["id"] for s in app.lib.systems])
         self.assertNotIn("more to come", app.toast[0])
+
+    def test_box_art_that_couldnt_be_had_is_named(self):
+        app = self.app
+        os.makedirs(paths.THUMB_SYNC_CACHE, exist_ok=True)
+        S.write(f"{paths.THUMB_SYNC_CACHE}/lists-missing.json", ["FBNeo - Arcade Games"])
+        self.assertEqual(setup.art_lists_missing(), ["Arcade"])                # as players know it
+        setup.write_status(pid=os.getpid(), phase="done", art=True, added=0, started=3.0, art_missing=["Arcade"])
+        app.screen_mode = "systems"; self.poll()
+        self.assertIn("except for Arcade", app.toast[0]); self.assertIn("Download box art", app.toast[0])
+        self.assertIn("\n", app.toast[0])                                      # two lines, read in 10 s
+        S.write(f"{paths.THUMB_SYNC_CACHE}/lists-missing.json", [])
+        self.assertEqual(setup.art_lists_missing(), [])
+        setup.write_status(pid=os.getpid(), phase="done", art=True, added=0, started=4.0)
+        self.poll(); self.assertEqual(app.toast[0], "Box art downloaded")
 
     def test_find_games_waits_for_the_run(self):
         app = self.app

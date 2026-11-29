@@ -233,6 +233,16 @@ def get_art(out=None):
     return subprocess.run([sys.executable, f"{HERE}/sync_thumbnails.py", "--quiet"], stdout=out, stderr=subprocess.STDOUT).returncode
 
 
+def art_lists_missing():
+    """The systems whose box-art lists the last download couldn't get (GitHub errors), as players know them."""
+    from paths import THUMB_SYNC_CACHE
+    from insertcoin.systems import FRIENDLY
+    try:
+        with open(f"{THUMB_SYNC_CACHE}/lists-missing.json", encoding="utf-8") as f: names = json.load(f)
+    except (OSError, ValueError): return []
+    return [FRIENDLY.get(n, (n,))[0] for n in names if isinstance(n, str)]
+
+
 def amount(pics, mb):
     """'1 picture, under 1 MB' / '37 pictures, about 3 MB'."""
     return f"{pics:,} picture{'' if pics == 1 else 's'}, " + (f"about {mb:,} MB" if mb >= 1 else "under 1 MB")
@@ -371,7 +381,10 @@ def finish(folders, art=False, out=None):
     if art_job:
         write_status(**base, phase="art", n=0, total=0, added=added)
         art_job.join(); get_art(out)                                # and the pictures for the games just added
-    write_status(**base, phase="done", added=added, not_added=len(result["not_added"]), finished=time.time())
+    missing = art_lists_missing() if art_job else []
+    write_status(**base, phase="done", added=added, not_added=len(result["not_added"]), finished=time.time(),
+                 **({"art_missing": missing} if missing else {}))
+    if missing: log.warning("Setup: box art for %s couldn't be had (its picture list didn't come)", ", ".join(missing))
     log.info("Setup: background run done: %d added, %d not added", added, len(result["not_added"]))
     return result
 

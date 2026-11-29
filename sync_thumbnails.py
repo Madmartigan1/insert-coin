@@ -23,6 +23,7 @@ import threading, time
 from paths import LIBRARY, RA, RA_THUMBNAILS, THUMBNAILS, THUMB_SYNC_CACHE as S
 BASE = "https://thumbnails.libretro.com"; TYPES = ["Named_Boxarts", "Named_Snaps", "Named_Titles"]
 GH_API = "https://api.github.com/repos/libretro-thumbnails/{repo}/git/trees/master?recursive=1"
+GH_TREE = "https://api.github.com/repos/libretro-thumbnails/{repo}/git/trees/{sha}"   # one folder, not recursive
 GH_RAW = "https://raw.githubusercontent.com/libretro-thumbnails/{repo}/master/{t}/{name}.png"
 SOURCE = {}                                           # (system, type) -> "server" or "github": where its pictures come from
 DRY = "--dry" in sys.argv; QUIET = "--quiet" in sys.argv and not DRY
@@ -48,6 +49,9 @@ INDEXES = {}                                          # (system, type) -> its fi
 SERVER = {"ok": 0, "fails": 0}                        # how the art server has answered this run
 SERVER_GIVE_UP = 3                                    # failures with no success: use GitHub for the rest
 GH_TRIES, GH_FAILED = 3, set()                        # tries per GitHub list; repositories that failed this run
+GH_WAIT = 5                                           # seconds before the 2nd try, twice that before the 3rd
+LISTS_MISSING = set()                                 # systems whose picture lists couldn't be had this run
+MISSING_FILE = f"{S}/lists-missing.json"              # ...told to Insert Coin, which names them after a download
 def index(system, t):
     if (system, t) not in INDEXES: INDEXES[(system, t)] = read_index(system, t)
     return INDEXES[(system, t)]
@@ -72,7 +76,8 @@ def read_index(system, t):
     source = "server"
     if not out:                                       # the server didn't answer: GitHub has the same pictures
         out, source = github_index(system, t), "github"
-        if out is None: SOURCE[(system, t)] = source; return {}          # it failed: don't save that as "none"
+        if out is None:                               # it failed: don't save that as "none"
+            SOURCE[(system, t)] = source; LISTS_MISSING.add(system); return {}
     SOURCE[(system, t)] = source
     save(cache, {"source": source, "files": out, "checked": True})
     return out
@@ -84,16 +89,36 @@ def github_index(system, t):
     if os.path.exists(cache) and time.time() - os.path.getmtime(cache) < 7 * 86400: tree = load(cache)
     else:
         if repo in GH_FAILED: return None
-        for attempt in range(GH_TRIES):              # GitHub sometimes answers 500 while it builds a big list
-            try: tree = json.loads(get(GH_API.format(repo=urllib.parse.quote(repo))))["tree"]; break
-            except Exception as e: err = e; time.sleep(2 * (attempt + 1)) if attempt + 1 < GH_TRIES else None
-        else:
+        tree, err = github_tree(repo)
+        if tree is None:
             GH_FAILED.add(repo)
             print(f"  couldn't get the box-art list for {system} from GitHub ({err}); it's asked again next time", flush=True)
             return None                              # not "nothing there": nothing is saved, so the next run asks again
-        tree = [[x["path"], x.get("size", 0)] for x in tree if x.get("type") == "blob" and x["path"].endswith(".png")]
         save(cache, tree)
     return {p[len(t) + 1:-4]: size for p, size in tree if p.startswith(t + "/")}
+def github_tree(repo):
+    """([[path, bytes], ...] of the repository's pictures, None) or (None, the error). GitHub sometimes answers 500
+    while it builds the whole list of a big repository (FBNeo, MAME: 30,000 files and more), so the whole list is
+    tried GH_TRIES times, waiting a little longer each time; then each picture folder is asked for on its own (a
+    third of the size each, which GitHub sends more readily: 4 requests instead of 1, only when needed)."""
+    q = urllib.parse.quote(repo)
+    def pics(entries, folder=""):
+        return [[folder + x["path"], x.get("size", 0)] for x in entries if x.get("type") == "blob" and x["path"].endswith(".png")]
+    err = None
+    for attempt in range(GH_TRIES):
+        try: return pics(json.loads(get(GH_API.format(repo=q)))["tree"]), None
+        except Exception as e:
+            err = e
+            if attempt + 1 < GH_TRIES: time.sleep(GH_WAIT * (attempt + 1))
+    try:                                             # the folders one by one
+        top = {x["path"]: x.get("sha") for x in json.loads(get(GH_TREE.format(repo=q, sha="master")))["tree"]
+               if x.get("type") == "tree"}                                 # the folders (and their ids)
+        out = []
+        for t in TYPES:
+            if top.get(t): out += pics(json.loads(get(GH_TREE.format(repo=q, sha=top[t])))["tree"], t + "/")
+        if out: return out, None
+    except Exception as e: err = e
+    return None, err
 def picture_url(system, t, name):
     if SOURCE.get((system, t)) == "github":
         return GH_RAW.format(repo=urllib.parse.quote(system.replace(" ", "_")), t=t, name=urllib.parse.quote(name))
@@ -130,6 +155,7 @@ def look_up(system):
 with cf.ThreadPoolExecutor(6) as ex:
     for n, system in enumerate(ex.map(look_up, SYSTEMS), 1):
         print(f"Looking up box art: {n} of {len(SYSTEMS)} systems ({system})", flush=True)
+save(MISSING_FILE, sorted(LISTS_MISSING))            # this run's answer: [] when every list came
 if SERVER["fails"] and not SERVER["ok"] and not QUIET:
     print("(the art server didn't send its lists: they came from the libretro-thumbnails repositories on GitHub)")
 jobs = []; queued = set(); stats = {}

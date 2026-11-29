@@ -296,6 +296,7 @@ def add_found(report, starter=test_start, workers=None, progress=None, retry=Fal
                 if n < len(jobs) and time.time() - last >= CHECKPOINT:
                     last = time.time()
                     so_far = commit(results)[0]
+                    log.info("Scan: tested %d of %d so far; %d added to the library so far", n, len(jobs), sum(so_far.values()))
                     if saved: saved(sum(so_far.values()))
     finally:
         if tmp: shutil.rmtree(tmp, ignore_errors=True)

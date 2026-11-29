@@ -18,9 +18,19 @@ from insertcoin.firstrun import FirstRun
 
 
 # ---------------------------------------------------------------- the app
+
+def name_for_the_desktop(activity):
+    """How the desktop names Insert Coin while it keeps the screen on ("Insert Coin: Browsing games" in GNOME's
+    list of what is holding off the screen saver) and in its sound settings, instead of SDL's defaults ("My SDL
+    application: Playing a game"). SDL reads these hints (SDL_APP_NAME, SDL_SCREENSAVER_INHIBIT_ACTIVITY_NAME,
+    both SDL 2.0.18+/2.0.22+) from the environment when it starts; the built-in player sets its own activity."""
+    os.environ["SDL_APP_NAME"] = "Insert Coin"
+    os.environ["SDL_SCREENSAVER_INHIBIT_ACTIVITY_NAME"] = activity
+
 class App(Pads, Launcher, Screens, FirstRun):
     def __init__(self, windowed=False, shot=None):
         self.windowed, self.shot = windowed, shot
+        name_for_the_desktop("Browsing games")
         pygame.mixer.pre_init(44100, -16, 2, 512)
         pygame.init(); sdlc.init()
         self.settings = load_settings()
@@ -65,10 +75,11 @@ class App(Pads, Launcher, Screens, FirstRun):
         pygame.display.set_caption("Insert Coin")
         pygame.mouse.set_visible(bool(self.windowed))
 
-    def make_library(self):
-        """The game library from the source the "library" setting names (RetroArch's playlists or Insert Coin's)."""
+    def make_library(self, quiet=False):
+        """The game library from the source the "library" setting names (RetroArch's playlists or Insert Coin's).
+        quiet: a reload the caller logs itself (the background run's batches), not a new choice of library."""
         self.lib_kind, source, self.lib_note = open_source(self.settings.get("library"))
-        log.info("Library: %s", "Insert Coin" if self.lib_kind == "insertcoin" else "RetroArch playlists")
+        if not quiet: log.info("Library: %s", "Insert Coin" if self.lib_kind == "insertcoin" else "RetroArch playlists")
         lib = Library(one_per_game=self.settings["one_per_game"], source=source)
         lib.info_of = self.game_info
         return lib
