@@ -28,9 +28,15 @@ config_save_on_exit = "false"
 """
 
 
-def after_game(took, quit_by_user, files_missing, g):
+REPO = "github.com/Madmartigan1/insert-coin"
+CRASHED = ("The game stopped with an error - Insert Coin can't fix that from here; insert-coin --log shows the details\n"
+           f"Up for a challenge? Insert Coin is open source: help fix it at {REPO}")
+
+
+def after_game(took, quit_by_user, files_missing, g, failed=False):
     """What to tell the player when a game ended badly, or None: a BIOS it needs is missing, it closed straight
-    away, or FinalBurn Neo reported files missing (a Neo Geo game may lack the BIOS too)."""
+    away, FinalBurn Neo reported files missing (a Neo Geo game may lack the BIOS too), or (failed: the player
+    exited with an error or crashed) it stopped with an error later on, which used to end with no word at all."""
     if took < 3 and not quit_by_user:
         bios = needs_missing(g.core, g.path)
         if bios: return f"This game needs {bios.title} ({bios.file}) - see insert-coin --bios"
@@ -38,6 +44,7 @@ def after_game(took, quit_by_user, files_missing, g):
     if files_missing:
         return ("Files are missing for this game; so is the Neo Geo BIOS (see insert-coin --bios)"
                 if neogeo_bios_missing() else "FinalBurn Neo says some of this game's files are missing")
+    if failed and not quit_by_user: return CRASHED
     return None
 
 
@@ -118,8 +125,8 @@ class Launcher:
                 quit_by_user = "Quit chosen from the game menu" in text
                 files_missing = "[FBNeo]" in text and "is required" in text   # FinalBurn Neo: the set lacks files
             except OSError: pass
-        msg = after_game(took, quit_by_user, files_missing, g)
-        if msg: self.err(msg)
+        msg = after_game(took, quit_by_user, files_missing, g, failed=bool(rc))
+        if msg: self.err(msg, 10.0 if "\n" in msg else 2.0)            # two lines take longer to read
 
     def back_from_game(self):
         """The game has ended: screen, controllers (they may have changed), sound, and the lists back."""

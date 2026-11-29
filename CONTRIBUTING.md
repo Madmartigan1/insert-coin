@@ -8,8 +8,10 @@ pull requests are all welcome.
 - **Never share games, BIOS files or links to them** — not in issues, pull requests,
   screenshots or comments. Such posts will be removed.
 - Be kind and constructive. Assume good intentions.
-- Keep Insert Coin a **front end**: emulation, cores and per-game settings belong to RetroArch.
-  Features should work *with* a user's RetroArch setup rather than replace it.
+- Insert Coin **stands on its own**: every feature has to work on a computer without RetroArch. The
+  emulation itself stays in the libretro cores; Insert Coin doesn't emulate anything.
+- **RetroArch is optional, and respected**: when a user has RetroArch, features should work *with* their
+  setup (playlists, cores, core options, remaps, saves) and never break it or change it behind their back.
 
 ## Reporting a bug
 
@@ -18,15 +20,17 @@ Open an issue and include:
 1. **What happened** and **what you expected**.
 2. **Steps to reproduce**, as precisely as you can.
 3. **Your setup**:
+   - The Insert Coin version (the first line of `insert-coin --help`), and whether you use the AppImage
+     or run it from the source code
    - Linux distribution and version, desktop environment, X11 or Wayland
-   - `retroarch --version`
-   - Python version (`python3 --version`) and pygame-ce version
+   - `retroarch --version`, if you use RetroArch
+   - From the source code only: Python version (`python3 --version`) and pygame-ce version
      (`~/.local/share/insert-coin/venv/bin/python -c "import pygame; print(pygame.version.ver)"`)
    - Controller model, if input is involved
-4. **Logs**: `~/.local/state/insert-coin/insert-coin.log`, and `retroarch-last.log` beside it for
-   game problems. They list your game names and paths, so trim anything you'd rather not share.
+4. **Logs**: `insert-coin --log` prints the end of `~/.local/state/insert-coin/insert-coin.log` and the last
+   game's errors (from `engine-last.log` or `retroarch-last.log` beside it). They list your game names and paths, so trim anything you'd rather not share.
 5. For game-launch problems: the **system**, the **game's playlist label**, and the **core** —
-   and whether the game works when started from RetroArch directly.
+   and, if you have RetroArch, whether the game works when started from RetroArch directly.
 
 ## Suggesting a feature
 
@@ -48,8 +52,10 @@ Run it in a window while developing:
 .venv/bin/python insert_coin.py --windowed
 ```
 
-Insert Coin reads your real RetroArch setup in `~/.config/retroarch`, so you need at least one
-RetroArch playlist to see anything.
+With RetroArch installed, Insert Coin reads your real RetroArch setup in `~/.config/retroarch`. Without it,
+Insert Coin opens its setup and asks for a folder with games; a folder with a few games is enough. To try the
+no-RetroArch route on a computer that has RetroArch, use a throwaway home folder:
+`HOME=/tmp/ic-test .venv/bin/python insert_coin.py --windowed`.
 
 ### Checking your changes without a display
 

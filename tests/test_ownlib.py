@@ -213,7 +213,7 @@ class MenuSwitch(unittest.TestCase):
         before = dump(app.lib)
         app.screen_mode = "quit"; app.quit_sel = app.POWER_MENU.index("Library: RetroArch"); app.accept()
         self.assertEqual(app.lib_kind, "insertcoin")
-        self.assertIn("Library: Insert Coin (beta)", app.POWER_MENU)
+        self.assertIn("Library: Insert Coin", app.POWER_MENU)
         self.assertEqual(S.read(f"{S.TMP}/config/settings.json")["library"], "insertcoin")
         self.assertIn("imported", app.toast[0])
         self.assertEqual(dump(app.lib), before)

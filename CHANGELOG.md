@@ -1,8 +1,42 @@
 # Changelog
 
 All notable changes to Insert Coin. Versions follow [semantic versioning](https://semver.org/);
-before 1.0, minor versions add features and patch versions fix bugs.
+minor versions add features and patch versions fix bugs (before 1.0, minor versions could also change how
+things work).
 Each version is also a [GitHub Release](https://github.com/Madmartigan1/insert-coin/releases).
+
+## [1.0.0] — 2026-11-28 · "Game On"
+
+Insert Coin 1.0: it no longer needs RetroArch. Download one file, point it at your game folders, and it sets
+itself up and plays your games in its own built-in player. RetroArch still works with it, if you have it.
+
+What 1.0 brings, from 0.8.2 (the details are in the release candidates below):
+- **The AppImage**: one file with everything Insert Coin needs to run, no RetroArch, Python or other installs.
+- **Setup on the controller**, or `insert-coin --setup` in a terminal: it finds your game folders and gets
+  the game databases, emulator cores and BIOS files. It adds the games the databases recognise straight away,
+  and test-starts the rest in the background while you play.
+- **Box art downloads** from the setup, the B menu (*Download box art*) or `insert-coin --art`, quick even
+  for large collections.
+- **Background runs that carry on** after a restart, save as they go, and never run twice at once.
+- **Start on login**, asked once during the setup.
+- **Search in version brackets** ("hack", "beta", a hack's name).
+
+### Changed since 1.0.0-rc.3
+- **README and contribution notes**: describe Insert Coin as standing on its own, with RetroArch optional.
+- **The built-in player and Insert Coin's own library are no longer marked "beta"** in the B menu and the README.
+
+### Added since 1.0.0-rc.3
+- **`insert-coin --log`** shows the end of Insert Coin's log and the last game's errors, ready to paste into a
+  bug report, and `insert-coin --help` now says where the logs are.
+
+### Fixed since 1.0.0-rc.3
+- **A game that crashed after its first few seconds went back to the menu without a word.** Insert Coin now
+  says "The game stopped with an error", honestly adds that it can't fix that from here, points to
+  `insert-coin --log`, and invites anyone up for a challenge to help fix it on GitHub. Two-line messages
+  like this one stay on screen for 10 seconds, and never cover the B menu.
+- **Games the setup couldn't add now say plainly when Insert Coin can't fix them**: games that could not be
+  loaded or have missing ROM files need complete, up-to-date copies of their files. The README's
+  Troubleshooting section explains both.
 
 ## [1.0.0-rc.3] — 2026-11-28 (release candidate)
 

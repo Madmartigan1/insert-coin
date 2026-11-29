@@ -279,10 +279,14 @@ class Screens:
 
     @property
     def POWER_MENU(self):
+        # 1.0 dropped the "(beta)" from the built-in player and Insert Coin's own library: both have carried
+        # whole collections through every system, test start and save. Nothing is truly bulletproof, though,
+        # which is why a game the built-in player can't start still opens in RetroArch when it's installed,
+        # and an unreadable library is never written over (RetroArch's playlists are shown instead, if any).
         return ("Resume", f"Sound: {'On' if self.sfx.enabled else 'Off'}",
-                f"Player: {'Built-in (beta)' if self.settings.get('engine') else 'RetroArch'}",
+                f"Player: {'Built-in' if self.settings.get('engine') else 'RetroArch'}",
                 f"Games: {'One per game' if self.settings['one_per_game'] else 'Show all'}",
-                f"Library: {'Insert Coin (beta)' if self.settings.get('library') == 'insertcoin' else 'RetroArch'}",
+                f"Library: {'Insert Coin' if self.settings.get('library') == 'insertcoin' else 'RetroArch'}",
                 "Find games", "Download box art", "Set up controller", "Exit Insert Coin")
 
     def draw_quit(self):
@@ -359,11 +363,15 @@ class Screens:
         {"systems": self.draw_systems, "games": self.draw_games, "quit": self.draw_quit,
          "versions": self.draw_versions, "search": self.draw_search}[self.screen_mode]()
         self.draw_background_note()
-        if self.toast and time.time() < self.toast[1]:
-            f = self.fonts(30); w = f.size(self.toast[0])[0] + 60
-            r = pygame.Rect(0, 0, w, 64); r.midtop = (W / 2, H - 150 if self.screen_mode in ("quit", "search") else 150)   # clear of the menu
+        long_note = self.toast and "\n" in self.toast[0] and self.screen_mode in ("quit", "search")   # would cover the menu
+        if self.toast and time.time() < self.toast[1] and not long_note:
+            f = self.fonts(30); lines = self.toast[0].split("\n")             # a second line: e.g. the crash message's invitation
+            w = max(f.size(ln)[0] for ln in lines) + 60; step = 42
+            r = pygame.Rect(0, 0, w, 64 + step * (len(lines) - 1))
+            r.midtop = (W / 2, H - 150 - step * (len(lines) - 1) if self.screen_mode in ("quit", "search") else 150)   # clear of the menu
             box = pygame.Surface(r.size, pygame.SRCALPHA); rrect(box, (0, 0, 0, 200), box.get_rect(), 32); self.screen.blit(box, r)
-            text(self.screen, f, self.toast[0], r.center, anchor="center", shadow=False)
+            for k, ln in enumerate(lines):
+                text(self.screen, f, ln, (r.centerx, r.centery + (k - (len(lines) - 1) / 2) * step), anchor="center", shadow=False)
 
     def screenshots(self):
         os.makedirs(self.shot, exist_ok=True)

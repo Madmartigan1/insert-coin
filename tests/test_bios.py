@@ -6,7 +6,7 @@ import support as S
 import paths
 from insertcoin import bios
 from insertcoin.games import Game
-from insertcoin.launch import after_game
+from insertcoin.launch import after_game, CRASHED
 
 RA_SYS, OWN = f"{S.RA}/system", f"{paths.APPDIR}/system"
 GOOD = b"a stand-in BIOS"                                   # its checksum is put in the table for these tests
@@ -115,6 +115,12 @@ class AfterGame(unittest.TestCase):
             self.assertIn("so is the Neo Geo BIOS", after_game(60, False, True, self.nes))
             neogeo(f"{RA_SYS}/fbneo/neogeo.zip", ["000-lo.lo", "sfix.sfix", "sm1.sm1", "sp-s2.sp1"])
             self.assertEqual(after_game(60, False, True, self.nes), "FinalBurn Neo says some of this game's files are missing")
+
+    def test_a_game_that_stops_with_an_error_later_says_so(self):
+        self.assertEqual(after_game(60, False, False, self.nes, failed=True), CRASHED)       # crashed mid-game
+        self.assertIn("insert-coin --log", CRASHED); self.assertIn("help fix it at github.com/", CRASHED)
+        self.assertEqual(after_game(60, True, False, self.nes, failed=True), None)       # quit from the menu
+        self.assertEqual(after_game(60, False, False, self.nes, failed=False), None)     # ended normally
 
 
 if __name__ == "__main__":

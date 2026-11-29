@@ -84,6 +84,9 @@ class Adding(unittest.TestCase):
         why = next(g["why"] for g in r["not_added"] if g["name"] == "Galaxy Run")
         self.assertEqual(why, "missing ROM files (also tried: fbneo)")
         self.assertIn("(core not installed: 1, missing ROM files: 1)", adding.summary(r))   # no N64 core here
+        self.assertIn("Insert Coin can't fix games that could not be loaded or have missing ROM files", adding.summary(r))
+        r["not_added"] = [g for g in r["not_added"] if not g["why"].startswith("missing")]
+        self.assertNotIn("can't fix", adding.summary(r))                                     # only for those reasons
 
     def test_mega_drive_games_get_a_second_core(self):
         S.core("blastem_libretro.so"); S.core("picodrive_libretro.so")

@@ -68,7 +68,7 @@ class App(Pads, Launcher, Screens, FirstRun):
     def make_library(self):
         """The game library from the source the "library" setting names (RetroArch's playlists or Insert Coin's)."""
         self.lib_kind, source, self.lib_note = open_source(self.settings.get("library"))
-        log.info("Library: %s", "Insert Coin (beta)" if self.lib_kind == "insertcoin" else "RetroArch playlists")
+        log.info("Library: %s", "Insert Coin" if self.lib_kind == "insertcoin" else "RetroArch playlists")
         lib = Library(one_per_game=self.settings["one_per_game"], source=source)
         lib.info_of = self.game_info
         return lib
@@ -91,7 +91,7 @@ class App(Pads, Launcher, Screens, FirstRun):
 
     def say(self, msg, secs=2.0): self.toast = (msg, time.time() + secs)
 
-    def err(self, msg): self.say(msg); self.sfx.play("error"); log.warning(msg)
+    def err(self, msg, secs=2.0): self.say(msg, secs); self.sfx.play("error"); log.warning(msg.replace("\n", " "))
 
     # -- actions
     def move(self, d):
@@ -181,7 +181,7 @@ class App(Pads, Launcher, Screens, FirstRun):
         total = sum(len(s["games"]) for s in self.lib.systems if not s["special"])
         count = f"{total:,} games" if self.settings["one_per_game"] else f"{total:,} entries"
         if self.lib_kind != "insertcoin": return f"Library: RetroArch playlists - {count}"
-        return f"Library: Insert Coin (beta) - {count}" + (" (imported from RetroArch)" if self.lib_note else "")
+        return f"Library: Insert Coin - {count}" + (" (imported from RetroArch)" if self.lib_note else "")
 
     def toggle_engine(self):
         if not retroarch_installed():                               # nothing to switch to
@@ -444,16 +444,22 @@ Options:
   --art                  download the box art your games are missing (asks first, says how much)
   --copy-art             copy RetroArch's box art into Insert Coin's own art folder, and check every picture
   --shot DIR             render sample screens to PNG files and exit (no display needed)
+  --log                  show the end of Insert Coin's log and the last game's errors (for bug reports)
   --help, -h             show this help
 
+Logs: {logdir}/insert-coin.log, and engine-last.log / retroarch-last.log
+      beside it for the last game played
+
 More: https://github.com/Madmartigan1/insert-coin#usage"""
-OPTIONS = {"--windowed", "--setup", "--finish-setup", "--scan", "--add", "--retry", "--cores", "--databases", "--bios", "--autostart", "--art", "--copy-art", "--shot", "--help", "-h"}
+OPTIONS = {"--windowed", "--setup", "--finish-setup", "--scan", "--add", "--retry", "--cores", "--databases", "--bios", "--autostart", "--art", "--copy-art", "--shot", "--log", "--help", "-h"}
 
 
 def check_options(a):
     """None if the options are fine to run, else what to print and the exit code. An unknown option never opens
     the full-screen app: it may have been a mistyped command."""
-    if "--help" in a or "-h" in a: return USAGE.format(version=__version__), 0
+    if "--help" in a or "-h" in a:
+        from insertcoin.logs import tilde; from paths import LOGDIR
+        return USAGE.format(version=__version__, logdir=tilde(LOGDIR)), 0
     rest = a[:a.index("--shot")] + a[a.index("--shot") + 2:] if "--shot" in a else a
     if "--shot" in a and len(a) <= a.index("--shot") + 1: return "insert-coin: --shot needs a folder\nTry: insert-coin --help", 2
     folders = [o for o in rest if not o.startswith("-")] if {"--scan", "--setup", "--finish-setup"} & set(rest) else []
@@ -496,6 +502,9 @@ def main():
     if problem:
         print(problem[0], file=sys.stdout if problem[1] == 0 else sys.stderr)
         raise SystemExit(problem[1])
+    if "--log" in a:                     # only reads the logs: before start_log, so it adds nothing to them
+        from insertcoin.logs import show
+        print(show()); raise SystemExit(0)
     shot = a[a.index("--shot") + 1] if "--shot" in a else None
     if shot: os.environ["SDL_VIDEODRIVER"] = "dummy"; os.environ["SDL_AUDIODRIVER"] = "dummy"
     if not shot: start_log()

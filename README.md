@@ -1,18 +1,17 @@
 # Insert Coin
 
-**A controller-driven, console-style game menu for [RetroArch](https://www.retroarch.com/) on Linux — with its own built-in game player.**
+**A controller-driven, console-style game player for Linux: point it at your game folders and it sets itself up, then plays your games in its own built-in player. Works alongside [RetroArch](https://www.retroarch.com/) too, if you have it.**
 
 Pick a system, scroll through the box art, press **A** to play. No keyboard, no settings menus —
 just your games, the way a console shows them.
 
-> **Status: 1.0.0-rc.3 — release candidate.** Tested on Linux Mint 22.3 (Cinnamon, X11) with Xbox-style and
-> PlayStation controllers; the AppImage is being tried on other computers before 1.0. Expect rough edges
-> and please [report them](CONTRIBUTING.md).
+> **Status: 1.0.0.** Tested on Linux Mint 22.3 (Cinnamon, X11) and Zorin OS 18 with Xbox-style and
+> PlayStation controllers. Found a rough edge? Please [report it](CONTRIBUTING.md).
 >
-> Insert Coin no longer needs RetroArch: the [AppImage](#the-appimage-no-retroarch-or-python-needed) sets
+> Insert Coin doesn't need RetroArch: the [AppImage](#the-appimage-no-retroarch-or-python-needed) sets
 > everything up from your game folders (emulator cores, game databases, BIOS check, box art) and plays the
-> games in its own **built-in player**. With RetroArch installed it can still show RetroArch's playlists and
-> open games in RetroArch.
+> games in its own **built-in player**. If you already use RetroArch, Insert Coin can also show RetroArch's
+> playlists and open games in RetroArch.
 
 ![Insert Coin's game screen: a box-art carousel over a blurred in-game snapshot, with the title screen in a side panel](docs/screenshots/games.png)
 
@@ -24,7 +23,7 @@ just your games, the way a console shows them.
 - [Features](#features)
 - [Screenshots](#screenshots)
 - [Controls](#controls)
-- [Built-in player (beta)](#built-in-player-beta)
+- [Built-in player](#built-in-player)
 - [Browser and Flash games](#browser-and-flash-games)
 - [Prerequisites](#prerequisites)
 - [Installation](#installation)
@@ -42,20 +41,23 @@ just your games, the way a console shows them.
 
 ## What it is (and isn't)
 
-Insert Coin is a **front end**, not an emulator. The emulation is done by libretro *cores* —
-the same emulator plug-ins RetroArch uses. Insert Coin gives you a big-screen, controller-only
-way to browse and launch games, and starts each one either in RetroArch or, if you switch it on,
-in its own **built-in player**, which runs the cores directly (see
-[Built-in player](#built-in-player-beta)).
+Insert Coin gives you a big-screen, controller-only way to browse and play your games. It isn't an
+emulator itself: the emulation is done by libretro *cores*, the same emulator plug-ins RetroArch uses,
+which Insert Coin downloads and runs in its own **built-in player** (see
+[Built-in player](#built-in-player)).
 
-It reads everything from your existing RetroArch setup — playlists, the core assigned to each
-game, thumbnails, favorites and history — so **whatever already works in RetroArch works here**,
-and nothing has to be set up twice. Favorites you add in Insert Coin show up in RetroArch, and
-vice versa.
+**On its own** (no RetroArch needed), the setup finds your game folders, recognises the games by their
+checksums, test-starts the rest, and keeps its own library, favorites, history, saves, save states, BIOS
+folder and box art (see [Without RetroArch](#without-retroarch)).
+
+**With RetroArch** installed, it can also read your existing RetroArch setup — playlists, the core assigned
+to each game, thumbnails, favorites and history — so **whatever already works in RetroArch works here**,
+and nothing has to be set up twice. Favorites you add in Insert Coin show up in RetroArch, and vice versa,
+and games can be opened in RetroArch instead of the built-in player.
 
 ## Features
 
-- **System carousel** — every RetroArch playlist as a tile with a fan of its box art.
+- **System carousel** — every system in your library as a tile with a fan of its box art.
   *Search*, *Favorites* and *Recently Played* come first. Systems get friendly names
   ("Super Nintendo" instead of "Nintendo - Super Nintendo Entertainment System"), and empty
   playlists are hidden.
@@ -80,7 +82,7 @@ vice versa.
   to pick one. The best version is chosen for you: one you have a save for, then a clean dump,
   then USA / World, Europe, Japan. Prefer to see every ROM? **B** on the home screen →
   **Games: Show all**.
-- **Built-in player** *(beta)* — plays games without RetroArch's window, with a simple
+- **Built-in player** — plays games without RetroArch's window, with a simple
   menu on **Select + Start**: **Resume**, **Save state** / **Load state** (4 slots per game, each
   with a picture and the date; quitting keeps a *Continue* point for next time), **Picture**
   (sharp, smoothed or scanlines, per system), **Controls** in arcade games (which button does
@@ -150,9 +152,9 @@ back to the keyboard.
 |---|---|
 | **Resume** | Close the menu |
 | **Sound: On / Off** | Menu sounds |
-| **Player: RetroArch / Built-in (beta)** | Which program plays your games — see [Built-in player](#built-in-player-beta) |
+| **Player: RetroArch / Built-in** | Which program plays your games — see [Built-in player](#built-in-player) |
 | **Games: One per game / Show all** | Group copies and versions of a game into one entry, or list every ROM |
-| **Library: RetroArch / Insert Coin (beta)** | Where the list of games comes from: RetroArch's playlists, or Insert Coin's own library. The first time you choose Insert Coin, it copies your RetroArch playlists into its own library (a second or so); after that it reads its own copy. Same games, versions and box art either way. Insert Coin's library keeps its own Favorites and Recently Played too (copied from RetroArch's the first time), and every change is also written to RetroArch's, so switching back shows the same lists. If Insert Coin's library can't be read, it shows RetroArch's playlists and says so. Without RetroArch, Insert Coin's own library is used (see [Without RetroArch](#without-retroarch)) |
+| **Library: RetroArch / Insert Coin** | Where the list of games comes from: RetroArch's playlists, or Insert Coin's own library. The first time you choose Insert Coin, it copies your RetroArch playlists into its own library (a second or so); after that it reads its own copy. Same games, versions and box art either way. Insert Coin's library keeps its own Favorites and Recently Played too (copied from RetroArch's the first time), and every change is also written to RetroArch's, so switching back shows the same lists. If Insert Coin's library can't be read, it shows RetroArch's playlists and says so. Without RetroArch, Insert Coin's own library is used (see [Without RetroArch](#without-retroarch)) |
 | **Find games** | Run the setup again: look for folders with games and add what's new (see [Setting up](#setting-up-first-run)) |
 | **Download box art** | Ask the art server what's missing for your games, say how much (*N pictures, about X MB*) and, if you say yes, download it in the background while you play |
 | **Set up controller** | Redo the button set-up for an unrecognised pad |
@@ -195,10 +197,10 @@ Switch / SNES-style means controllers with the Nintendo layout: Switch Pro, Joy-
   is a player, in the order it was connected (playing two at once hasn't been tested yet). On the keyboard: arrows,
   Z / X / A / S (bottom / right / left / top), Q / W (shoulders), Enter (Start), Right Shift (Select).
 
-## Built-in player (beta)
+## Built-in player
 
 Insert Coin can play games itself, without starting RetroArch. Turn it on with **B** on the home
-screen → **Player: Built-in (beta)**; switch back to **Player: RetroArch** at any time. Without RetroArch
+screen → **Player: Built-in**; switch back to **Player: RetroArch** at any time. Without RetroArch
 installed it is always on.
 
 - **What it is:** a small libretro *frontend* inside Insert Coin. It loads Insert Coin's own copy
@@ -352,16 +354,16 @@ appears on the home screen after the consoles:
 ## Prerequisites
 
 **With the [AppImage](#the-appimage-no-retroarch-or-python-needed)** you need only a 64-bit Linux desktop and your
-own games: the setup gets the rest. The table below is for running from the source code, and for using
-Insert Coin as a front end to RetroArch.
+own games: the setup gets the rest. The table below is for running from the source code. The RetroArch rows
+are optional: they only matter if you want Insert Coin to use RetroArch's playlists and player.
 
 | Requirement | Notes |
 |---|---|
 | **Linux desktop** | Developed on Linux Mint 22.3 (Ubuntu 24.04 base), Cinnamon, X11. Other distributions and Wayland should work but are untested. |
-| **RetroArch** | Installed as a native package so the `retroarch` command is on your `PATH` (e.g. `sudo apt install retroarch`). The Flatpak and Snap versions are not supported yet. |
-| **RetroArch cores** | The cores for your systems, installed via RetroArch → *Online Updater → Core Downloader*. |
-| **RetroArch playlists** | Your games scanned into playlists (RetroArch → *Import Content*). Insert Coin shows one system per playlist. |
-| **A core per game** | Each playlist needs a default core (*Settings → Playlists → Manage Playlists → Default Core*), or each game its own core association. Games without a core can't be launched. |
+| **RetroArch** *(optional)* | Installed as a native package so the `retroarch` command is on your `PATH` (e.g. `sudo apt install retroarch`). The Flatpak and Snap versions are not supported yet. |
+| **RetroArch cores** *(optional)* | The cores for your systems, installed via RetroArch → *Online Updater → Core Downloader*. |
+| **RetroArch playlists** *(optional)* | Your games scanned into playlists (RetroArch → *Import Content*). Insert Coin shows one system per playlist. |
+| **A core per game** *(with RetroArch)* | Each RetroArch playlist needs a default core (*Settings → Playlists → Manage Playlists → Default Core*), or each game its own core association. Games without a core can't be launched. |
 | **Thumbnails** *(optional)* | Box art, snapshots and title screens, in Insert Coin's or RetroArch's thumbnails folder. See [Getting artwork](#getting-artwork-sync_thumbnailspy). |
 | **Python 3.10+** | With the `venv` module (`python3-venv` on Debian/Ubuntu/Mint). |
 | **pygame-ce** | Installed automatically in the steps below. |
@@ -525,14 +527,15 @@ Start **Insert Coin** from your applications menu, or run:
 | `--windowed` | Run in a window instead of fullscreen — games too (handy for testing next to a terminal) |
 | `--setup [FOLDER]` | Set up Insert Coin in the terminal: find the folders with your games (or use the ones named), get the databases, cores and BIOS files, build the library and offer box art; see [Setting up](#setting-up-first-run) |
 | `--shot DIR` | Render sample screens to PNG files in `DIR` and exit — no display needed (for testing) |
+| `--log` | Show the end of Insert Coin's log and the errors of the last game played, for example to paste into a bug report. It only reads the logs |
 | `--bios` | Check the BIOS files the built-in player's cores can use, and give Insert Coin its own BIOS folder (a copy of RetroArch's); see below |
 | `--autostart on`, `off` | Start Insert Coin when you log in, or not (on its own: says which it is). The setup asks once; off unless you say yes |
 | `--art` | Download the box art your games are missing: says how much first and asks (the B menu's *Download box art* in the terminal) |
 | `--copy-art` | Copy RetroArch's box art into Insert Coin's own art folder and check every picture and every game; see [Copying RetroArch's art](#copying-retroarchs-art---copy-art) |
 | `--cores` | Copy the built-in player's emulator cores into Insert Coin's own folder (downloading any RetroArch doesn't have); see below |
 | `--databases` | Download the game databases (which game a file is, its year and publisher) into Insert Coin's own folder; see [Insert Coin's own game databases](#insert-coins-own-game-databases) |
-| `--scan [FOLDER]` | Look through your game folders (or the folders named) and report the games that aren't in your library yet, system by system — **changes nothing** (beta; see below) |
-| `--scan --add [FOLDER]` | The same, then test-start each game found and add the ones that start to Insert Coin's own library (beta; see below). Without RetroArch, this is how a library is made: `insert-coin --scan --add ~/Games` |
+| `--scan [FOLDER]` | Look through your game folders (or the folders named) and report the games that aren't in your library yet, system by system — **changes nothing** (see below) |
+| `--scan --add [FOLDER]` | The same, then test-start each game found and add the ones that start to Insert Coin's own library (see below). Without RetroArch, this is how a library is made: `insert-coin --scan --add ~/Games` |
 | `--scan --add --retry` | The same, and give the games left out for a black screen up to 6 more starts each |
 | `--help`, `-h` | List these options. An option Insert Coin doesn't know is refused with a message; it never opens the app |
 
@@ -602,7 +605,7 @@ because they're known good dumps; games placed only by their file type and all a
 usual. That makes the first run much quicker (for a large collection still an hour or more: arcade sets take
 the longest). Later runs test everything new, as before.
 
-### Scanning for games (beta)
+### Scanning for games
 
 `--scan` looks through the folder that holds your games (found from your library, or the folders you name) and recognises each game by
 its checksum, read from the zip's index without unpacking it, and arcade games by their set name, using
@@ -744,7 +747,9 @@ also runs in a window, and that is not saved.
 |---|---|
 | **A system is missing** | Insert Coin hides empty playlists. Check the playlist exists in `~/.config/retroarch/playlists/` and has games. |
 | **"No core is set for this game"** | Set a default core for that playlist in RetroArch (*Settings → Playlists → Manage Playlists*) or set the game's core association. |
-| **"The game closed straight away"** | The game doesn't run with its assigned core, or a BIOS file is missing (`insert-coin --bios` lists them). Try it in RetroArch directly to see the error, then change the core. |
+| **"The game closed straight away"** | The game doesn't run with its assigned core, or a BIOS file is missing (`insert-coin --bios` lists them). If you have RetroArch, try it there directly to see the error, then change the core. |
+| **"The game stopped with an error"** | The game crashed while it ran. Insert Coin can't fix that itself; `insert-coin --log` shows what the emulator reported (from `engine-last.log` or `retroarch-last.log` in `~/.local/state/insert-coin/`). Please [report it](CONTRIBUTING.md) if the same game keeps doing it, or, if you're up for a challenge, help fix it: Insert Coin is open source. |
+| **Games "not added" by the setup or `--scan --add`** | Their reasons are in `~/.local/share/insert-coin/scan-not-added.json`. Insert Coin can't fix games that *could not be loaded* or have *missing ROM files*: their files are damaged, incomplete or made for another version of the emulator (old arcade sets often are). Complete, up-to-date copies of those games would start. A *black screen* can be a game that needs a button press or starts differently each time: `insert-coin --scan --add --retry` tries those again. |
 | **I see fewer games than RetroArch lists** | Copies of the same game in several folders are shown once, and versions are grouped (press **X** on a game to see them). **B** on the home screen → **Games: Show all** lists every ROM. |
 | **A game behaves differently in the built-in player** | Switch to **Player: RetroArch** and compare. If it's the same there, it's the game (some fire automatically, for instance); if not, please [report it](CONTRIBUTING.md) with `engine-last.log`. |
 | **No artwork** | Run `sync_thumbnails.py`. Some games — hacks, prototypes, translations — have no artwork on the server and get a name card instead. |

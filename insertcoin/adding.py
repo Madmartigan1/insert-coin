@@ -50,6 +50,8 @@ SECOND_CORES = {"Sega - Mega Drive - Genesis": ("picodrive_libretro.so",),
                 "Nintendo - Super Nintendo Entertainment System": ("snes9x_libretro.so",)}
 
 
+UNFIXABLE = ("could not be loaded", "missing ROM files")   # reasons only better copies of the files can change
+
 def candidates(report):
     """The games worth adding, from a scan report: the new ones and those known by file type (not copies, BIOS
     files or unknown files). [(system, path, label)]"""
@@ -333,5 +335,8 @@ def summary(result):
     if result["not_added"]:
         lines += ["", f"Not added: {len(result['not_added']):,} (" + ", ".join(f"{w}: {n}" for w, n in sorted(why.items())) + ")",
                   f"Their list, with the reasons: {NOT_ADDED}"]
+        if any(w in why for w in UNFIXABLE):
+            lines.append("Insert Coin can't fix games that could not be loaded or have missing ROM files: their files are\n"
+                         "damaged, incomplete or made for another version of the emulator. Complete, up-to-date copies would start.")
     if os.path.isdir(f"{RA}/playlists"): lines.append("RetroArch's playlists were not changed.")
     return "\n".join(lines)

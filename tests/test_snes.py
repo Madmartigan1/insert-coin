@@ -110,7 +110,7 @@ class Launch(unittest.TestCase):
             sfx = mock.MagicMock(); lib = mock.MagicMock()
             def draw(self): pass
             def splash(self, *a, **k): pass
-            def err(self, msg): pass
+            def err(self, msg, *a): pass
             def back_from_game(self): pass
 
         def fake_run(args, **k):
