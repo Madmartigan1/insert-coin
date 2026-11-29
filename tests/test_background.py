@@ -181,6 +181,30 @@ class OnThePad(unittest.TestCase):
         self.assertIn(MAME, [s["id"] for s in app.lib.systems])
         self.assertNotIn("more to come", app.toast[0])
 
+    def test_pictures_show_as_they_arrive(self):
+        from insertcoin import firstrun
+        app = self.app
+        setup.write_status(pid=os.getpid(), phase="tests", n=5, total=50, art=True, started=5.0, boot=setup.boot_id())
+        app.img.cache["(not there yet)"] = None                                  # a picture looked for before it came
+        self.poll(); self.assertNotIn("(not there yet)", app.img.cache)          # looked for again
+        app.img.cache["(not there yet)"] = None; self.poll()
+        self.assertIn("(not there yet)", app.img.cache)                         # not every 2 s: once a minute
+        app._art_next = 0; self.poll(); self.assertNotIn("(not there yet)", app.img.cache)
+        self.assertEqual(firstrun.ART_REFRESH, 60)
+        setup.write_status(pid=os.getpid(), phase="tests", n=5, total=50, art=False, started=6.0, boot=setup.boot_id())
+        app.img.cache["(not there yet)"] = None; app._art_next = 0; self.poll()
+        self.assertIn("(not there yet)", app.img.cache)                         # no box art in this run: nothing to look for
+
+    def test_a_box_art_download_is_logged_as_one(self):
+        with mock.patch.object(setup.subprocess, "Popen", return_value=mock.Mock(pid=4242)), \
+             self.assertLogs("insert-coin", "INFO") as logged:
+            setup.start_background([], art=True)
+        self.assertIn("Setup: box art download started (pid 4242)", logged.output[-1])
+        with mock.patch.object(setup, "get_art", return_value=0), self.assertLogs("insert-coin", "INFO") as logged:
+            setup.finish([], art=True)
+        self.assertTrue(any(ln.endswith("Setup: box art download done") for ln in logged.output))
+        self.assertFalse(any("0 added" in ln for ln in logged.output))
+
     def test_box_art_that_couldnt_be_had_is_named(self):
         app = self.app
         os.makedirs(paths.THUMB_SYNC_CACHE, exist_ok=True)

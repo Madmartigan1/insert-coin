@@ -350,7 +350,8 @@ def start_background(folders, art=False, resumes=0):
                          stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, env=env, start_new_session=True)
     write_status(pid=p.pid, phase="starting", n=0, total=0, art=art, started=time.time(), folders=list(folders),
                  boot=boot_id(), resumes=resumes)
-    log.info("Setup: background run started (pid %d): %s%s", p.pid, ", ".join(folders), ", with box art" if art else "")
+    if folders: log.info("Setup: background run started (pid %d): %s%s", p.pid, ", ".join(folders), ", with box art" if art else "")
+    else: log.info("Setup: box art download started (pid %d)", p.pid)          # B menu > Download box art
     return p.pid
 
 
@@ -385,7 +386,8 @@ def finish(folders, art=False, out=None):
     write_status(**base, phase="done", added=added, not_added=len(result["not_added"]), finished=time.time(),
                  **({"art_missing": missing} if missing else {}))
     if missing: log.warning("Setup: box art for %s couldn't be had (its picture list didn't come)", ", ".join(missing))
-    log.info("Setup: background run done: %d added, %d not added", added, len(result["not_added"]))
+    if folders: log.info("Setup: background run done: %d added, %d not added", added, len(result["not_added"]))
+    else: log.info("Setup: box art download done")
     return result
 
 

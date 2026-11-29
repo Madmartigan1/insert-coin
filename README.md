@@ -5,7 +5,7 @@
 Pick a system, scroll through the box art, press **A** to play. No keyboard, no settings menus —
 just your games, the way a console shows them.
 
-> **Status: 1.0.1.** Tested on Linux Mint 22.3 (Cinnamon, X11) and Zorin OS 18 with Xbox-style and
+> **Status: 1.0.2.** Tested on Linux Mint 22.3 (Cinnamon, X11) and Zorin OS 18 with Xbox-style and
 > PlayStation controllers. Found a rough edge? Please [report it](CONTRIBUTING.md).
 >
 > Insert Coin doesn't need RetroArch: the [AppImage](#the-appimage-no-retroarch-or-python-needed) sets
@@ -578,12 +578,13 @@ When Insert Coin starts with no games, it sets itself up, all on the controller:
 4. **Ready.** The games that need a test start (unrecognised files, arcade sets) are tested in the background
    while you play; the home screen shows how far it has got, and the games that pass appear every few minutes
    as it goes. For a large collection this takes a while: an hour or two on a desktop, several hours on a small
-   laptop, with the processor busy throughout. Box art downloads in the background too, once the test starts are done, so that it covers the
-   games that pass; until then, games without box art show a name card. Closing Insert Coin doesn't stop it, and if the computer
+   laptop, with the processor busy throughout. Box art downloads in the background at the same time (then once
+   more at the end, for the games that passed), and the pictures appear on screen as they arrive; games without
+   box art show a name card. Closing Insert Coin doesn't stop it, and if the computer
    restarts or you log out, it carries on where it was the next time Insert Coin starts. Only one runs at a
    time: **Find games** and **Download box art** wait until it's done. Forgot a folder? **B** goes back to the
    folder list to add it. To check how far it has got from a terminal: `cat ~/.local/state/insert-coin/setup-status.json`
-   (`"phase"` is `tests`, then `art`, then `done`).
+   (`"phase"` is `tests`, then `art` for the last pictures, then `done`).
 
 Run it again at any time from the B menu: **Find games** (for example after copying games to a new folder).
 

@@ -5,6 +5,17 @@ minor versions add features and patch versions fix bugs (before 1.0, minor versi
 things work).
 Each version is also a [GitHub Release](https://github.com/Madmartigan1/insert-coin/releases).
 
+## [1.0.2] — 2026-11-29
+
+### Fixed
+- **Box art now shows up as it arrives.** The setup downloads box art at the same time as the test starts, but
+  the screen only looked for new pictures when the whole run was done, so for hours it looked as if nothing had
+  come. During a run with box art, Insert Coin now looks again every minute.
+- **README, Setting up**: 1.0.1 said box art downloads once the test starts are done. It doesn't wait: it
+  downloads alongside them, then once more at the end for the games that passed.
+- **A box-art-only download (B menu > Download box art) is logged as one**: "Box art download started / done",
+  instead of an empty folder list and "0 added, 0 not added".
+
 ## [1.0.1] — 2026-11-29
 
 ### Changed

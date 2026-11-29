@@ -22,6 +22,8 @@ ROWS = 8                                             # folders shown at once
 def short(path): return path.replace(HOME, "~", 1)
 
 
+ART_REFRESH = 60          # seconds: during a background run with box art, pictures missing so far are looked for again
+
 class FirstRun:
     def start_firstrun(self, from_menu=False):
         self.fr = {"page": "welcome", "from_menu": from_menu, "found": [], "pick": set(), "sel": 0, "seen": 0,
@@ -242,6 +244,8 @@ class FirstRun:
         st = setup.read_status()
         self.bg = st if setup.running(st) else None
         if not st: return
+        if self.bg and st.get("art") and now >= getattr(self, "_art_next", 0):   # box art arrives during the run:
+            self._art_next = now + ART_REFRESH; self.img.forget_missing()       # look again for pictures not there before
         if getattr(self, "_bg_run", ()) != st.get("started"):            # a run not seen before: what's in the library already
             mid_run = st.get("phase") in ("tests", "art")                # (one that has finished is told about below)
             self._bg_run, self._bg_shown = st.get("started"), (st.get("added", 0) if mid_run else 0)
