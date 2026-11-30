@@ -16,6 +16,7 @@ from insertcoin.pads import Pads
 from insertcoin.screens import Screens
 from insertcoin.firstrun import FirstRun
 from insertcoin.padscreen import PadScreen
+from insertcoin.pairscreen import PairScreen
 
 
 # ---------------------------------------------------------------- the app
@@ -28,7 +29,7 @@ def name_for_the_desktop(activity):
     os.environ["SDL_APP_NAME"] = "Insert Coin"
     os.environ["SDL_SCREENSAVER_INHIBIT_ACTIVITY_NAME"] = activity
 
-class App(Pads, Launcher, Screens, FirstRun, PadScreen):
+class App(Pads, Launcher, Screens, FirstRun, PadScreen, PairScreen):
     def __init__(self, windowed=False, shot=None):
         self.windowed, self.shot = windowed, shot
         name_for_the_desktop("Browsing games")
@@ -327,6 +328,7 @@ class App(Pads, Launcher, Screens, FirstRun, PadScreen):
     def press(self, act):
         if self.screen_mode == "firstrun": return self.firstrun_press(act)
         if self.screen_mode == "pads": return self.pads_press(act)
+        if self.screen_mode == "pair": return self.pair_press(act)
         if not self.lib.systems:                                    # no games and no setup screen: only "exit"
             if act == "b": self.running = False; log.info("Exit (no games found)")
             return

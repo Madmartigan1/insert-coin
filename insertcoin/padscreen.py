@@ -1,7 +1,7 @@
 """The Controllers screen (B menu > Controllers): every connected pad with its player number, wired or wireless,
 battery and player light; pressing a button on a pad lights up its row. On a pad's row, left/right (or A) changes its
 player number, swapping with the pad that had it; the order is remembered (players.py) and the built-in player uses
-it. Its actions: set up an unrecognised pad."""
+it. Its actions: pair a Bluetooth controller (pairscreen.py) and set up an unrecognised pad."""
 import time, pygame
 from insertcoin.logs import log
 from pygame._sdl2 import controller as sdlc
@@ -27,7 +27,7 @@ def player_order(names=None):
 
 
 class PadScreen:
-    PAD_ACTIONS = ("Set up a controller",)
+    PAD_ACTIONS = ("Pair a controller", "Set up a controller")
 
     def open_pads_screen(self):
         self.screen_mode = "pads"; self.pads_sel = 0; self.pad_info = {}; self.pad_info_at = 0.0; self.pad_flash = {}
@@ -95,6 +95,7 @@ class PadScreen:
         elif act == "a":
             choice = self.PAD_ACTIONS[self.pads_sel - n]
             if choice == "Set up a controller": self.sfx.play("select"); self.setup_from_menu()
+            elif choice == "Pair a controller": self.open_pairing()
         elif act == "b":
             self.screen_mode = "quit"; self.quit_sel = self.POWER_MENU.index("Controllers"); self.sfx.play("back")
 

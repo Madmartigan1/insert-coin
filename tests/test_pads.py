@@ -239,7 +239,7 @@ class Screen(unittest.TestCase):
 
     def test_set_up_stays_on_the_screen_when_nothing_needs_it(self):
         self.open()                                    # the real pads on the machine running the tests don't count
-        self.app.raw = {}; self.app.pads = {}; self.app.press("a")
+        self.app.raw = {}; self.app.pads = {}; self.app.press("down"); self.app.press("a")   # Pair, then Set up
         self.assertEqual(self.app.screen_mode, "pads")
         self.assertIn("Connect a controller first", self.app.toast[0])
         self.app.pads = {0: object()}; self.app.press("a")
@@ -266,8 +266,8 @@ class Screen(unittest.TestCase):
             self.assertEqual(players.load(), ["pad-a", "pad-b"])
             self.assertEqual([r[:2] for r in self.app.pad_rows()], [(1, 3), (2, 7)])
             self.assertIn("Pad One is Player 2", self.app.toast[0])
-            self.app.press("down"); self.app.press("down"); self.assertEqual(self.app.pads_sel, 2)   # onto the action
-            self.app.press("down"); self.assertEqual(self.app.pads_sel, 2)
+            self.app.press("down"); self.app.press("down"); self.assertEqual(self.app.pads_sel, 2)   # onto the actions
+            self.app.press("down"); self.app.press("down"); self.assertEqual(self.app.pads_sel, 3)   # stops at the last
             self.app.draw()
 
     def test_one_pad_has_nothing_to_swap(self):

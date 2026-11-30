@@ -1,0 +1,170 @@
+"""Controllers > Pair a controller: the pages that walk through pairing on the pad (the Bluetooth side is pairing.py).
+
+Pages: choose (PS3 with a cable / another wireless pad) -> ps3_plug -> ps3_press -> done, or search -> pairing -> done;
+blocked (a PS3 clone BlueZ won't let in: the one-time fix), fail, nobluez, off. B leaves from any page."""
+import time, pygame
+from insertcoin import pairing
+from insertcoin.draw import H, W, rrect, text
+from insertcoin.logs import log
+
+PS3_WAIT = 8            # seconds after a PS3 pad is plugged in without being asked about: it was paired before
+PRESS_WAIT = 60         # seconds to unplug it and press PS
+PAIR_WAIT = 45          # seconds for another pad to pair and connect
+CHOOSE = ("A PS3 controller, with its USB cable", "Another wireless controller")
+
+
+class PairScreen:
+
+    def open_pairing(self):
+        self.screen_mode = "pair"; self.sfx.play("select")
+        self.pair = {"page": "choose", "sel": 0, "s": None, "t": time.time(), "msg": "", "name": ""}
+
+    def pair_page(self, page, **kw):
+        self.pair.update(page=page, t=time.time(), sel=0, **kw)
+
+    def close_pairing(self, back=True):
+        s = self.pair.get("s") if getattr(self, "pair", None) else None
+        if s: s.close()
+        if back: self.screen_mode = "pads"; self.sfx.play("back")
+
+    def pads_now(self):
+        """{lasting id or instance id: (name, link, player number)} of the controllers connected now."""
+        out = {}
+        for n, (iid, name, key) in enumerate(self.players_now()):
+            out[key or iid] = (name, padinfo_link(self, iid), n + 1)
+        return out
+
+    def start_session(self):
+        if not pairing.program(): self.pair_page("nobluez"); return None
+        s = pairing.Session()
+        if s.error == "no-bluez": self.pair_page("nobluez"); return None
+        self.pair["s"] = s
+        return s
+
+    def pair_press(self, act):
+        p = self.pair; page = p["page"]
+        if act == "b":
+            if page in ("search", "pairing", "ps3_plug", "ps3_press"): log.info("Pairing cancelled at %s", page)
+            return self.close_pairing()
+        if page == "choose":
+            if act in ("up", "down"): p["sel"] = 1 - p["sel"]; self.sfx.play("move")
+            elif act in ("a", "start"):
+                s = self.start_session()
+                if not s: return
+                self.sfx.play("select")
+                p["before"] = self.pads_now()
+                if p["sel"] == 0: s.ps3(); self.pair_page("ps3_plug"); log.info("Pairing: PS3 controller (USB cable)")
+                else: s.search(); self.pair_page("search"); log.info("Pairing: searching for wireless controllers")
+        elif page == "search":
+            found = p["s"].candidates() if p["s"] else []
+            if act in ("up", "down") and found:
+                p["sel"] = max(0, min(len(found) - 1, p["sel"] + (-1 if act == "up" else 1))); self.sfx.play("move")
+            elif act in ("a", "start") and found:
+                addr, name = found[min(p["sel"], len(found) - 1)]
+                p["before"] = self.pads_now(); p["s"].pair(addr); self.sfx.play("select")
+                self.pair_page("pairing", name=name or addr, addr=addr); log.info("Pairing: %s", name or "a controller")
+        elif page in ("fail", "nobluez", "off") and act in ("a", "start"):
+            self.close_pairing(back=False); self.open_pairing()
+        elif page in ("done", "blocked") and act in ("a", "start"):
+            self.close_pairing()
+
+    def pair_poll(self):
+        """Move the pages along as Bluetooth answers and pads come and go (called every frame)."""
+        p = self.pair; s = p.get("s"); page = p["page"]; waited = time.time() - p["t"]
+        if s and s.powered is False and page in ("ps3_plug", "search", "pairing"):
+            s.close(); self.pair_page("off"); return
+        if page == "ps3_plug":
+            if s.authorized: self.pair_page("ps3_press", before=self.pads_now()); log.info("Pairing: PS3 controller approved")
+            elif any(link == "wired" for _, link, _ in self.pads_now().values()):
+                p.setdefault("wired_at", time.time())
+                if time.time() - p["wired_at"] > PS3_WAIT:           # plugged in, nothing asked: it was paired before
+                    self.pair_page("ps3_press", before=self.pads_now())
+        elif page == "ps3_press":
+            new = self.new_wireless(p.get("before", {}))
+            if new: return self.paired_now(new)
+            if waited > PRESS_WAIT:
+                if pairing.bonded_only(): self.pair_page("blocked"); log.info("Pairing: PS3 controller blocked by ClassicBondedOnly")
+                else: self.pair_page("fail", msg="The controller didn't connect. Try again, and press PS after unplugging it")
+        elif page == "pairing":
+            new = self.new_wireless(p.get("before", {}))
+            if s.connected and new: return self.paired_now(new)
+            if s.error and s.error != "pin":
+                self.pair_page("fail", msg=f"Pairing didn't work ({s.error}). Put the controller in pairing mode and try again")
+            elif s.error == "pin":
+                self.pair_page("fail", msg="That device asks for a PIN code, which controllers don't use. Choose your controller")
+            elif waited > PAIR_WAIT:
+                self.pair_page("fail", msg="The controller didn't connect in time. Put it in pairing mode and try again")
+
+    def new_wireless(self, before):
+        now = self.pads_now()
+        return next(((k, v) for k, v in now.items() if v[1] == "wireless" and (k not in before or before[k][1] != "wireless")), None)
+
+    def paired_now(self, new):
+        _, (name, _, num) = new
+        self.close_pairing(back=False); self.remember_players()
+        self.pair_page("done", name=name, num=num); self.sfx.play("select")
+        log.info("Pairing: %s connected as Player %d", name, num)
+
+    def draw_pair(self):
+        self.pair_poll()
+        p = self.pair; page = p["page"]
+        self.draw_background((60, 70, 100))
+        self.draw_header("Pair a controller", "Connect a wireless controller to this computer")
+        def lines(rows, y=300, size=34, color=(225, 228, 238)):
+            for ln in rows:
+                text(self.screen, self.fonts(size), ln, (W / 2, y), color, anchor="midtop", maxw=1500); y += size + 22
+            return y
+        def buttons(labels, sel, y):
+            for k, lbl in enumerate(labels):
+                r = pygame.Rect(0, 0, 900, 74); r.center = (W / 2, y + k * 92)
+                rrect(self.screen, (230, 232, 240) if k == sel else (55, 58, 75), r, 20)
+                text(self.screen, self.fonts(30, True), lbl, r.center, (20, 22, 30) if k == sel else (230, 232, 240),
+                     anchor="center", shadow=False, maxw=860)
+        dots = "." * (int(time.time() * 2) % 4)
+        hints = [("b", "Back")]
+        if page == "choose":
+            lines(["Which controller?"]); buttons(CHOOSE, p["sel"], 470); hints = [("a", "Choose"), ("b", "Back")]
+        elif page == "ps3_plug":
+            lines(["Plug the PS3 controller into this computer", "with its USB cable", "", "Waiting for it" + dots])
+        elif page == "ps3_press":
+            lines(["Now unplug the cable", "and press the controller's PS button", "",
+                   "Waiting for it to connect" + dots], color=(255, 255, 255))
+        elif page == "search":
+            found = p["s"].candidates() if p["s"] else []
+            y = lines(["Put your controller in pairing mode:",
+                       "PS4: hold Share + PS · PS5: hold Create + PS · Xbox: hold the pair button on top",
+                       "Switch Pro: hold the sync button · 8BitDo: see its manual"], 230, 28, (200, 205, 220))
+            if not found: lines(["Searching" + dots], y + 60)
+            else:
+                p["sel"] = min(p["sel"], len(found) - 1)
+                buttons([name or addr for addr, name in found[:5]], p["sel"], y + 70)
+                hints = [("a", "Pair"), ("b", "Back")]
+        elif page == "pairing":
+            lines([f"Pairing {p['name']}" + dots, "", "Leave it in pairing mode until it connects"])
+        elif page == "done":
+            lines([f"{p['name']} is connected", f"It plays as Player {p['num']}", "",
+                   "Next time, just switch it on"]); hints = [("a", "Done")]
+        elif page == "blocked":
+            y = lines(["The controller was approved, but this computer's Bluetooth won't let it in.",
+                       "Many PS3-style controllers can't make the secure link Linux asks for by default.",
+                       "To allow them, run these two commands in a terminal once:"], 230, 28)
+            for cmd in pairing.fix_commands():
+                text(self.screen, self.fonts(26), cmd, (W / 2, y + 10), (245, 200, 80), anchor="midtop", maxw=1700); y += 50
+            lines(["Then restart the computer, plug the controller in once more and press PS.",
+                   "(The setting lets any controller-type Bluetooth device connect without the secure link.)"],
+                  y + 30, 26, (200, 205, 220))
+            hints = [("a", "OK")]
+        elif page == "nobluez":
+            lines(["Bluetooth pairing needs BlueZ's bluetoothctl, which isn't installed.",
+                   "Install the 'bluez' package, or pair the controller in your system's Bluetooth settings."], 330, 30)
+            hints = [("a", "Try again"), ("b", "Back")]
+        elif page == "off":
+            lines(["Bluetooth is switched off.", "Switch it on in your system settings, then try again."], 330, 30)
+            hints = [("a", "Try again"), ("b", "Back")]
+        elif page == "fail":
+            lines([p["msg"]], 360, 30); hints = [("a", "Try again"), ("b", "Back")]
+        self.draw_hints(hints)
+
+
+def padinfo_link(app, iid):
+    return app.pad_details(iid)["link"]

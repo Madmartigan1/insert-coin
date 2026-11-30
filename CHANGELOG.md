@@ -14,6 +14,9 @@ Each version is also a [GitHub Release](https://github.com/Madmartigan1/insert-c
 - **Steady player numbers**: pads keep their player numbers however they reconnect (remembered by their
   Bluetooth address or serial); a single pad is always Player 1. Swap numbers on the Controllers screen
   (left/right on a pad's row). The built-in player uses the same order.
+- **Pair a controller** (Controllers screen): pair a Bluetooth controller on the pad. PS3 controllers with
+  their USB cable (Insert Coin approves them), others (PS4, PS5, Xbox, Switch Pro, 8BitDo...) by searching
+  while they're in pairing mode. For PS3-style controllers Linux won't let in, it explains the one-time fix.
 - **A dropped controller pauses the game** in the built-in player ("Player 2's controller disconnected"):
   switch it back on to take your place again, or carry on without it.
 

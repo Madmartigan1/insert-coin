@@ -203,6 +203,19 @@ Switch / SNES-style means controllers with the Nintendo layout: Switch Pro, Joy-
   `~/.config/insert-coin/players.json`, and the built-in player uses it in games. (A PS3 pad's
   lights are set by Linux when it connects, so after a swap they may not match the numbers; the
   screen shows each pad's light.)
+- **Pairing a Bluetooth controller** (**B** → **Controllers** → **Pair a controller**), all on the pad:
+  - *A PS3 controller* (or a PS3-style one): plug it in with its USB cable, wait a moment, then unplug
+    it and press PS. Insert Coin approves it for you (it answers the Bluetooth question that would
+    otherwise go to a desktop pop-up, and only for that controller).
+  - *Another wireless controller* (PS4, PS5, Xbox, Switch Pro, 8BitDo…): put it in pairing mode
+    (PS4: hold Share + PS; PS5: Create + PS; Xbox: the pair button on top), pick it from the list,
+    and Insert Coin pairs, trusts and connects it. A pad paired with a console forgets the console;
+    plug it into the console once to use it there again.
+  - Many PS3-style controllers can't make the secure Bluetooth link Linux asks for by default. If
+    one is approved but never connects, the screen shows the one-time fix (two terminal commands
+    that set `ClassicBondedOnly=false` in `/etc/bluetooth/input.conf`, then a restart). Insert Coin
+    never changes system settings or restarts Bluetooth itself. Pairing uses BlueZ's `bluetoothctl`,
+    which comes with Linux's Bluetooth support.
 - **If a controller drops out during a game** (switched off, out of range, flat battery), the built-in
   player pauses: *Player 2's controller disconnected*. Switch it back on and it takes its own player
   again, or press A to carry on without it. The other players keep their numbers either way, and a
@@ -844,6 +857,10 @@ own license:
   `insertcoin/raremap.py`) and game databases, and can launch games in it. No RetroArch code is included.
 - [pygame-ce](https://github.com/pygame-community/pygame-ce) (LGPL 2.1) and [SDL](https://www.libsdl.org)
   (zlib license): window, picture, sound and controllers.
+- [BlueZ](https://www.bluez.org) (GPLv2, © the BlueZ project), Linux's Bluetooth system. **Pair a
+  controller** talks to its `bluetoothctl` tool (run as a separate program, nothing included), and relies on
+  its sixaxis plugin for PS3 controllers. The Controllers screen reads what the Linux kernel's input, HID
+  and battery drivers publish under `/sys` (see `insertcoin/padinfo.py`).
 - [Khronos EGL and OpenGL](https://registry.khronos.org) function names and values, used to give N64 games a
   window-less OpenGL context through your system's graphics driver (on Linux usually
   [Mesa](https://mesa3d.org), whose `EGL_MESA_platform_surfaceless` extension makes this possible).

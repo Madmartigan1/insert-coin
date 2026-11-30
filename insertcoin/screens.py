@@ -360,6 +360,8 @@ class Screens:
             return self.draw_firstrun()
         if self.screen_mode == "pads":
             self.draw_pads(); return self.draw_toast()
+        if self.screen_mode == "pair":
+            self.draw_pair(); return self.draw_toast()
         if not self.lib.systems:
             return self.draw_empty()
         {"systems": self.draw_systems, "games": self.draw_games, "quit": self.draw_quit,
@@ -374,7 +376,8 @@ class Screens:
             w = max(f.size(ln)[0] for ln in lines) + 60; step = 42
             r = pygame.Rect(0, 0, w, 64 + step * (len(lines) - 1))
             r.midtop = (W / 2, H - 150 - step * (len(lines) - 1) if self.screen_mode in ("quit", "search")   # clear of the menu
-                        else H - 330 - step * (len(lines) - 1) if self.screen_mode == "pads" else 150)       # above its buttons
+                        else H - 200 - 86 * len(self.PAD_ACTIONS) - 60 - step * (len(lines) - 1) if self.screen_mode == "pads"
+                        else 150)                                                                  # above its buttons
             box = pygame.Surface(r.size, pygame.SRCALPHA); rrect(box, (0, 0, 0, 200), box.get_rect(), 32); self.screen.blit(box, r)
             for k, ln in enumerate(lines):
                 text(self.screen, f, ln, (r.centerx, r.centery + (k - (len(lines) - 1) / 2) * step), anchor="center", shadow=False)
