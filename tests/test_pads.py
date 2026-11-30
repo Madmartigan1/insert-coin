@@ -117,6 +117,105 @@ class BuiltInPlayer(unittest.TestCase):
         self.assertEqual([c.name for c, _ in p.pads], ["Pad 1", "Pad 0"])          # Player 1 = the remembered first
 
 
+class DropOut(unittest.TestCase):
+    """During a game players keep their seats: a pad that goes pauses the game and leaves its player idle."""
+    class Pad:
+        def __init__(self, iid, key): self.iid, self.key, self.name = iid, key, f"Pad {key}"
+        def as_joystick(self): return mock.Mock(get_instance_id=lambda: self.iid)
+        def attached(self): return True
+        def get_button(self, b): return True                          # every button held
+        def get_axis(self, a): return 0
+
+    def setUp(self):
+        import engine
+        self.engine = engine
+        p = engine.Player.__new__(engine.Player)
+        p.probe = False; p.shot = None; p.frames_left = None; p.audio = None
+        p.paused = False; p.mode = "pause"; p.menu_sel = 0; p.style = "playstation"
+        p.pads = []; p.lost = []; p.back = []; p.seated = False
+        self.p = p; self.keys = {}
+        for patch in (mock.patch("insertcoin.padinfo.of", side_effect=lambda iid: {"id": self.keys.get(iid)}),
+                      mock.patch("insertcoin.players.load", return_value=[]), mock.patch("builtins.print")):
+            patch.start(); self.addCleanup(patch.stop)
+
+    def connect(self, *pads):
+        """SDL now has exactly these pads; open_pads sees them."""
+        for q in pads: self.keys[q.iid] = q.key
+        e = self.engine
+        with mock.patch.object(e.sdlc, "get_count", return_value=len(pads)), \
+             mock.patch.object(e.sdlc, "is_controller", return_value=True), \
+             mock.patch.object(e.sdlc, "Controller", side_effect=lambda i: pads[i]), \
+             mock.patch("pygame.joystick.Joystick", side_effect=lambda i: mock.Mock(get_instance_id=lambda: pads[i].iid, get_guid=lambda: "")):
+            self.p.open_pads()
+
+    def seats(self): return [q[0].key if q else None for q in self.p.pads]
+
+    def start(self, *pads):
+        self.connect(*pads); self.p.seated = True
+
+    def test_player_one_leaving_does_not_move_player_two(self):
+        a, b = self.Pad(1, "pad-a"), self.Pad(2, "pad-b")
+        self.start(a, b)
+        self.connect(b)                                               # Player 1's pad switched off
+        self.assertEqual(self.seats(), [None, "pad-b"])               # Player 2 stays Player 2
+        self.assertTrue(self.p.paused); self.assertEqual((self.p.mode, self.p.lost), ("lost", [0]))
+        self.p.stick_dpad = False
+        bits = [self.p.pad_bits(*q) if q else 0 for q in self.p.pads]   # what poll() builds
+        self.assertEqual(bits[0], 0); self.assertNotEqual(bits[1], 0)   # an idle Player 1, Player 2 still playing
+
+    def test_the_same_pad_gets_its_seat_back(self):
+        a, b = self.Pad(1, "pad-a"), self.Pad(2, "pad-b")
+        self.start(a, b); self.connect(b)
+        a2 = self.Pad(5, "pad-a")                                     # reconnected: a new SDL id, the same address
+        self.connect(b, a2)
+        self.assertEqual(self.seats(), ["pad-a", "pad-b"])
+        self.assertEqual((self.p.lost, self.p.back, self.p.mode), ([], [0], "lost"))   # "Player 1's controller is back"
+        self.p.menu_key("ok")
+        self.assertFalse(self.p.paused); self.assertEqual(self.p.back, [])
+
+    def test_each_pad_finds_its_own_seat(self):
+        a, b, c = self.Pad(1, "pad-a"), self.Pad(2, "pad-b"), self.Pad(3, "pad-c")
+        self.start(a, b, c); self.connect(c)                          # Players 1 and 2 gone
+        self.assertEqual(self.p.lost, [0, 1])
+        self.connect(c, self.Pad(7, "pad-b"))                        # Player 2's pad comes back first
+        self.assertEqual(self.seats(), [None, "pad-b", "pad-c"])
+        self.assertEqual((self.p.lost, self.p.back), ([0], [1]))
+
+    def test_carry_on_without_it(self):
+        a, b = self.Pad(1, "pad-a"), self.Pad(2, "pad-b")
+        self.start(a, b); self.connect(a)
+        self.p.menu_key("ok")
+        self.assertFalse(self.p.paused); self.assertEqual(self.p.lost, [])
+        self.assertEqual(self.seats(), ["pad-a", None])               # Player 2 stays idle
+        c = self.Pad(9, "pad-c"); self.connect(a, c)                 # another pad takes the empty seat
+        self.assertEqual(self.seats(), ["pad-a", "pad-c"])
+
+    def test_a_new_pad_joins_at_the_end(self):
+        a = self.Pad(1, "pad-a"); self.start(a)
+        b = self.Pad(2, "pad-b"); self.connect(b, a)                  # SDL lists it first; seats don't move
+        self.assertEqual(self.seats(), ["pad-a", "pad-b"])
+        self.assertFalse(self.p.paused)
+
+    def test_before_the_game_numbers_are_compact(self):
+        b = self.Pad(2, "pad-b"); self.connect(b)
+        self.assertEqual(self.seats(), ["pad-b"])                     # a lone pad is Player 1
+
+    def test_test_runs_never_pause(self):
+        self.p.probe = False; self.p.frames_left = 100               # --frames: not interactive
+        a, b = self.Pad(1, "pad-a"), self.Pad(2, "pad-b")
+        self.start(a, b); self.connect(b)
+        self.assertFalse(self.p.paused); self.assertEqual(self.seats(), [None, "pad-b"])
+
+    def test_the_lost_screen_draws(self):
+        import pygame
+        a, b = self.Pad(1, "pad-a"), self.Pad(2, "pad-b")
+        self.start(a, b); self.connect(a)
+        self.p.screen = pygame.Surface((self.engine.W, self.engine.H))
+        pygame.font.init(); self.p.font = lambda n: pygame.font.Font(None, n)
+        self.p.draw_menu()
+        self.connect(a, b); self.p.draw_menu()                         # "... is back"
+
+
 class Screen(unittest.TestCase):
     def setUp(self):
         S.sample_library()

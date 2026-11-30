@@ -277,7 +277,8 @@ class Player:
         flags = 0 if shot or probe else pygame.SCALED | (0 if windowed else pygame.FULLSCREEN)
         self.screen = pygame.display.set_mode((W, H), flags, vsync=0 if shot or probe else 1)
         pygame.display.set_caption("Insert Coin"); pygame.mouse.set_visible(False)
-        self.pads = []; self.open_pads()
+        self.pads = []; self.lost = []; self.back = []; self.seated = False; self.open_pads()
+        self.seated = True                                    # from now on players keep their seats (reseat)
         if self.pads: self.style = self.pads[0][1]
 
         self.info = SystemInfo(); self.lib.retro_get_system_info(C.byref(self.info))
@@ -808,11 +809,14 @@ class Player:
         return frames
 
     # -- controllers: port 1 = keyboard + first pad, port 2 = second pad ...
+    # self.pads holds one entry per player in port order: (controller, style), or None while that player's pad is gone.
     def open_pads(self):
-        """Open each controller once and keep it (re-opening a pad SDL already has open can leave a stale copy)."""
+        """Open each controller once and keep it (re-opening a pad SDL already has open can leave a stale copy).
+        At the start the pads take the remembered player order; once the game runs, players keep their seats:
+        a pad that goes leaves its player idle (and pauses the game), and one that comes back gets its seat again."""
         if self.probe: return                                 # a test start reads no controllers
         have = {}
-        for c, st in self.pads:
+        for c, st in (p for p in self.pads if p):
             try:
                 if c.attached(): have[c.as_joystick().get_instance_id()] = (c, st)
             except Exception: pass
@@ -827,9 +831,51 @@ class Player:
                 pads.append((c, style))
             except Exception: pass
         pads = self.in_player_order(pads)
-        if [id(c) for c, _ in pads] != [id(c) for c, _ in self.pads]:
+        if getattr(self, "seated", False): pads = self.reseat(pads)
+        else: self.seat_keys = [self.pad_key(p) for p in pads]
+        if [id(p[0]) if p else None for p in pads] != [id(p[0]) if p else None for p in self.pads]:
             self.pads = pads
-            log("INFO", "Controllers: " + (", ".join(f"{c.name} ({s})" for c, s in pads) or "keyboard only"))
+            log("INFO", "Controllers: " + (", ".join(f"{p[0].name} ({p[1]})" if p else "(gone)" for p in pads) or "keyboard only"))
+
+    @staticmethod
+    def pad_key(p):
+        """A pad's lasting id (Bluetooth address / serial), else SDL's id for this session."""
+        try:
+            iid = p[0].as_joystick().get_instance_id()
+            return padinfo.of(iid)["id"] or f"sdl:{iid}"
+        except Exception: return f"sdl:{id(p[0])}"
+
+    def reseat(self, pads):
+        """Seats during a game: pads still here stay; a pad that went leaves None; a pad that comes goes back to its
+        own seat, else the first empty one, else a new seat at the end."""
+        here = {id(p[0]) for p in pads}
+        seats = [p if p and id(p[0]) in here else None for p in self.pads]
+        gone = [n for n, p in enumerate(self.pads) if p and seats[n] is None]
+        keys = list(getattr(self, "seat_keys", []))
+        keys += [None] * (len(seats) - len(keys))
+        seated = {id(p[0]) for p in seats if p}
+        for p in pads:
+            if id(p[0]) in seated: continue
+            k = self.pad_key(p)
+            n = next((n for n, s in enumerate(seats) if s is None and keys[n] == k), None)
+            if n is None: n = next((n for n, s in enumerate(seats) if s is None and n not in gone), None)
+            if n is None: n = next((n for n, s in enumerate(seats) if s is None), None)
+            if n is None: seats.append(p); keys.append(k)
+            else: seats[n] = p; keys[n] = k
+        self.seat_keys = keys
+        back = [n for n in self.lost if seats[n] is not None]
+        if back:
+            self.lost = [n for n in self.lost if n not in back]; self.back += back
+            log("INFO", f"Controller back: player {', '.join(str(n + 1) for n in back)}")
+        if gone: self.pad_lost(gone)
+        return seats
+
+    def pad_lost(self, seats):
+        self.lost = sorted(set(self.lost) | set(seats)); self.back = [n for n in self.back if n not in seats]
+        log("INFO", f"Controller disconnected: player {', '.join(str(n + 1) for n in seats)}")
+        if not self.interactive: return                       # test runs never pause
+        if not self.paused or self.mode == "pause":
+            self.set_pause(True); self.mode = "lost"
 
     @staticmethod
     def in_player_order(pads):
@@ -880,7 +926,7 @@ class Player:
         self.fno += 1
         keys = pygame.key.get_pressed()
         kb = sum(1 << rid for k, rid in self.KEYS.items() if keys[k])
-        bits = [self.pad_bits(c, s) for c, s in self.pads] or [0]
+        bits = [self.pad_bits(*p) if p else 0 for p in self.pads] or [0]
         bits[0] |= kb
         self.held_keys = set()
         for name, a, b in self.press:                         # test presses (--press)
@@ -888,9 +934,9 @@ class Player:
                 if name in RETROPAD_NAMES: bits[0] |= 1 << RETROPAD_NAMES[name]
                 else: self.held_keys.add(pygame.key.key_code(name))
         self.keys = keys
-        sticks = [[(c.get_axis(pygame.CONTROLLER_AXIS_LEFTX), c.get_axis(pygame.CONTROLLER_AXIS_LEFTY)),
-                   (c.get_axis(pygame.CONTROLLER_AXIS_RIGHTX), c.get_axis(pygame.CONTROLLER_AXIS_RIGHTY))]
-                  for c, _ in self.pads]
+        sticks = [[(p[0].get_axis(pygame.CONTROLLER_AXIS_LEFTX), p[0].get_axis(pygame.CONTROLLER_AXIS_LEFTY)),
+                   (p[0].get_axis(pygame.CONTROLLER_AXIS_RIGHTX), p[0].get_axis(pygame.CONTROLLER_AXIS_RIGHTY))]
+                  if p else [(0, 0), (0, 0)] for p in self.pads]
         if self.ra_layout:                                    # RetroArch's layout for this game: what each control gives
             for port, layout in self.ra_layout.items():
                 if port < len(bits):
@@ -941,11 +987,11 @@ class Player:
     WAIT_S = 5                                               # seconds to press a button before it gives up
 
     def pad_style(self, iid):
-        for c, st in self.pads:
+        for c, st in (p for p in self.pads if p):
             try:
                 if c.as_joystick().get_instance_id() == iid: return st
             except Exception: pass
-        return self.pads[0][1] if self.pads else "keyboard"
+        return next((p[1] for p in self.pads if p), "keyboard")
 
     def events(self):
         for e in pygame.event.get():
@@ -970,7 +1016,7 @@ class Player:
                 continue
             if e.type == pygame.KEYDOWN:
                 if e.key == pygame.K_ESCAPE:
-                    if self.paused and self.mode in ("controls", "slots", "confirm", "ask"): self.menu_key("back")
+                    if self.paused and self.mode in ("controls", "slots", "confirm", "ask", "lost"): self.menu_key("back")
                     else: self.set_pause(not self.paused)
                 elif self.paused: self.menu_key({pygame.K_UP: "up", pygame.K_DOWN: "down", pygame.K_LEFT: "left",
                                                  pygame.K_RIGHT: "right", pygame.K_RETURN: "ok",
@@ -985,9 +1031,11 @@ class Player:
                 self.menu_key("left" if e.value < 0 else "right")
         if self.paused and self.mode == "wait" and time.time() > self.wait_until: self.mode = "controls"
         # Select + Start together (on any pad) opens the menu; a second press closes it
-        both = any(c.get_button(pygame.CONTROLLER_BUTTON_BACK) and c.get_button(pygame.CONTROLLER_BUTTON_START) for c, _ in self.pads)
+        both = any(p[0].get_button(pygame.CONTROLLER_BUTTON_BACK) and p[0].get_button(pygame.CONTROLLER_BUTTON_START)
+                   for p in self.pads if p)
         if both and not self.combo_down and not (self.paused and self.mode == "ask"):   # the question needs an answer
-            self.set_pause(not self.paused)
+            if self.paused and self.mode == "lost": self.lost = self.back = []; self.mode = "pause"; self.menu_sel = 0
+            else: self.set_pause(not self.paused)
         self.combo_down = both
 
     def set_pause(self, on):
@@ -997,6 +1045,9 @@ class Player:
         log("INFO", "Paused" if on else "Resumed")
 
     def menu_key(self, k):
+        if self.mode == "lost":                                 # a controller went: A (or B) carries on without it
+            if k in ("ok", "back"): self.lost = self.back = []; self.set_pause(False)
+            return
         if self.mode == "controls": return self.controls_key(k)
         if self.mode == "slots": return self.slots_key(k)
         if self.mode == "confirm": return self.confirm_key(k)
@@ -1126,6 +1177,7 @@ class Player:
     def draw_menu(self):
         mode = getattr(self, "mode", "pause")
         if mode == "ask": return self.draw_ask()
+        if mode == "lost": return self.draw_lost()
         if mode in ("slots", "confirm"): return self.draw_slots()
         if mode != "pause": return self.draw_controls()
         dim = pygame.Surface((W, H), pygame.SRCALPHA); dim.fill((0, 0, 0, 160)); self.screen.blit(dim, (0, 0))
@@ -1139,6 +1191,23 @@ class Player:
             pygame.draw.rect(self.screen, (230, 232, 240) if on else (55, 58, 75), r, border_radius=20)
             if label == "Picture": label = f"\u2039  Picture: {self.LOOK_NAMES[getattr(self, 'picture', 'sharp')]}  \u203a"
             t = self.font(32).render(label, True, (20, 22, 30) if on else (230, 232, 240)); self.screen.blit(t, t.get_rect(center=r.center))
+
+    def draw_lost(self):
+        dim = pygame.Surface((W, H), pygame.SRCALPHA); dim.fill((0, 0, 0, 170)); self.screen.blit(dim, (0, 0))
+        box = pygame.Rect(0, 0, 900, 230); box.center = (W // 2, H // 2)
+        pygame.draw.rect(self.screen, (28, 30, 42), box, border_radius=28)
+        pygame.draw.rect(self.screen, (90, 95, 115), box, 3, border_radius=28)
+        who = lambda seats: " and ".join(f"Player {n + 1}" for n in seats) + "'s controller" + ("s" if len(seats) > 1 else "")
+        ok, _ = self.menu_buttons()
+        if self.lost:
+            title = who(self.lost) + " disconnected"
+            sub = f"Switch it back on, or press {ok} to carry on without it" if len(self.lost) == 1 else \
+                  f"Switch them back on, or press {ok} to carry on without them"
+        else:
+            title = who(self.back) + (" is back" if len(self.back) == 1 else " are back")
+            sub = f"Press {ok} to carry on"
+        t = self.font(38).render(title, True, (255, 255, 255)); self.screen.blit(t, t.get_rect(midtop=(W // 2, box.top + 55)))
+        t = self.symfont(26).render(sub, True, (180, 185, 205)); self.screen.blit(t, t.get_rect(midtop=(W // 2, box.top + 140)))
 
     def glyph(self, text, center, on=False):
         """A button as printed on the pad, in a small pill."""

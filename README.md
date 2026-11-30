@@ -203,6 +203,10 @@ Switch / SNES-style means controllers with the Nintendo layout: Switch Pro, Joy-
   `~/.config/insert-coin/players.json`, and the built-in player uses it in games. (A PS3 pad's
   lights are set by Linux when it connects, so after a swap they may not match the numbers; the
   screen shows each pad's light.)
+- **If a controller drops out during a game** (switched off, out of range, flat battery), the built-in
+  player pauses: *Player 2's controller disconnected*. Switch it back on and it takes its own player
+  again, or press A to carry on without it. The other players keep their numbers either way, and a
+  pad that connects later takes the empty place.
 - **In games**, RetroArch uses its own controller profiles. The built-in player uses the same
   layout as RetroArch's standard pad: the face buttons by position (bottom, right, left, top), so
   a game's "jump on the bottom button" stays on the bottom button whatever pad you use. Each pad

@@ -14,6 +14,12 @@ Each version is also a [GitHub Release](https://github.com/Madmartigan1/insert-c
 - **Steady player numbers**: pads keep their player numbers however they reconnect (remembered by their
   Bluetooth address or serial); a single pad is always Player 1. Swap numbers on the Controllers screen
   (left/right on a pad's row). The built-in player uses the same order.
+- **A dropped controller pauses the game** in the built-in player ("Player 2's controller disconnected"):
+  switch it back on to take your place again, or carry on without it.
+
+### Fixed
+- When a controller disconnected during a game, the remaining pads moved up a place, so Player 2's pad
+  suddenly controlled Player 1. Players now keep their places for the whole game.
 
 ## [1.0.3] — 2026-11-29
 
