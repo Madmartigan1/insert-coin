@@ -9,8 +9,9 @@ Two routes:
   and it is paired, trusted and connected; the agent confirms only that pad's pairing.
 
 Insert Coin never restarts or resets Bluetooth (on some machines that leaves keyboards and mice off until a reboot)
-and changes no system setting. Many PS3 clones can't bond, which BlueZ refuses by default (ClassicBondedOnly in
-/etc/bluetooth/input.conf); bonded_only() reads it so the screen can explain the one-time fix.
+and changes no system setting by itself: `insert-coin --allow-ps3-controllers` makes the one change
+PS3 clones need, in a terminal, after asking. Many PS3 clones can't bond, which BlueZ refuses by default (ClassicBondedOnly in
+/etc/bluetooth/input.conf); bonded_only() reads it so the screen can point to that command.
 """
 import fcntl, os, pty, re, shutil, struct, subprocess, termios, threading, time
 
@@ -44,9 +45,27 @@ def bonded_only(path=INPUT_CONF):
     return True
 
 
-def fix_commands():
-    return ["sudo cp /etc/bluetooth/input.conf /etc/bluetooth/input.conf.backup",
-            "echo 'ClassicBondedOnly=false' | sudo tee -a /etc/bluetooth/input.conf"]
+def allow_ps3(ask=input, run=subprocess.run, out=print, path=INPUT_CONF):
+    """insert-coin --allow-ps3-controllers: let PS3-style controllers connect (ClassicBondedOnly=false), with a backup,
+    after asking. Uses sudo in the terminal. Never restarts Bluetooth: a restart is what makes the setting count."""
+    if not bonded_only(path):
+        out("PS3-style controllers are already allowed on this computer (ClassicBondedOnly=false in " + path + ").")
+        return 0
+    out("Many PS3-style controllers can't make the secure Bluetooth link Linux asks for by default, so they\n"
+        "are approved but never connect. This adds one line to " + path + ":\n\n"
+        "    ClassicBondedOnly=false\n\n"
+        "It lets controller-type Bluetooth devices (controllers, keyboards, mice) connect without that secure\n"
+        "link. A copy of the file is kept as " + path + ".backup. sudo will ask for your password.")
+    try: yes = ask("Allow PS3-style controllers? [y/N] ").strip().lower() in ("y", "yes")
+    except EOFError: yes = False
+    if not yes: out("Nothing changed."); return 1
+    steps = [["sudo", "cp", path, path + ".backup"],
+             ["sudo", "sh", "-c", f"printf '\\nClassicBondedOnly=false\\n' >> '{path}'"]]
+    for cmd in steps:
+        if run(cmd).returncode != 0: out("That didn't work, so nothing more was changed."); return 1
+    out("Done. Restart the computer for it to count (restarting only Bluetooth can leave keyboards and mice\n"
+        "off until a reboot on some computers), then pair the controller again: Controllers > Pair a controller.")
+    return 0
 
 
 def looks_like_a_pad(name):

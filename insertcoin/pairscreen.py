@@ -7,8 +7,8 @@ from insertcoin import pairing
 from insertcoin.draw import H, W, rrect, text
 from insertcoin.logs import log
 
-PS3_WAIT = 8            # seconds after a PS3 pad is plugged in without being asked about: it was paired before
-PRESS_WAIT = 60         # seconds to unplug it and press PS
+PS3_WAIT = 8            # seconds after a PS3 pad is plugged in (on this page) without being asked about: paired before
+PRESS_WAIT = 30         # seconds to unplug it and press PS
 PAIR_WAIT = 45          # seconds for another pad to pair and connect
 CHOOSE = ("A PS3 controller, with its USB cable", "Another wireless controller")
 
@@ -53,7 +53,10 @@ class PairScreen:
                 if not s: return
                 self.sfx.play("select")
                 p["before"] = self.pads_now()
-                if p["sel"] == 0: s.ps3(); self.pair_page("ps3_plug"); log.info("Pairing: PS3 controller (USB cable)")
+                if p["sel"] == 0:
+                    # BlueZ asks about a PS3 pad the moment it is plugged in: one already in (e.g. the pad used to get
+                    # here) was asked about before Insert Coin could answer, so it has to come out and go in again.
+                    s.ps3(); self.pair_page("ps3_plug", wired=self.wired_now()); log.info("Pairing: PS3 controller (USB cable)")
                 else: s.search(); self.pair_page("search"); log.info("Pairing: searching for wireless controllers")
         elif page == "search":
             found = p["s"].candidates() if p["s"] else []
@@ -74,11 +77,14 @@ class PairScreen:
         if s and s.powered is False and page in ("ps3_plug", "search", "pairing"):
             s.close(); self.pair_page("off"); return
         if page == "ps3_plug":
+            wired = self.wired_now()
+            p["wired"] = p.get("wired", set()) & wired              # pads that were in at the start and still are
             if s.authorized: self.pair_page("ps3_press", before=self.pads_now()); log.info("Pairing: PS3 controller approved")
-            elif any(link == "wired" for _, link, _ in self.pads_now().values()):
+            elif wired - p["wired"]:                                # plugged in while this page waited
                 p.setdefault("wired_at", time.time())
-                if time.time() - p["wired_at"] > PS3_WAIT:           # plugged in, nothing asked: it was paired before
-                    self.pair_page("ps3_press", before=self.pads_now())
+                if time.time() - p["wired_at"] > PS3_WAIT:           # and not asked about: this computer knew it already
+                    self.pair_page("ps3_press", before=self.pads_now()); log.info("Pairing: PS3 controller known already")
+            else: p.pop("wired_at", None)
         elif page == "ps3_press":
             new = self.new_wireless(p.get("before", {}))
             if new: return self.paired_now(new)
@@ -94,6 +100,9 @@ class PairScreen:
                 self.pair_page("fail", msg="That device asks for a PIN code, which controllers don't use. Choose your controller")
             elif waited > PAIR_WAIT:
                 self.pair_page("fail", msg="The controller didn't connect in time. Put it in pairing mode and try again")
+
+    def wired_now(self):
+        return {k for k, (_, link, _) in self.pads_now().items() if link == "wired"}
 
     def new_wireless(self, before):
         now = self.pads_now()
@@ -125,10 +134,15 @@ class PairScreen:
         if page == "choose":
             lines(["Which controller?"]); buttons(CHOOSE, p["sel"], 470); hints = [("a", "Choose"), ("b", "Back")]
         elif page == "ps3_plug":
-            lines(["Plug the PS3 controller into this computer", "with its USB cable", "", "Waiting for it" + dots])
+            if p.get("wired"):
+                lines(["Unplug the PS3 controller's USB cable,", "then plug it in again", "",
+                       "(It has to be plugged in while this page is open)"])
+            else:
+                lines(["Plug the PS3 controller into this computer", "with its USB cable", "", "Waiting for it" + dots])
         elif page == "ps3_press":
+            left = max(0, int(PRESS_WAIT - (time.time() - p["t"]) + 0.99))
             lines(["Now unplug the cable", "and press the controller's PS button", "",
-                   "Waiting for it to connect" + dots], color=(255, 255, 255))
+                   f"Waiting for it to connect{dots}  {left}"], color=(255, 255, 255))
         elif page == "search":
             found = p["s"].candidates() if p["s"] else []
             y = lines(["Put your controller in pairing mode:",
@@ -147,12 +161,11 @@ class PairScreen:
         elif page == "blocked":
             y = lines(["The controller was approved, but this computer's Bluetooth won't let it in.",
                        "Many PS3-style controllers can't make the secure link Linux asks for by default.",
-                       "To allow them, run these two commands in a terminal once:"], 230, 28)
-            for cmd in pairing.fix_commands():
-                text(self.screen, self.fonts(26), cmd, (W / 2, y + 10), (245, 200, 80), anchor="midtop", maxw=1700); y += 50
-            lines(["Then restart the computer, plug the controller in once more and press PS.",
-                   "(The setting lets any controller-type Bluetooth device connect without the secure link.)"],
-                  y + 30, 26, (200, 205, 220))
+                       "To allow them, open a terminal once and type:"], 230, 28)
+            text(self.screen, self.fonts(40, True), "insert-coin --allow-ps3-controllers", (W / 2, y + 20), (245, 200, 80),
+                 anchor="midtop")
+            lines(["It says what it changes and asks first. Then restart the computer,",
+                   "and pair the controller again here."], y + 120, 26, (200, 205, 220))
             hints = [("a", "OK")]
         elif page == "nobluez":
             lines(["Bluetooth pairing needs BlueZ's bluetoothctl, which isn't installed.",

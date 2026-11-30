@@ -5,7 +5,7 @@
 Pick a system, scroll through the box art, press **A** to play. No keyboard, no settings menus —
 just your games, the way a console shows them.
 
-> **Status: 1.1.0-rc.1 — release candidate** (the latest regular release is 1.0.3). Tested on Linux Mint 22.3
+> **Status: 1.1.0-rc.2 — release candidate** (the latest regular release is 1.0.3). Tested on Linux Mint 22.3
 > (Cinnamon, X11) and Zorin OS 18 with Xbox-style and PlayStation controllers; the new controller features
 > are being tried on other computers before 1.1. Found a rough edge? Please [report it](CONTRIBUTING.md).
 >
@@ -205,17 +205,19 @@ Switch / SNES-style means controllers with the Nintendo layout: Switch Pro, Joy-
   lights are set by Linux when it connects, so after a swap they may not match the numbers; the
   screen shows each pad's light.)
 - **Pairing a Bluetooth controller** (**B** → **Controllers** → **Pair a controller**), all on the pad:
-  - *A PS3 controller* (or a PS3-style one): plug it in with its USB cable, wait a moment, then unplug
-    it and press PS. Insert Coin approves it for you (it answers the Bluetooth question that would
-    otherwise go to a desktop pop-up, and only for that controller).
+  - *A PS3 controller* (or a PS3-style one): with that page open, plug it in with its USB cable
+    (if it's already plugged in, for example because you used it to get there, unplug it and plug it
+    in again), then unplug it and press PS. Linux asks about a PS3 controller the moment it is
+    plugged in; Insert Coin answers that question for you, and only for that controller.
   - *Another wireless controller* (PS4, PS5, Xbox, Switch Pro, 8BitDo…): put it in pairing mode
     (PS4: hold Share + PS; PS5: Create + PS; Xbox: the pair button on top), pick it from the list,
     and Insert Coin pairs, trusts and connects it. A pad paired with a console forgets the console;
     plug it into the console once to use it there again.
   - Many PS3-style controllers can't make the secure Bluetooth link Linux asks for by default. If
-    one is approved but never connects, the screen shows the one-time fix (two terminal commands
-    that set `ClassicBondedOnly=false` in `/etc/bluetooth/input.conf`, then a restart). Insert Coin
-    never changes system settings or restarts Bluetooth itself. Pairing uses BlueZ's `bluetoothctl`,
+    one is approved but never connects, the screen says to type `insert-coin --allow-ps3-controllers`
+    in a terminal once: it explains and asks first, keeps a backup, and adds `ClassicBondedOnly=false`
+    to `/etc/bluetooth/input.conf` (sudo asks for your password); then restart the computer. Insert
+    Coin never restarts Bluetooth: on some computers that leaves keyboards and mice off until a reboot. Pairing uses BlueZ's `bluetoothctl`,
     which comes with Linux's Bluetooth support.
 - **If a controller drops out during a game** (switched off, out of range, flat battery), the built-in
   player pauses: *Player 2's controller disconnected*. Switch it back on and it takes its own player
@@ -568,6 +570,7 @@ Start **Insert Coin** from your applications menu, or run:
 | `--scan --add [FOLDER]` | The same, then test-start each game found and add the ones that start to Insert Coin's own library (see below). Without RetroArch, this is how a library is made: `insert-coin --scan --add ~/Games` |
 | `--scan --add --retry` | The same, and give the games left out for a black screen up to 6 more starts each |
 | `--version`, `-V` | Show which version of Insert Coin this is, for example `Insert Coin 1.0.3` |
+| `--allow-ps3-controllers` | Let PS3-style Bluetooth controllers connect: explains and asks first, keeps a backup, then adds `ClassicBondedOnly=false` to `/etc/bluetooth/input.conf` with sudo. Restart the computer afterwards (see [Controllers](#controllers)) |
 | `--help`, `-h` | List these options. An option Insert Coin doesn't know is refused with a message; it never opens the app |
 
 ### Adding new games

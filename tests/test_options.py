@@ -8,6 +8,7 @@ from unittest import mock
 
 class Options(unittest.TestCase):
     def test_no_options_open_the_app(self):
+        self.assertIsNone(check_options(["--allow-ps3-controllers"]))
         for a in ([], ["--windowed"], ["--scan"], ["--scan", "--add"], ["--scan", "--add", "--retry"],
                   ["--cores"], ["--databases"], ["--bios"], ["--shot", "out"], ["--shot", "out", "--windowed"]):
             self.assertIsNone(check_options(a), a)

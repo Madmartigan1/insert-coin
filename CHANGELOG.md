@@ -5,6 +5,17 @@ minor versions add features and patch versions fix bugs (before 1.0, minor versi
 things work).
 Each version is also a [GitHub Release](https://github.com/Madmartigan1/insert-coin/releases).
 
+## [1.1.0-rc.2] — 2026-11-30 (release candidate)
+
+### Fixed since rc.1
+- **Pairing a PS3 controller that was already plugged in never worked.** Linux asks about a PS3 controller
+  the moment it is plugged in, before the pairing page could answer, so the question went unanswered and
+  the controller was turned away (while the page went on as if it had been paired before). The page now
+  asks you to unplug it and plug it in again.
+- **The wait for a PS3 controller to connect looked frozen**: it now counts down (30 seconds).
+- **The fix for PS3-style controllers was two long commands to copy from the screen**, which can't be done
+  from a full-screen console. It is one short command now: `insert-coin --allow-ps3-controllers`.
+
 ## [1.1.0-rc.1] — 2026-11-30 (release candidate)
 
 Controllers: a screen to see them, steady player numbers, pairing on the pad, and a pause when one drops out.

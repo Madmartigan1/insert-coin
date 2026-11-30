@@ -117,10 +117,33 @@ class Setting(unittest.TestCase):
         self.assertTrue(pairing.bonded_only(self.conf("ClassicBondedOnly = true\n")))
         self.assertTrue(pairing.bonded_only(os.path.join(S.TMP, "missing.conf")))
 
-    def test_the_fix_never_restarts_bluetooth(self):
-        joined = " ".join(pairing.fix_commands())
-        self.assertIn("ClassicBondedOnly=false", joined)
-        self.assertNotIn("restart", joined); self.assertNotIn("systemctl", joined)
+    def test_allow_ps3_asks_first_and_never_restarts(self):
+        conf = self.conf("[General]\n#ClassicBondedOnly=true\n")
+        ran = []; run = lambda cmd: ran.append(cmd) or mock.Mock(returncode=0)
+        self.assertEqual(pairing.allow_ps3(ask=lambda q: "n", run=run, out=lambda *a: None, path=conf), 1)
+        self.assertEqual(ran, [])                                               # said no: nothing run
+        said = []
+        self.assertEqual(pairing.allow_ps3(ask=lambda q: "y", run=run, out=said.append, path=conf), 0)
+        self.assertEqual([c[:2] for c in ran], [["sudo", "cp"], ["sudo", "sh"]])
+        everything = " ".join(" ".join(c) for c in ran)
+        self.assertNotIn("systemctl", everything); self.assertNotIn("restart", everything)
+        self.assertIn("Restart the computer", said[-1])
+
+    def test_allow_ps3_really_adds_the_line(self):
+        conf = self.conf("[General]\n#ClassicBondedOnly=true")                # no newline at the end
+        run = lambda cmd: __import__("subprocess").run(cmd[1:])                 # the same commands, without sudo
+        self.assertEqual(pairing.allow_ps3(ask=lambda q: "yes", run=run, out=lambda *a: None, path=conf), 0)
+        self.assertFalse(pairing.bonded_only(conf))
+        with open(conf + ".backup") as f: self.assertEqual(f.read(), "[General]\n#ClassicBondedOnly=true")
+        with open(conf) as f: self.assertTrue(f.read().endswith("#ClassicBondedOnly=true\nClassicBondedOnly=false\n"))
+
+    def test_allow_ps3_when_already_allowed_or_failing(self):
+        ran = []; run = lambda cmd: ran.append(cmd) or mock.Mock(returncode=1)
+        ok = self.conf("ClassicBondedOnly=false\n")
+        self.assertEqual(pairing.allow_ps3(ask=lambda q: "y", run=run, out=lambda *a: None, path=ok), 0)
+        self.assertEqual(ran, [])
+        self.assertEqual(pairing.allow_ps3(ask=lambda q: "y", run=run, out=lambda *a: None, path=self.conf("")), 1)
+        self.assertEqual(len(ran), 1)                                           # the backup failed: stops there
 
 
 class Pages(unittest.TestCase):
@@ -145,6 +168,20 @@ class Pages(unittest.TestCase):
         self.assertEqual((app.screen_mode, app.pair["page"]), ("pair", "choose"))
         if choice: app.press("down")
         app.press("a"); app.draw()
+
+    def test_a_pad_plugged_in_already_must_go_in_again(self):
+        self.pads = {"usb-1": ("PS3 Controller", "wired", 1)}                  # the pad used to get here
+        self.open(0)
+        self.app.pair["t"] -= 30; self.app.draw()
+        if "wired_at" in self.app.pair: self.app.pair["wired_at"] -= 30         # long past the wait...
+        self.app.draw()
+        self.assertEqual(self.app.pair["page"], "ps3_plug")                     # ...still no "paired before" guess
+        self.assertTrue(self.app.pair["wired"])
+        self.pads = {}; self.app.draw()                                         # unplugged
+        self.assertFalse(self.app.pair["wired"])
+        self.pads = {"usb-1": ("PS3 Controller", "wired", 1)}; self.app.draw()  # in again, no question...
+        self.app.pair["wired_at"] -= 10; self.app.draw()                       # ...so this computer knew it
+        self.assertEqual(self.app.pair["page"], "ps3_press")
 
     def test_ps3_route(self):
         self.open(0)

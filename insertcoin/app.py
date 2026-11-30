@@ -460,6 +460,7 @@ Options:
   --copy-art             copy RetroArch's box art into Insert Coin's own art folder, and check every picture
   --shot DIR             render sample screens to PNG files and exit (no display needed)
   --log                  show the end of Insert Coin's log and the last game's errors (for bug reports)
+  --allow-ps3-controllers  let PS3-style Bluetooth controllers connect (asks first; one system setting, via sudo)
   --version, -V          show which version of Insert Coin this is
   --help, -h             show this help
 
@@ -467,7 +468,7 @@ Logs: {logdir}/insert-coin.log, and engine-last.log / retroarch-last.log
       beside it for the last game played
 
 More: https://github.com/Madmartigan1/insert-coin#usage"""
-OPTIONS = {"--windowed", "--setup", "--finish-setup", "--scan", "--add", "--retry", "--cores", "--databases", "--bios", "--autostart", "--art", "--copy-art", "--shot", "--log", "--version", "-V", "--help", "-h"}
+OPTIONS = {"--windowed", "--setup", "--finish-setup", "--scan", "--add", "--retry", "--cores", "--databases", "--bios", "--autostart", "--art", "--copy-art", "--shot", "--log", "--allow-ps3-controllers", "--version", "-V", "--help", "-h"}
 
 
 def check_options(a):
@@ -519,6 +520,9 @@ def main():
     if problem:
         print(problem[0], file=sys.stdout if problem[1] == 0 else sys.stderr)
         raise SystemExit(problem[1])
+    if "--allow-ps3-controllers" in a:
+        from insertcoin.pairing import allow_ps3
+        raise SystemExit(allow_ps3())
     if "--log" in a:                     # only reads the logs: before start_log, so it adds nothing to them
         from insertcoin.logs import show
         print(show()); raise SystemExit(0)
