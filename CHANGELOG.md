@@ -11,6 +11,9 @@ Each version is also a [GitHub Release](https://github.com/Madmartigan1/insert-c
 - **Controllers screen** (B menu > Controllers, which replaces *Set up controller*): every connected
   controller with its player number, wired or wireless, battery level and player light. Press a button on a pad
   to light up its row. *Set up a controller* for unrecognised pads lives there now.
+- **Steady player numbers**: pads keep their player numbers however they reconnect (remembered by their
+  Bluetooth address or serial); a single pad is always Player 1. Swap numbers on the Controllers screen
+  (left/right on a pad's row). The built-in player uses the same order.
 
 ## [1.0.3] — 2026-11-29
 

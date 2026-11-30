@@ -38,6 +38,7 @@ from insertcoin.cores import has_face_turbo, has_states, has_turbo, is_arcade, s
 from insertcoin import raremap
 from insertcoin.systems import FRIENDLY
 from insertcoin import glvideo
+from insertcoin import padinfo, players
 W, H = 1920, 1080
 
 def split_archive(path):
@@ -825,9 +826,19 @@ class Player:
                 style = controller_style(c.name, j.get_guid()) if controller_style else "xbox"
                 pads.append((c, style))
             except Exception: pass
+        pads = self.in_player_order(pads)
         if [id(c) for c, _ in pads] != [id(c) for c, _ in self.pads]:
             self.pads = pads
             log("INFO", "Controllers: " + (", ".join(f"{c.name} ({s})" for c, s in pads) or "keyboard only"))
+
+    @staticmethod
+    def in_player_order(pads):
+        """The pads numbered as the Controllers screen shows them: by the order remembered in players.json."""
+        try:
+            keyed = [(p, padinfo.of(p[0].as_joystick().get_instance_id())["id"]) for p in pads]
+            return [p for p, _ in players.arrange(keyed, players.load())]
+        except Exception as e:
+            log("WARN", f"Player order not applied: {e}"); return pads
 
     @staticmethod
     def button_pairs(style):

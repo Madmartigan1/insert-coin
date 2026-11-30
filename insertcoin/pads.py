@@ -23,6 +23,7 @@ class Pads:
                     m = self.saved_maps.get(j.get_guid())
                     if m: self.use_map(iid, m["map"])
                 except Exception: pass
+        self.remember_players()
 
     def rescan_pads(self):
         """After a game: controllers may have been unplugged or swapped while it ran, and those events were missed,

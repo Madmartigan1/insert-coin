@@ -196,6 +196,13 @@ Switch / SNES-style means controllers with the Nintendo layout: Switch Pro, Joy-
   is in the built-in player (Player 1 also has the keyboard), whether it's wired or wireless, and,
   where Linux reports them, its battery level and which player light is on. Press a button on a pad
   and its row lights up, so you can tell two identical pads apart.
+- **Player numbers stay put.** Insert Coin remembers your pads (by the Bluetooth address or serial
+  number Linux reports) and gives them the same player numbers however they reconnect; a single pad
+  is always Player 1. To change them, select a pad's row on the Controllers screen and press
+  left/right (or A): it swaps numbers with the pad that had it. The order is saved in
+  `~/.config/insert-coin/players.json`, and the built-in player uses it in games. (A PS3 pad's
+  lights are set by Linux when it connects, so after a swap they may not match the numbers; the
+  screen shows each pad's light.)
 - **In games**, RetroArch uses its own controller profiles. The built-in player uses the same
   layout as RetroArch's standard pad: the face buttons by position (bottom, right, left, top), so
   a game's "jump on the bottom button" stays on the bottom button whatever pad you use. Each pad
@@ -722,6 +729,7 @@ can overwrite each other's settings.
 | `~/.local/share/insert-coin/states/` | Save states of the built-in player (4 slots per game, each with a picture) |
 | `~/.cache/insert-coin/meta/` | Cached year/publisher lookups |
 | `~/.config/insert-coin/controllers.json` | Button set-ups for controllers that aren't recognised automatically |
+| `~/.config/insert-coin/players.json` | The order of your controllers (which pad is Player 1, 2…), by their Bluetooth address or serial |
 | `~/.config/insert-coin/remaps/` | Button layouts you chose for single games in the built-in player (**Controls**) |
 | `~/.config/insert-coin/settings.json` | Your settings: menu sounds, which player, one entry per game or show all, which library |
 | `~/.local/share/insert-coin/library.json` | Insert Coin's own game library (**Library: Insert Coin**), copied from your RetroArch playlists the first time you choose it |
