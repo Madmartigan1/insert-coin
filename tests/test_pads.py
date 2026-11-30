@@ -67,9 +67,13 @@ class Screen(unittest.TestCase):
         self.assertEqual(self.app.POWER_MENU[self.app.quit_sel], "Controllers")
 
     def test_set_up_stays_on_the_screen_when_nothing_needs_it(self):
-        self.open(); self.app.press("a")
+        self.open()                                    # the real pads on the machine running the tests don't count
+        self.app.raw = {}; self.app.pads = {}; self.app.press("a")
         self.assertEqual(self.app.screen_mode, "pads")
         self.assertIn("Connect a controller first", self.app.toast[0])
+        self.app.pads = {0: object()}; self.app.press("a")
+        self.assertEqual(self.app.screen_mode, "pads")
+        self.assertIn("recognised automatically", self.app.toast[0])
 
     def test_rows_follow_the_built_in_players_order(self):
         with mock.patch("insertcoin.padscreen.player_order", return_value=[(7, "Pad One"), (3, "Pad Two")]), \
