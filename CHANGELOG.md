@@ -5,12 +5,27 @@ minor versions add features and patch versions fix bugs (before 1.0, minor versi
 things work).
 Each version is also a [GitHub Release](https://github.com/Madmartigan1/insert-coin/releases).
 
-## [Unreleased]
+## [1.1.0] — 2026-11-30 · "Player Two"
+
+Insert Coin 1.1 is about controllers: see them, pair them on the pad, keep everyone in their place.
+
+What 1.1 brings, from 1.0.3 (the details are in the release candidates below):
+- **Controllers screen** (B menu > Controllers): every controller with its player number, wired or wireless,
+  battery and player light; press a button on a pad to find its row.
+- **Steady player numbers**: pads keep their numbers however they reconnect, a single pad is always Player 1,
+  and you can swap numbers on the Controllers screen. The built-in player uses the same order.
+- **Pair a controller** on the pad: PS3 controllers with their USB cable, others (PS4, PS5, Xbox, Switch Pro,
+  8BitDo...) in pairing mode. PS3-style controllers that Linux won't let in get a one-command fix,
+  `insert-coin --allow-ps3-controllers`.
+- **A dropped controller pauses the game** until it's back, or you carry on without it.
 
 ### Fixed
+- When a controller disconnected during a game, the remaining pads moved up a place, so Player 2's pad
+  suddenly controlled Player 1. Players now keep their places for the whole game.
 - **"1 more game added" at every start.** When Insert Coin started, it announced the last setup run's games
   again, even if that run had finished days before and had been announced already. Now a finished run is
   announced once.
+- Pairing: the note under "unplug it and plug it back in" read as if it said the opposite; it now says why.
 
 ## [1.1.0-rc.2] — 2026-11-30 (release candidate)
 
