@@ -5,7 +5,9 @@ minor versions add features and patch versions fix bugs (before 1.0, minor versi
 things work).
 Each version is also a [GitHub Release](https://github.com/Madmartigan1/insert-coin/releases).
 
-## [Unreleased]
+## [1.1.0-rc.1] — 2026-11-30 (release candidate)
+
+Controllers: a screen to see them, steady player numbers, pairing on the pad, and a pause when one drops out.
 
 ### Added
 - **Controllers screen** (B menu > Controllers, which replaces *Set up controller*): every connected

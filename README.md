@@ -5,8 +5,9 @@
 Pick a system, scroll through the box art, press **A** to play. No keyboard, no settings menus —
 just your games, the way a console shows them.
 
-> **Status: 1.0.3.** Tested on Linux Mint 22.3 (Cinnamon, X11) and Zorin OS 18 with Xbox-style and
-> PlayStation controllers. Found a rough edge? Please [report it](CONTRIBUTING.md).
+> **Status: 1.1.0-rc.1 — release candidate** (the latest regular release is 1.0.3). Tested on Linux Mint 22.3
+> (Cinnamon, X11) and Zorin OS 18 with Xbox-style and PlayStation controllers; the new controller features
+> are being tried on other computers before 1.1. Found a rough edge? Please [report it](CONTRIBUTING.md).
 >
 > Insert Coin doesn't need RetroArch: the [AppImage](#the-appimage-no-retroarch-or-python-needed) sets
 > everything up from your game folders (emulator cores, game databases, BIOS check, box art) and plays the
