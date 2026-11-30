@@ -5,6 +5,13 @@ minor versions add features and patch versions fix bugs (before 1.0, minor versi
 things work).
 Each version is also a [GitHub Release](https://github.com/Madmartigan1/insert-coin/releases).
 
+## [Unreleased]
+
+### Added
+- **Controllers screen** (B menu > Controllers, which replaces *Set up controller*): every connected
+  controller with its player number, wired or wireless, battery level and player light. Press a button on a pad
+  to light up its row. *Set up a controller* for unrecognised pads lives there now.
+
 ## [1.0.3] — 2026-11-29
 
 ### Added

@@ -15,6 +15,7 @@ from insertcoin.launch import Launcher
 from insertcoin.pads import Pads
 from insertcoin.screens import Screens
 from insertcoin.firstrun import FirstRun
+from insertcoin.padscreen import PadScreen
 
 
 # ---------------------------------------------------------------- the app
@@ -27,7 +28,7 @@ def name_for_the_desktop(activity):
     os.environ["SDL_APP_NAME"] = "Insert Coin"
     os.environ["SDL_SCREENSAVER_INHIBIT_ACTIVITY_NAME"] = activity
 
-class App(Pads, Launcher, Screens, FirstRun):
+class App(Pads, Launcher, Screens, FirstRun, PadScreen):
     def __init__(self, windowed=False, shot=None):
         self.windowed, self.shot = windowed, shot
         name_for_the_desktop("Browsing games")
@@ -159,7 +160,7 @@ class App(Pads, Launcher, Screens, FirstRun):
             elif choice.startswith("Library"): self.toggle_library()
             elif choice == "Find games": self.sfx.play("select"); self.start_find_games()
             elif choice == "Download box art": self.sfx.play("select"); self.start_art_check()
-            else: self.sfx.play("select"); self.setup_from_menu()
+            elif choice == "Controllers": self.open_pads_screen()
 
     def toggle_grouping(self):
         """One entry per game (copies hidden, versions under X) or every ROM, exactly as the playlists list them."""
@@ -217,9 +218,8 @@ class App(Pads, Launcher, Screens, FirstRun):
         """Set up (or redo) the unrecognised controller used last, or say why it isn't needed."""
         iid = self.cur_pad if self.cur_pad in self.raw else next(iter(self.raw), None)
         if iid is None:
-            self.screen_mode = "systems"
-            self.say("Your controller is recognised automatically - no set-up needed" if self.pads
-                     else "Connect a controller first, then choose Set up controller")
+            self.say("Your controllers are recognised automatically - no set-up needed" if self.pads
+                     else "Connect a controller first, then choose Set up a controller")
             return
         self.start_setup(iid)
 
@@ -326,6 +326,7 @@ class App(Pads, Launcher, Screens, FirstRun):
 
     def press(self, act):
         if self.screen_mode == "firstrun": return self.firstrun_press(act)
+        if self.screen_mode == "pads": return self.pads_press(act)
         if not self.lib.systems:                                    # no games and no setup screen: only "exit"
             if act == "b": self.running = False; log.info("Exit (no games found)")
             return
@@ -382,6 +383,7 @@ class App(Pads, Launcher, Screens, FirstRun):
                 self.raw_input(e)
             elif e.type == pygame.JOYBUTTONDOWN: self.start_setup(jid)
             return
+        if e.type in (pygame.CONTROLLERBUTTONDOWN, pygame.JOYBUTTONDOWN): self.pad_pressed(jid)
         if e.type == pygame.KEYDOWN: self.style = "keyboard"
         if self.screen_mode == "search" and e.type == pygame.KEYDOWN and self.type_on_keyboard(e): return
         elif e.type in (pygame.CONTROLLERBUTTONDOWN, pygame.CONTROLLERAXISMOTION) and hasattr(e, "instance_id"):

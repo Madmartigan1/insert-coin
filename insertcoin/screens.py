@@ -287,7 +287,7 @@ class Screens:
                 f"Player: {'Built-in' if self.settings.get('engine') else 'RetroArch'}",
                 f"Games: {'One per game' if self.settings['one_per_game'] else 'Show all'}",
                 f"Library: {'Insert Coin' if self.settings.get('library') == 'insertcoin' else 'RetroArch'}",
-                "Find games", "Download box art", "Set up controller", "Exit Insert Coin")
+                "Find games", "Download box art", "Controllers", "Exit Insert Coin")
 
     def draw_quit(self):
         self.draw_systems(hints=False)
@@ -358,17 +358,23 @@ class Screens:
             return self.draw_setup()
         if self.screen_mode == "firstrun":
             return self.draw_firstrun()
+        if self.screen_mode == "pads":
+            self.draw_pads(); return self.draw_toast()
         if not self.lib.systems:
             return self.draw_empty()
         {"systems": self.draw_systems, "games": self.draw_games, "quit": self.draw_quit,
          "versions": self.draw_versions, "search": self.draw_search}[self.screen_mode]()
         self.draw_background_note()
+        self.draw_toast()
+
+    def draw_toast(self):
         long_note = self.toast and "\n" in self.toast[0] and self.screen_mode in ("quit", "search")   # would cover the menu
         if self.toast and time.time() < self.toast[1] and not long_note:
             f = self.fonts(30); lines = self.toast[0].split("\n")             # a second line: e.g. the crash message's invitation
             w = max(f.size(ln)[0] for ln in lines) + 60; step = 42
             r = pygame.Rect(0, 0, w, 64 + step * (len(lines) - 1))
-            r.midtop = (W / 2, H - 150 - step * (len(lines) - 1) if self.screen_mode in ("quit", "search") else 150)   # clear of the menu
+            r.midtop = (W / 2, H - 150 - step * (len(lines) - 1) if self.screen_mode in ("quit", "search")   # clear of the menu
+                        else H - 330 - step * (len(lines) - 1) if self.screen_mode == "pads" else 150)       # above its buttons
             box = pygame.Surface(r.size, pygame.SRCALPHA); rrect(box, (0, 0, 0, 200), box.get_rect(), 32); self.screen.blit(box, r)
             for k, ln in enumerate(lines):
                 text(self.screen, f, ln, (r.centerx, r.centery + (k - (len(lines) - 1) / 2) * step), anchor="center", shadow=False)

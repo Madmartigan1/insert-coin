@@ -110,7 +110,7 @@ and games can be opened in RetroArch instead of the built-in player.
 | **Home** — every system, plus Search, Favorites and Recently Played | **Favorites** — press Y on any game |
 | ![The Versions list: one game in five versions, the best one first](docs/screenshots/versions.png) | ![The built-in player's pause menu: Resume, Save state, Load state, Picture, Controls, Quit game](docs/screenshots/game_menu.png) |
 | **Versions** — X on a game with more than one | **Game menu** — Select + Start in the built-in player |
-| ![The built-in player's Controls screen: each game button with the controller button that does it](docs/screenshots/game_controls.png) | ![The menu: Resume, Sound, Player, Games, Library, Find games, Download box art, Set up controller, Exit Insert Coin](docs/screenshots/menu.png) |
+| ![The built-in player's Controls screen: each game button with the controller button that does it](docs/screenshots/game_controls.png) | ![The menu: Resume, Sound, Player, Games, Library, Find games, Download box art, Controllers, Exit Insert Coin](docs/screenshots/menu.png) |
 | **Controls** — this game's buttons, in the built-in player | **Menu** — B on the home screen |
 | ![Search: an on-screen keyboard, with the matching games listed as you type](docs/screenshots/search.png) | ![Controller set-up: press the button you want for each action](docs/screenshots/controller_setup.png) |
 | **Search** — R3, or the Search tile on the home screen | **Controller set-up** — for pads that aren't recognised |
@@ -157,7 +157,7 @@ back to the keyboard.
 | **Library: RetroArch / Insert Coin** | Where the list of games comes from: RetroArch's playlists, or Insert Coin's own library. The first time you choose Insert Coin, it copies your RetroArch playlists into its own library (a second or so); after that it reads its own copy. Same games, versions and box art either way. Insert Coin's library keeps its own Favorites and Recently Played too (copied from RetroArch's the first time), and every change is also written to RetroArch's, so switching back shows the same lists. If Insert Coin's library can't be read, it shows RetroArch's playlists and says so. Without RetroArch, Insert Coin's own library is used (see [Without RetroArch](#without-retroarch)) |
 | **Find games** | Run the setup again: look for folders with games and add what's new (see [Setting up](#setting-up-first-run)) |
 | **Download box art** | Ask the art server what's missing for your games, say how much (*N pictures, about X MB*) and, if you say yes, download it in the background while you play |
-| **Set up controller** | Redo the button set-up for an unrecognised pad |
+| **Controllers** | Every connected controller with its player number, wired or wireless, battery and player light; press a button on a pad to find its row. **Set up a controller** there redoes the button set-up for an unrecognised pad (see [Controllers](#controllers)) |
 | **Exit Insert Coin** | Close Insert Coin |
 
 **While a game is running:**
@@ -190,7 +190,12 @@ Switch / SNES-style means controllers with the Nintendo layout: Switch Pro, Joy-
   Up, Down, Left, Right, A (select), B (back), and optionally Y, LB and RB (press your new B to skip
   those). Buttons, d-pads and sticks all work; a button can't be given two jobs. The set-up is
   saved per controller model, so it happens once. To redo it: **B** on the home screen →
-  **Set up controller**. Esc on the keyboard cancels.
+  **Controllers** → **Set up a controller**. Esc on the keyboard cancels. (A pad set up this way
+  works in Insert Coin's menus; the built-in player doesn't use it in games yet.)
+- **The Controllers screen** (**B** → **Controllers**) lists every connected pad: which player it
+  is in the built-in player (Player 1 also has the keyboard), whether it's wired or wireless, and,
+  where Linux reports them, its battery level and which player light is on. Press a button on a pad
+  and its row lights up, so you can tell two identical pads apart.
 - **In games**, RetroArch uses its own controller profiles. The built-in player uses the same
   layout as RetroArch's standard pad: the face buttons by position (bottom, right, left, top), so
   a game's "jump on the bottom button" stays on the bottom button whatever pad you use. Each pad
@@ -759,7 +764,7 @@ also runs in a window, and that is not saved.
 | **A game behaves differently in the built-in player** | Switch to **Player: RetroArch** and compare. If it's the same there, it's the game (some fire automatically, for instance); if not, please [report it](CONTRIBUTING.md) with `engine-last.log`. |
 | **No artwork** | Run `sync_thumbnails.py`. Some games — hacks, prototypes, translations — have no artwork on the server and get a name card instead. |
 | **Controller does nothing** | Press a button: an unrecognised controller opens the set-up screen. If nothing happens, check the controller works in RetroArch (`retroarch --version`, Settings → Input). Keyboard controls always work. |
-| **Set up a controller wrongly** | **B** on the home screen → **Set up controller** to do it again, or delete `~/.config/insert-coin/controllers.json`. |
+| **Set up a controller wrongly** | **B** on the home screen → **Controllers** → **Set up a controller** to do it again, or delete `~/.config/insert-coin/controllers.json`. |
 | **Can't quit a game with the controller** | Press Select + Start together, then choose **Quit game** (built-in player) or **Close Content** (RetroArch). If that was changed in RetroArch, use your RetroArch hotkey or the Esc key. |
 | **Something crashed or closed unexpectedly** | Look at `~/.local/state/insert-coin/insert-coin.log` — it records each launch and how the game ended — and at `retroarch-last.log` or `engine-last.log` next to it for the game's details. Attach both when [reporting a problem](CONTRIBUTING.md). |
 | **No menu sounds** | Check **B** on the home screen shows **Sound: On**, and that your system volume is up. Without a working audio device Insert Coin simply runs silently. Game sound is handled separately and isn't affected. |
