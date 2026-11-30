@@ -135,8 +135,8 @@ class PairScreen:
             lines(["Which controller?"]); buttons(CHOOSE, p["sel"], 470); hints = [("a", "Choose"), ("b", "Back")]
         elif page == "ps3_plug":
             if p.get("wired"):
-                lines(["Unplug the PS3 controller's USB cable,", "then plug it in again", "",
-                       "(It has to be plugged in while this page is open)"])
+                lines(["Unplug the PS3 controller's USB cable,", "then plug it back in", "",
+                       "Insert Coin can only approve it at the moment it's plugged in"], color=(225, 228, 238))
             else:
                 lines(["Plug the PS3 controller into this computer", "with its USB cable", "", "Waiting for it" + dots])
         elif page == "ps3_press":

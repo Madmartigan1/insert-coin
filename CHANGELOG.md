@@ -5,6 +5,13 @@ minor versions add features and patch versions fix bugs (before 1.0, minor versi
 things work).
 Each version is also a [GitHub Release](https://github.com/Madmartigan1/insert-coin/releases).
 
+## [Unreleased]
+
+### Fixed
+- **"1 more game added" at every start.** When Insert Coin started, it announced the last setup run's games
+  again, even if that run had finished days before and had been announced already. Now a finished run is
+  announced once.
+
 ## [1.1.0-rc.2] — 2026-11-30 (release candidate)
 
 ### Fixed since rc.1

@@ -247,8 +247,8 @@ class FirstRun:
         if self.bg and st.get("art") and now >= getattr(self, "_art_next", 0):   # box art arrives during the run:
             self._art_next = now + ART_REFRESH; self.img.forget_missing()       # look again for pictures not there before
         if getattr(self, "_bg_run", ()) != st.get("started"):            # a run not seen before: what's in the library already
-            mid_run = st.get("phase") in ("tests", "art")                # (one that has finished is told about below)
-            self._bg_run, self._bg_shown = st.get("started"), (st.get("added", 0) if mid_run else 0)
+            told = st.get("phase") in ("tests", "art") or st.get("seen")  # running, or finished and told about at an earlier
+            self._bg_run, self._bg_shown = st.get("started"), (st.get("added", 0) if told else 0)   # start (else: below)
         done = st.get("phase") == "done" and not st.get("seen")
         if done: setup.write_status(**dict(st, seen=True)); self.img.forget_missing()     # pictures that arrived meanwhile
         more = st.get("added", 0) - self._bg_shown                       # games saved to the library since the last look

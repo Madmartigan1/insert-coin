@@ -181,6 +181,17 @@ class OnThePad(unittest.TestCase):
         self.assertIn(MAME, [s["id"] for s in app.lib.systems])
         self.assertNotIn("more to come", app.toast[0])
 
+    def test_a_finished_run_is_told_about_once(self):
+        app = self.app
+        self.add_arcade()
+        setup.write_status(pid=999999, phase="done", added=1, not_added=3, started=7.0)   # finished while closed
+        self.poll()
+        self.assertIn("1 more game added", app.toast[0])                       # told at the next start...
+        self.assertTrue(setup.read_status()["seen"])
+        app.toast = None; app._bg_run = None                                   # ...Insert Coin started again later
+        with self.assertNoLogs("insert-coin", "INFO"): self.poll()
+        self.assertIsNone(app.toast)                                           # not told again at every start
+
     def test_pictures_show_as_they_arrive(self):
         from insertcoin import firstrun
         app = self.app
