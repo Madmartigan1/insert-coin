@@ -5,6 +5,13 @@ minor versions add features and patch versions fix bugs (before 1.0, minor versi
 things work).
 Each version is also a [GitHub Release](https://github.com/Madmartigan1/insert-coin/releases).
 
+## [1.1.2] — 2026-11-30
+
+### Changed
+- **Insert Coin describes itself as what it is: a console-style game player for Linux**, made for the
+  controller, with RetroArch optional. `insert-coin --help` and the code's opening notes no longer call it a
+  launcher or a front end for RetroArch.
+
 ## [1.1.1] — 2026-11-30
 
 ### Changed

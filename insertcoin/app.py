@@ -442,7 +442,7 @@ class App(Pads, Launcher, Screens, FirstRun, PadScreen, PairScreen):
         pygame.quit()
 
 
-USAGE = """Insert Coin {version} - a controller-driven, console-style game launcher.
+USAGE = """Insert Coin {version} - a console-style game player for Linux, made for the controller.
 
 Usage: insert-coin [option]
 
