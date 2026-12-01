@@ -133,7 +133,8 @@ The icon is drawn by `packaging/make_icon.py`.
 3. Make sure the tests pass (`.venv/bin/python -m unittest discover -s tests`), both scripts
    still start (`python3 -m compileall -q insert_coin.py engine.py paths.py insertcoin`), and
    render the screenshots with `--shot`.
-4. Update `README.md` if you change controls, options, requirements or files written.
+4. Update the docs if you change controls, options, requirements or files written: `docs/GUIDE.md` is the
+   full reference; `README.md` is the short guide for players (keep it short: link to the guide for details).
 5. **Credit other people's work.** If your change uses, follows or adapts code, data, formats or
    ideas from another project, name the project, its authors and its license in the file's header
    comment and in the [Credits](README.md#credits) section of the README. Don't copy code whose
