@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""Insert Coin - a controller-driven, console-style front end for RetroArch.
+"""Insert Coin - a console-style game player for Linux, made for the controller.
 
-It reads RetroArch's own playlists, thumbnails, favorites and history, and
-launches games with each game's assigned core: through RetroArch, or in its own
-built-in player (engine.py, beta; B menu > Player). Nothing is duplicated:
-whatever works in RetroArch works here.
+It finds your games, keeps its own library, box art, favorites and history, and
+plays them in its built-in player (engine.py). RetroArch is optional: when it is
+installed, its playlists can be the library and its player can run the games
+(B menu > Player / Library).
 
 Controls (Xbox-style pad; keyboard in brackets)
   D-pad / left stick  move            [arrows]
