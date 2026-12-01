@@ -5,6 +5,14 @@ minor versions add features and patch versions fix bugs (before 1.0, minor versi
 things work).
 Each version is also a [GitHub Release](https://github.com/Madmartigan1/insert-coin/releases).
 
+## [1.1.1] — 2026-11-30
+
+### Changed
+- **README**: a short guide for players; the full reference is now [docs/GUIDE.md](docs/GUIDE.md).
+- **Without RetroArch, the menu has no Player or Library rows**: they only chose between Insert Coin and
+  RetroArch. Insert Coin also always uses its own library then, even if "Library: RetroArch" was chosen while
+  RetroArch was installed (that choice is kept for when it's back).
+
 ## [1.1.0] — 2026-11-30 · "Player Two"
 
 Insert Coin 1.1 is about controllers: see them, pair them on the pad, keep everyone in their place.

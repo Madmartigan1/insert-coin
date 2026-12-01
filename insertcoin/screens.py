@@ -283,11 +283,13 @@ class Screens:
         # whole collections through every system, test start and save. Nothing is truly bulletproof, though,
         # which is why a game the built-in player can't start still opens in RetroArch when it's installed,
         # and an unreadable library is never written over (RetroArch's playlists are shown instead, if any).
-        return ("Resume", f"Sound: {'On' if self.sfx.enabled else 'Off'}",
-                f"Player: {'Built-in' if self.settings.get('engine') else 'RetroArch'}",
-                f"Games: {'One per game' if self.settings['one_per_game'] else 'Show all'}",
-                f"Library: {'Insert Coin' if self.settings.get('library') == 'insertcoin' else 'RetroArch'}",
-                "Find games", "Download box art", "Controllers", "Exit Insert Coin")
+        # Player and Library choose between Insert Coin and RetroArch: shown only when RetroArch is installed.
+        ra = getattr(self, "retroarch", True)
+        return ("Resume", f"Sound: {'On' if self.sfx.enabled else 'Off'}") + \
+               ((f"Player: {'Built-in' if self.settings.get('engine') else 'RetroArch'}",) if ra else ()) + \
+               (f"Games: {'One per game' if self.settings['one_per_game'] else 'Show all'}",) + \
+               ((f"Library: {'Insert Coin' if self.settings.get('library') == 'insertcoin' else 'RetroArch'}",) if ra else ()) + \
+               ("Find games", "Download box art", "Controllers", "Exit Insert Coin")
 
     def draw_quit(self):
         self.draw_systems(hints=False)

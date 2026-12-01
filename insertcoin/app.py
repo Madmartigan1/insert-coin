@@ -36,6 +36,7 @@ class App(Pads, Launcher, Screens, FirstRun, PadScreen, PairScreen):
         pygame.mixer.pre_init(44100, -16, 2, 512)
         pygame.init(); sdlc.init()
         self.settings = load_settings()
+        self.retroarch = retroarch_installed()                         # the Player / Library rows only with it
         self.sfx = Sounds(enabled=self.settings["sound"], start=not shot)
         self.open_display()
         self.fonts = Fonts()
@@ -80,7 +81,10 @@ class App(Pads, Launcher, Screens, FirstRun, PadScreen, PairScreen):
     def make_library(self, quiet=False):
         """The game library from the source the "library" setting names (RetroArch's playlists or Insert Coin's).
         quiet: a reload the caller logs itself (the background run's batches), not a new choice of library."""
-        self.lib_kind, source, self.lib_note = open_source(self.settings.get("library"))
+        # Without RetroArch, always Insert Coin's own library (also if it was chosen while RetroArch was here; the
+        # saved choice is kept for when it comes back)
+        kind = self.settings.get("library") if self.retroarch else "insertcoin"
+        self.lib_kind, source, self.lib_note = open_source(kind)
         if not quiet: log.info("Library: %s", "Insert Coin" if self.lib_kind == "insertcoin" else "RetroArch playlists")
         lib = Library(one_per_game=self.settings["one_per_game"], source=source)
         lib.info_of = self.game_info

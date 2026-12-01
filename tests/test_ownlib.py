@@ -2,6 +2,7 @@
 import json, os, unittest
 import support as S
 import paths
+from unittest import mock
 from insertcoin.library import Library
 from insertcoin.ownlib import OwnLibrary, RetroArchKeepingOwn, import_retroarch, open_source
 from insertcoin.retroarch import RetroArch
@@ -205,7 +206,15 @@ class Choosing(unittest.TestCase):
         with open(paths.LIBRARY) as f: self.assertEqual(f.read(), "{not json")   # left alone, never overwritten
 
 
+def as_if_retroarch(case, here):
+    """Whether RetroArch counts as installed, whatever this machine has."""
+    for name in ("insertcoin.app.retroarch_installed", "insertcoin.settings.retroarch_installed"):
+        p = mock.patch(name, return_value=here); p.start(); case.addCleanup(p.stop)
+
+
 class MenuSwitch(unittest.TestCase):
+    def setUp(self): as_if_retroarch(self, True)
+
     def test_switch_and_back(self):
         S.sample_library()
         import insert_coin as ic
@@ -232,6 +241,35 @@ class MenuSwitch(unittest.TestCase):
         app.screen_mode = "quit"; app.quit_sel = app.POWER_MENU.index("Games: One per game"); app.accept()
         app.quit_sel = app.POWER_MENU.index("Library: RetroArch"); app.accept()
         self.assertIn(" - 13 entries (imported", app.toast[0])
+
+
+
+class WithoutRetroArch(unittest.TestCase):
+    """No RetroArch: no Player / Library rows to choose it, and always Insert Coin's own library."""
+    def setUp(self):
+        S.sample_library(); as_if_retroarch(self, False)
+        import insert_coin as ic
+        self.ic = ic
+
+    def test_the_rows_are_hidden(self):
+        app = self.ic.App(shot=f"{S.TMP}/shots")
+        self.assertFalse(any(r.startswith(("Player:", "Library:")) for r in app.POWER_MENU))
+        self.assertEqual(app.POWER_MENU[2], "Games: One per game")
+        self.assertIn("Controllers", app.POWER_MENU)
+        app.screen_mode = "quit"
+        for k in range(len(app.POWER_MENU)): app.quit_sel = k; app.draw()
+
+    def test_a_retroarch_library_choice_left_from_before(self):
+        S.write(f"{S.TMP}/config/settings.json", {"library": "retroarch", "engine": False})
+        app = self.ic.App(shot=f"{S.TMP}/shots")
+        self.assertEqual(app.lib_kind, "insertcoin")                         # not an empty RetroArch library
+        self.assertEqual(S.read(f"{S.TMP}/config/settings.json")["library"], "retroarch")   # the choice is kept
+
+    def test_with_retroarch_they_are_there(self):
+        as_if_retroarch(self, True)
+        app = self.ic.App(shot=f"{S.TMP}/shots")
+        self.assertTrue(any(r.startswith("Player:") for r in app.POWER_MENU))
+        self.assertTrue(any(r.startswith("Library:") for r in app.POWER_MENU))
 
 
 if __name__ == "__main__":

@@ -6,7 +6,7 @@ itself up, then plays your games.**
 Pick a system, scroll through the box art, press **A** to play. No keyboard, no settings menus: just your
 games, the way a console shows them.
 
-> **Status: 1.1.0 "Player Two".** Tested on Linux Mint 22.3 and Zorin OS 18 with Xbox-style and PlayStation
+> **Status: 1.1.1.** Tested on Linux Mint 22.3 and Zorin OS 18 with Xbox-style and PlayStation
 > controllers. Found a rough edge? Please [report it](CONTRIBUTING.md).
 
 ![Insert Coin's game screen: a box-art carousel over a blurred in-game snapshot, with the title screen in a side panel](docs/screenshots/games.png)
@@ -98,8 +98,8 @@ The hints on screen show your own controller's buttons: ✕ ○ △ □ on PlayS
 
 **The menu** (**B** on the home screen): **Sound** on/off, **Games: One per game / Show all** (copies and
 versions grouped, or every file listed), **Find games**, **Download box art**, **Controllers**, and **Exit**.
-(The **Player** and **Library** rows only matter if you also use RetroArch: see the
-[full guide](docs/GUIDE.md#built-in-player).)
+(If RetroArch is installed too, two more rows, **Player** and **Library**, choose between it and Insert Coin:
+see the [full guide](docs/GUIDE.md#built-in-player).)
 
 ## Controllers
 
