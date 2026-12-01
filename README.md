@@ -6,7 +6,7 @@ itself up, then plays your games.**
 Pick a system, scroll through the box art, press **A** to play. No keyboard, no settings menus: just your
 games, the way a console shows them.
 
-> **Status: 1.1.2.** Tested on Linux Mint 22.3 and Zorin OS 18 with Xbox-style and PlayStation
+> **Status: 1.1.3.** Tested on Linux Mint 22.3 and Zorin OS 18 with Xbox-style and PlayStation
 > controllers. Found a rough edge? Please [report it](CONTRIBUTING.md).
 
 ![Insert Coin's game screen: a box-art carousel over a blurred in-game snapshot, with the title screen in a side panel](docs/screenshots/games.png)

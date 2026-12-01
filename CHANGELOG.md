@@ -5,7 +5,7 @@ minor versions add features and patch versions fix bugs (before 1.0, minor versi
 things work).
 Each version is also a [GitHub Release](https://github.com/Madmartigan1/insert-coin/releases).
 
-## [Unreleased]
+## [1.1.3] — 2026-11-30
 
 ### Fixed
 - **A PS3 controller that was used on another computer can be paired here again from the pad.** This
