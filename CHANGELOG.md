@@ -5,6 +5,21 @@ minor versions add features and patch versions fix bugs (before 1.0, minor versi
 things work).
 Each version is also a [GitHub Release](https://github.com/Madmartigan1/insert-coin/releases).
 
+## [Unreleased]
+
+### Fixed
+- **A PS3 controller that was used on another computer can be paired here again from the pad.** This
+  computer remembered it, so Linux didn't ask about it when it was plugged in, and the controller kept
+  connecting to the other computer. Insert Coin now forgets that one old record and asks you to plug it in
+  once more; before, it took `bluetoothctl remove` in a terminal.
+- **A PS3 controller paired on the pad is now trusted**, so PS reconnects it after a restart, and plugging it
+  in later to charge it no longer makes Linux forget it. Before, it stayed connected only until then.
+- **After approving a PS3 controller, the page says to keep the cable in for a moment** before it asks you to
+  unplug it: many PS3-style controllers ask to be approved twice, and Linux forgets the controller if the cable
+  comes out while it is still asking.
+- **If Linux's Bluetooth service restarts while the pairing page is open**, Insert Coin becomes the one that
+  answers its questions again; before, the page waited for a question that went nowhere.
+
 ## [1.1.2] — 2026-11-30
 
 ### Changed

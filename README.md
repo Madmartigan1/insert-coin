@@ -113,7 +113,8 @@ Press a button on a pad to find its row. From there:
   reconnect, and a single pad is always Player 1.
 - **Pair a controller** over Bluetooth, on the pad:
   - *A PS3 controller:* with that page open, plug it in with its USB cable (already plugged in? unplug it and
-    plug it back in), then unplug it and press PS.
+    plug it back in), then unplug it and press PS. A PS3 controller belongs to the last computer it was
+    plugged into, so after using it on another computer, pair it here again the same way.
   - *Another wireless controller* (PS4, PS5, Xbox, Switch Pro, 8BitDo…): put it in pairing mode (PS4: hold
     Share + PS; PS5: Create + PS; Xbox: the pair button on top) and pick it from the list.
   - Many PS3-style controllers need a one-time change before Linux lets them in. If yours is approved but

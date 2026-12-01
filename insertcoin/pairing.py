@@ -4,7 +4,8 @@ Two routes:
 - PS3 pads (and their clones) pair over a USB cable: BlueZ's sixaxis plugin writes this computer's address into
   the pad when it is plugged in and asks the Bluetooth agent to authorize it. Insert Coin is that agent while the
   pairing screen is open, and answers yes only to the controller (HID) service, only while it asked you to plug a
-  PS3 pad in. Unplug it and press PS: it connects wirelessly.
+  PS3 pad in, then trusts it (so PS reconnects it later). Unplug it and press PS: it connects wirelessly. A pad BlueZ already has a record of isn't set up
+  again on plug-in (and may have been moved to another computer since), so that one record is forgotten first.
 - Every other pad (PS4/PS5, Xbox, Switch Pro, 8BitDo...): put it in pairing mode; Insert Coin searches, you pick it,
   and it is paired, trusted and connected; the agent confirms only that pad's pairing.
 
@@ -17,6 +18,7 @@ import fcntl, os, pty, re, shutil, struct, subprocess, termios, threading, time
 
 ANSI = re.compile(r"\x1b\[[0-9;]*[A-Za-z]|\x01|\x02")
 ADDR = r"([0-9A-F]{2}(?::[0-9A-F]{2}){5})"
+IS_ADDR = re.compile(ADDR)
 NEW = re.compile(r"\[NEW\] Device " + ADDR + r" (.*)")
 NAME = re.compile(r"\[CHG\] Device " + ADDR + r" (?:Name|Alias): (.*)")
 GONE = re.compile(r"\[DEL\] Device " + ADDR)
@@ -166,6 +168,9 @@ class Session:
         m = re.match(r"Device " + ADDR + r" (.*)", ln)
         if m and not ln.startswith("["):                            # the 'devices' list at the start
             self.known.add(m.group(1)); return
+        if "Agent registered" in ln and self.agent:                 # again: bluetoothd restarted and bluetoothctl
+            self.log.append("(bluetoothd came back)")               # reconnected; be the one that answers again
+            self.send("default-agent")
         if "Agent registered" in ln or "Default agent request successful" in ln: self.agent = True
         elif "Failed to register agent" in ln or "No agent is registered" in ln: self.agent = False
         if re.search(r"Powered: (yes|no)", ln): self.powered = "yes" in ln.split("Powered:")[1]
@@ -205,6 +210,18 @@ class Session:
     # -- what the screen asks for
     def ps3(self):
         self.mode = "ps3"; self.error = None
+
+    def trust(self, addr):
+        """Trust a PS3 pad Insert Coin approved: BlueZ's approval doesn't, and an untrusted pad can't reconnect with PS
+        unless something approves it again (nothing does outside the pairing page), and is set up again, then
+        forgotten, the next time it is plugged in to charge."""
+        self.send(f"trust {addr}")
+
+    def forget(self, addr):
+        """Drop this computer's record of one device (bluetoothctl remove). A PS3 pad this computer knew before
+        isn't set up again when it's plugged in, so a pad that was moved to another computer meanwhile could never
+        come back; once forgotten, the next plug-in is handled like a new pad."""
+        self.known.discard(addr); self.send(f"remove {addr}")
 
     def search(self):
         self.mode = "search"; self.error = None; self.send("scan on")

@@ -84,6 +84,23 @@ class Conversation(unittest.TestCase):
         s.feed("[agent] Confirm passkey 123456 (yes/no): ")
         self.assertEqual(sent, ["no"])
 
+    def test_forget_removes_one_device(self):
+        s = self.session()
+        deadline = time.time() + 5
+        while "10:00:00:00:00:09" not in s.known and time.time() < deadline: time.sleep(0.05)
+        s.forget("10:00:00:00:00:09")
+        deadline = time.time() + 5
+        while "remove 10:00:00:00:00:09" not in self.said() and time.time() < deadline: time.sleep(0.05)
+        self.assertIn("remove 10:00:00:00:00:09", self.said())
+        self.assertNotIn("10:00:00:00:00:09", s.known)
+
+    def test_after_bluetoothd_restarts_it_is_the_agent_again(self):
+        s = self.session("restart")
+        deadline = time.time() + 5
+        while self.said().count("default-agent") < 2 and time.time() < deadline: time.sleep(0.05)
+        self.assertEqual(self.said().count("default-agent"), 2)
+        self.assertTrue(s.agent)
+
     def test_an_older_bluetoothctl_is_asked_for_an_agent(self):
         with mock.patch.object(pairing, "READY_WAIT", 0.3):
             s = self.session("old")
@@ -182,6 +199,51 @@ class Pages(unittest.TestCase):
         self.pads = {"usb-1": ("PS3 Controller", "wired", 1)}; self.app.draw()  # in again, no question...
         self.app.pair["wired_at"] -= 10; self.app.draw()                       # ...so this computer knew it
         self.assertEqual(self.app.pair["page"], "ps3_press")
+
+    def test_a_pad_this_computer_knew_is_forgotten_and_plugged_in_again(self):
+        # Moved to another computer and back: BlueZ has a record, so it doesn't ask; the pad still points elsewhere.
+        self.s.known = {"10:00:00:00:00:03", "10:00:00:00:00:09"}; sent = []; self.s.send = sent.append
+        self.open(0)
+        self.pads = {"10:00:00:00:00:03": ("PS3 Controller", "wired", 1)}; self.app.draw()   # plugged in, no question
+        self.app.pair["wired_at"] -= 10; self.app.draw()
+        self.assertEqual(self.app.pair["page"], "ps3_plug")                     # not "known already"...
+        self.assertIn("remove 10:00:00:00:00:03", sent)                         # ...that one record is forgotten
+        self.assertNotIn("remove 10:00:00:00:00:09", sent)                      # and no other
+        self.assertTrue(self.app.pair["wired"])                                 # it has to come out and go in again
+        self.pads = {}; self.app.draw()
+        self.pads = {"10:00:00:00:00:03": ("PS3 Controller", "wired", 1)}; self.s.authorized = time.time()
+        self.app.draw(); self.assertEqual(self.app.pair["page"], "ps3_press")    # asked about like a new pad
+
+    def test_a_forgotten_pad_that_still_isnt_asked_about_moves_on(self):
+        self.s.known = {"10:00:00:00:00:03"}; sent = []; self.s.send = sent.append
+        self.open(0)
+        self.pads = {"10:00:00:00:00:03": ("PS3 Controller", "wired", 1)}; self.app.draw()
+        self.app.pair["wired_at"] -= 10; self.app.draw()
+        self.pads = {}; self.app.draw()
+        self.pads = {"10:00:00:00:00:03": ("PS3 Controller", "wired", 1)}; self.app.draw()
+        self.app.pair["wired_at"] -= 10; self.app.draw()
+        self.assertEqual(self.app.pair["page"], "ps3_press")                    # never a loop
+        self.assertEqual(sent.count("remove 10:00:00:00:00:03"), 1)
+
+    def test_an_approved_ps3_pad_is_trusted_after_a_moment(self):
+        sent = []; self.s.send = sent.append
+        self.open(0)
+        self.pads = {"10:00:00:00:00:03": ("PS3 Controller", "wired", 1)}; self.s.authorized = time.time(); self.app.draw()
+        self.assertEqual(self.app.pair["page"], "ps3_press"); self.app.draw()
+        self.assertNotIn("trust 10:00:00:00:00:03", sent)                       # still asking: keep it in
+        self.app.pair["t"] -= 31; self.app.draw()
+        self.assertEqual(self.app.pair["page"], "ps3_press")                    # the countdown waits for the settle
+        self.app.pair["settle"] -= 5; self.app.draw()
+        self.assertIn("trust 10:00:00:00:00:03", sent)                          # so PS reconnects it after a restart
+        self.assertEqual(sent.count("trust 10:00:00:00:00:03"), 1)
+
+    def test_a_ps3_pad_is_trusted_again_when_it_connects(self):
+        sent = []; self.s.send = sent.append
+        self.open(0)
+        self.pads = {"usb-1": ("PS3 Controller", "wired", 1)}; self.s.authorized = time.time(); self.app.draw()
+        self.pads = {"10:00:00:00:00:03": ("PS3 Controller", "wireless", 1)}; self.app.draw()
+        self.assertEqual(self.app.pair["page"], "done")
+        self.assertIn("trust 10:00:00:00:00:03", sent)
 
     def test_ps3_route(self):
         self.open(0)

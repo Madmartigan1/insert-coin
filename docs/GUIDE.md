@@ -192,7 +192,11 @@ Switch / SNES-style means controllers with the Nintendo layout: Switch Pro, Joy-
   - *A PS3 controller* (or a PS3-style one): with that page open, plug it in with its USB cable
     (if it's already plugged in, for example because you used it to get there, unplug it and plug it
     in again), then unplug it and press PS. Linux asks about a PS3 controller the moment it is
-    plugged in; Insert Coin answers that question for you, and only for that controller.
+    plugged in; Insert Coin answers that question for you, and only for that controller, then
+    trusts it so PS reconnects it later (keep the cable in until the page says to unplug it). A PS3
+    controller connects only to the last computer it was plugged into. If this computer knew the
+    controller from before (it was used on another computer since), Linux doesn't ask again, so Insert
+    Coin forgets that one old record and asks you to plug it in once more.
   - *Another wireless controller* (PS4, PS5, Xbox, Switch Pro, 8BitDo…): put it in pairing mode
     (PS4: hold Share + PS; PS5: Create + PS; Xbox: the pair button on top), pick it from the list,
     and Insert Coin pairs, trusts and connects it. A pad paired with a console forgets the console;

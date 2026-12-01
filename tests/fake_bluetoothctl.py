@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """A stand-in for BlueZ's bluetoothctl in the tests (INSERT_COIN_BLUETOOTHCTL): answers like the real one, with its
 colour codes and prompts, and writes every line it gets to $FAKE_BT_LOG. $FAKE_BT says what happens:
-ps3 = a PS3 pad asks to be authorized after default-agent; off = Bluetooth switched off; deny = pairing needs a yes."""
+ps3 = a PS3 pad asks to be authorized after default-agent; off = Bluetooth switched off; deny = pairing needs a yes; restart = bluetoothd restarts once after default-agent."""
 import os, sys
 
 LOG = os.environ.get("FAKE_BT_LOG")
@@ -34,6 +34,9 @@ for line in sys.stdin:
         if MODE == "ps3":
             if ask("Authorize service 00001124-0000-1000-8000-00805f9b34fb (yes/no): ") == "yes":
                 out("[\x1b[0;93mNEW\x1b[0m] Device 10:00:00:00:00:03 PLAYSTATION(R)3 Controller")
+        if MODE == "restart" and not os.environ.get("FAKE_BT_RESTARTED"):    # bluetoothd restarts once
+            os.environ["FAKE_BT_RESTARTED"] = "1"
+            out("Waiting to connect to bluetoothd...\nAgent registered")
         if MODE == "ps3-audio":
             ask("Authorize service 0000110b-0000-1000-8000-00805f9b34fb (yes/no): ")
     elif cmd == "show":
@@ -46,6 +49,7 @@ for line in sys.stdin:
         out("[\x1b[0;93mCHG\x1b[0m] Device AA:00:00:00:00:01 Name: Wireless Controller")
         out("[\x1b[0;93mNEW\x1b[0m] Device 10:00:00:00:00:09 Old Pad")
     elif cmd == "scan off": out("Discovery stopped")
+    elif cmd.startswith("remove "): out(f"[\x1b[0;91mDEL\x1b[0m] Device {cmd.split()[1]} Old Pad\nDevice has been removed")
     elif cmd.startswith("pair "):
         a = cmd.split()[1]; out(f"Attempting to pair with {a}")
         if ask("Confirm passkey 123456 (yes/no): ") == "yes": out("[CHG] Device " + a + " Paired: yes\nPairing successful")
