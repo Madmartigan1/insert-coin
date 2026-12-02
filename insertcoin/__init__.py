@@ -19,6 +19,6 @@
 """
 import os
 
-__version__ = "1.1.3"
+__version__ = "1.1.4"
 
 os.environ.setdefault("PYGAME_HIDE_SUPPORT_PROMPT", "1")            # before any module imports pygame

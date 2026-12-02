@@ -7,6 +7,8 @@ Each version is also a [GitHub Release](https://github.com/Madmartigan1/insert-c
 
 ## [Unreleased]
 
+## [1.1.4] — 2026-12-02
+
 ### Added
 - **PlayStation discs you ripped yourself**: Insert Coin finds `.cue` + `.bin` rips, `.chd` files and disc
   lists (`.m3u`). A rip is recognised by its checksum, or by the game ID on the disc when the database lists
@@ -16,6 +18,9 @@ Each version is also a [GitHub Release](https://github.com/Madmartigan1/insert-c
 - **Changing discs in the built-in player**: games on several discs get a **Disc** row in the game menu
   (*Disc 1 of 2*). Pick a disc with ‹ › and press A, and Insert Coin swaps it in, like opening the lid.
   All the discs share one memory card, and save states and Continue bring back the disc that was in.
+
+### Fixed
+- `insert-coin --scan --add` says "Test-started 1 game", not "1 games".
 
 ## [1.1.3] — 2026-11-30
 
