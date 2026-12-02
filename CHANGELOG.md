@@ -13,6 +13,8 @@ Each version is also a [GitHub Release](https://github.com/Madmartigan1/insert-c
   another pressing, so it gets its real name and box art; the `.bin` files a `.cue` names are never listed
   as games of their own. The discs of one game (`Game (Disc 1)`, `Game (Disc 2)`) become one game, through a
   disc list Insert Coin writes in its own folder. First-run setup counts disc rips as game files too.
+- **Changing discs in the built-in player**: games on several discs get a **Disc** row in the game menu
+  (*Disc 1 of 2*). Pick a disc with ‹ › and press A, and Insert Coin swaps it in, like opening the lid.
 
 ## [1.1.3] — 2026-11-30
 

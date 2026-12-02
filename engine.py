@@ -9,7 +9,7 @@ plays its sound, feeds it the controllers and keeps its save files.
 
 ROM may be a plain file, a zip, or RetroArch-style "archive.zip#file.nes".
 In a game: Select + Start (or Esc) pauses and opens a small menu: Resume / Save state / Load state /
-Controls (arcade games) / Quit game. Save states: 4 slots per game, each with a picture and the date.
+Controls (arcade games) / Disc (games on several discs) / Quit game. Save states: 4 slots per game, each with a picture and the date.
 Picture (sharp / smoothed / scanlines) is chosen there too, for every game of that system (--system,
 the playlist name; the core's name without it). Quitting keeps a Continue point (after ~10 s of play); the next start asks Continue / Start over / Not now.
 Controls changes which button does what, for this game only (saved per game). The keyboard is
@@ -106,6 +106,22 @@ class Message(C.Structure):
 class MessageExt(C.Structure):
     _fields_ = [("msg", C.c_char_p), ("duration", C.c_uint), ("priority", C.c_uint), ("level", C.c_int),
                 ("target", C.c_int), ("type", C.c_int), ("progress", C.c_int8)]
+
+# Disc control (libretro.h, retro_disk_control_callback / _ext_callback): how a core lets the frontend open the
+# disc tray and put another disc of the game in, like the lid of a PlayStation.
+_DC = dict(set_eject_state=C.CFUNCTYPE(C.c_bool, C.c_bool), get_eject_state=C.CFUNCTYPE(C.c_bool),
+           get_image_index=C.CFUNCTYPE(C.c_uint), set_image_index=C.CFUNCTYPE(C.c_bool, C.c_uint),
+           get_num_images=C.CFUNCTYPE(C.c_uint), replace_image_index=C.CFUNCTYPE(C.c_bool, C.c_uint, C.c_void_p),
+           add_image_index=C.CFUNCTYPE(C.c_bool))
+_DC_EXT = dict(set_initial_image=C.CFUNCTYPE(C.c_bool, C.c_uint, C.c_char_p),
+               get_image_path=C.CFUNCTYPE(C.c_bool, C.c_uint, C.c_char_p, C.c_size_t),
+               get_image_label=C.CFUNCTYPE(C.c_bool, C.c_uint, C.c_char_p, C.c_size_t))
+
+class DiskControl(C.Structure):
+    _fields_ = list(_DC.items())
+
+class DiskControlExt(C.Structure):
+    _fields_ = list(_DC.items()) + list(_DC_EXT.items())
 
 ENV_T = C.CFUNCTYPE(C.c_bool, C.c_uint, C.c_void_p)
 VIDEO_T = C.CFUNCTYPE(None, C.c_void_p, C.c_uint, C.c_uint, C.c_size_t)
@@ -273,6 +289,7 @@ class Player:
         self.system = system; self.scan_cache = {}
         self.ra_layout = {}; self.stick_dpad = stick_is_dpad(core_path)
         self.hw = None; self.gl = None                        # graphics-card cores (N64): see insertcoin/glvideo.py
+        self.disk = None; self.disc_pick = 0                  # games on several discs: the core's disc control, if any
 
         flags = 0 if shot or probe else pygame.SCALED | (0 if windowed else pygame.FULLSCREEN)
         self.screen = pygame.display.set_mode((W, H), flags, vsync=0 if shot or probe else 1)
@@ -405,6 +422,10 @@ class Player:
                 return True
             if cmd == 50: C.cast(data, C.POINTER(C.c_float))[0] = 60.0; return True    # GET_TARGET_REFRESH_RATE
             if cmd == 51: return True                        # GET_INPUT_BITMASKS: yes
+            if cmd == 57: C.cast(data, C.POINTER(C.c_uint))[0] = 1; return True        # GET_DISK_CONTROL_INTERFACE_VERSION
+            if cmd in (13, 58):                              # SET_DISK_CONTROL_(EXT_)INTERFACE: games on several discs
+                kind = DiskControl if cmd == 13 else DiskControlExt
+                self.disk = kind.from_buffer_copy(C.cast(data, C.POINTER(kind))[0]); return True
             if cmd == 61: C.cast(data, C.POINTER(C.c_uint))[0] = 4; return True        # GET_INPUT_MAX_USERS
             if cmd == 60:                                    # SET_MESSAGE_EXT
                 m = C.cast(data, C.POINTER(MessageExt))[0]
@@ -968,7 +989,30 @@ class Player:
     def MENU(self):
         """Controls only for arcade games: home-console games have their own button settings in their menus."""
         return (("Resume", "Save state", "Load state", "Picture") + (("Controls",) if is_arcade(self.core_path, self.name) else ())
-                + ("Quit game",))
+                + (("Disc",) if self.discs() > 1 else ()) + ("Quit game",))
+
+    # -- games on several discs: the pause menu's "Disc 1 of 2" row puts another disc in
+    def discs(self):
+        """How many discs the game has (0 when the core doesn't do disc control)."""
+        d = getattr(self, "disk", None)
+        try: return int(d.get_num_images()) if d and d.get_num_images else 0
+        except Exception: return 0
+
+    def disc_index(self):
+        try: return int(self.disk.get_image_index())
+        except Exception: return 0
+
+    def change_disc(self, i):
+        """Open the tray, put disc i (counted from 0) in, close it: what the player does with the lid. The core then
+        tells the game the lid was opened and closed again, so the game reads the new disc."""
+        d = self.disk
+        try:
+            if not d.get_eject_state() and not d.set_eject_state(True): raise RuntimeError("the tray didn't open")
+            if not d.set_image_index(i): d.set_eject_state(False); raise RuntimeError(f"disc {i + 1} wasn't taken")
+            if not d.set_eject_state(False): raise RuntimeError("the tray didn't close")
+        except Exception as e:
+            log("WARN", f"Changing to disc {i + 1} failed: {e}"); return False
+        log("INFO", f"Disc {i + 1} of {self.discs()} put in"); return True
 
     def core_message(self, text, seconds):
         """Shown on screen the way RetroArch does (e.g. the PC Engine core's '6-button mode selected')."""
@@ -1040,6 +1084,7 @@ class Player:
 
     def set_pause(self, on):
         self.paused = on; self.menu_sel = 0; self.mode = "pause"
+        if on: self.disc_pick = self.disc_index() if self.discs() > 1 else 0
         if not on and self.audio:
             with self.audio.lock: self.audio.buf.clear()          # no stale sound after a pause
         log("INFO", "Paused" if on else "Resumed")
@@ -1059,6 +1104,14 @@ class Player:
             i = (self.LOOKS.index(self.picture) + (-1 if k == "left" else 1)) % len(self.LOOKS)
             self.set_picture(self.LOOKS[i])
             self.core_message(f"Picture: {self.LOOK_NAMES[self.picture]}, for every {self.system_label} game", 3)
+        elif k in ("left", "right") and self.MENU[self.menu_sel] == "Disc":
+            self.disc_pick = (self.disc_pick + (-1 if k == "left" else 1)) % self.discs()
+        elif k == "ok" and self.MENU[self.menu_sel] == "Disc":
+            if self.disc_pick == self.disc_index():
+                self.core_message(f"Disc {self.disc_pick + 1} is in already: \u2039 \u203a picks another", 3); return
+            if self.change_disc(self.disc_pick):
+                self.set_pause(False); self.core_message(f"Disc {self.disc_index() + 1} is in", 3)
+            else: self.core_message(f"Disc {self.disc_pick + 1} couldn't be put in", 3)
         elif k == "ok":
             item = self.MENU[self.menu_sel]
             if item == "Resume": self.set_pause(False)
@@ -1190,6 +1243,10 @@ class Player:
             on = k == self.menu_sel
             pygame.draw.rect(self.screen, (230, 232, 240) if on else (55, 58, 75), r, border_radius=20)
             if label == "Picture": label = f"\u2039  Picture: {self.LOOK_NAMES[getattr(self, 'picture', 'sharp')]}  \u203a"
+            if label == "Disc":
+                pick = getattr(self, "disc_pick", self.disc_index())
+                label = (f"\u2039  Disc {pick + 1} of {self.discs()}  \u203a" if pick == self.disc_index()
+                         else f"\u2039  Put in disc {pick + 1}  \u203a")
             t = self.font(32).render(label, True, (20, 22, 30) if on else (230, 232, 240)); self.screen.blit(t, t.get_rect(center=r.center))
 
     def draw_lost(self):

@@ -92,6 +92,7 @@ The hints on screen show your own controller's buttons: ✕ ○ △ □ on PlayS
 - **Continue**: quitting a game keeps your place, and the next start asks *Continue where you left off?*
 - **Picture**: sharp, smoothed or scanlines, for each system.
 - **Controls** (arcade games): choose which button does what, for that game.
+- **Disc** (games on several discs): when the game asks for the next disc, pick it with ‹ › and press A.
 - **Quit game** goes back to the menus. Battery saves are kept automatically, as on the real console.
 
 **Search** (the Search tile, or **R3**): type part of a name ("ninja", "nin gai"), a year ("1991"), a decade

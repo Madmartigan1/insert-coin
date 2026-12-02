@@ -290,8 +290,8 @@ installed it is always on.
   [BIOS files](#bios-files)), otherwise from RetroArch's `system` folder.
 - **`.7z` archives** are opened with the 7-Zip program (`sudo apt install p7zip-full`); `.zip`
   needs nothing extra.
-- **Not there yet:** rewind, fast-forward, shaders beyond the three picture looks, changing core options, swapping
-  discs in multi-disc games, and Vulkan cores (N64's ParaLLEl-RDP plugin). Use **Player: RetroArch** for those.
+- **Not there yet:** rewind, fast-forward, shaders beyond the three picture looks, changing core options, and
+  Vulkan cores (N64's ParaLLEl-RDP plugin). Use **Player: RetroArch** for those.
 
 ## Browser and Flash games
 
@@ -594,6 +594,9 @@ Insert Coin plays PlayStation games as `.pbp` files and as rips of your own disc
 - **Games on several discs:** name the rips `Game (Disc 1)`, `Game (Disc 2)`… in the same folder. They become
   one game: Insert Coin writes a disc list for it in its own folder (`~/.local/share/insert-coin/discs/`) and
   never writes into your games folder. A disc list you made yourself is used as it is.
+- **Changing discs:** when the game asks for the next disc, open the game menu (Select + Start): the **Disc**
+  row shows *Disc 1 of 2*. Pick the disc with ‹ › and press A: Insert Coin opens the tray, puts that disc in
+  and closes it, and the game carries on, as with the lid of the real console.
 - Then **Find games** (or `insert-coin --scan --add`) adds them like any other game.
 
 ### Setting up (first run)
