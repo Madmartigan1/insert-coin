@@ -597,6 +597,9 @@ Insert Coin plays PlayStation games as `.pbp` files and as rips of your own disc
 - **Changing discs:** when the game asks for the next disc, open the game menu (Select + Start): the **Disc**
   row shows *Disc 1 of 2*. Pick the disc with ‹ › and press A: Insert Coin opens the tray, puts that disc in
   and closes it, and the game carries on, as with the lid of the real console.
+- **One memory card for all the discs**, named after the game, so saves made on disc 1 are there on disc 2.
+  Save states and Continue remember which disc was in and put it back when loaded (the PlayStation core keeps
+  the disc in its states).
 - Then **Find games** (or `insert-coin --scan --add`) adds them like any other game.
 
 ### Setting up (first run)

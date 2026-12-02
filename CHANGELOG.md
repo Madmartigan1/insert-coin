@@ -15,6 +15,7 @@ Each version is also a [GitHub Release](https://github.com/Madmartigan1/insert-c
   disc list Insert Coin writes in its own folder. First-run setup counts disc rips as game files too.
 - **Changing discs in the built-in player**: games on several discs get a **Disc** row in the game menu
   (*Disc 1 of 2*). Pick a disc with ‹ › and press A, and Insert Coin swaps it in, like opening the lid.
+  All the discs share one memory card, and save states and Continue bring back the disc that was in.
 
 ## [1.1.3] — 2026-11-30
 
