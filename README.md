@@ -29,7 +29,7 @@ games, the way a console shows them.
 |---|---|
 | **Nintendo** | NES / Famicom, Super Nintendo, Nintendo 64, Game Boy, Game Boy Color, Game Boy Advance |
 | **Sega** | Mega Drive / Genesis, 32X |
-| **Sony** | PlayStation |
+| **Sony** | PlayStation (`.pbp`, or your own disc rips: `.cue` + `.bin`, `.chd`, `.m3u`) |
 | **Others** | PC Engine / TurboGrafx-16, Neo Geo Pocket / Color, Atari 2600 |
 | **Arcade** | Neo Geo, Capcom CPS1 / CPS2 / CPS3, and thousands of classic arcade games |
 
@@ -42,7 +42,8 @@ for you and Insert Coin runs itself.
 1. Download `Insert-Coin-<version>-x86_64.AppImage` from the
    [releases page](https://github.com/Madmartigan1/insert-coin/releases).
 2. Make it executable: *Properties → Allow executing file as program*, or `chmod +x Insert-Coin-*.AppImage`.
-3. Double-click it (or run `./Insert-Coin-*.AppImage`).
+3. Double-click it (or run `./Insert-Coin-*.AppImage`). Prefer the terminal? `./Insert-Coin-*.AppImage --setup`
+   runs the whole setup there.
 
 It adds **Insert Coin** to your applications menu and an `insert-coin` command for the terminal. With no
 games yet, the **setup** opens, all on the controller:
@@ -240,6 +241,9 @@ buildbot (or copies RetroArch's, if you have it), and each keeps its own license
 - Game file headers (iNES, the SNES cartridge and copier headers, the Super Magic Drive interleave) are read as
   described in public community documentation such as the [NESdev](https://www.nesdev.org/wiki/) and
   [SNESdev](https://snes.nesdev.org/wiki/) wikis.
+- PlayStation disc rips are read by their cue sheets (the CDRWIN format), the CD sector layout (ECMA-130), the
+  ISO 9660 file system (ECMA-119) and the disc's `SYSTEM.CNF`, as documented publicly (for example the
+  [psx-spx](https://psx-spx.consoledev.net) pages). Disc lists (`.m3u`) follow the libretro convention.
 
 ## Legal
 

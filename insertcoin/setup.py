@@ -26,9 +26,9 @@ RESUME_TIMES = 3                                # a run cut short is carried on 
 
 # ---------------------------------------------------------------- 1. where the games are
 def game_exts():
-    from insertcoin.scanner import EXT_SYSTEM, TEXT_TOO
+    from insertcoin.scanner import DISC_FILES, EXT_SYSTEM, TEXT_TOO
     roms = {e for e, sy in EXT_SYSTEM.items() if sy and e not in TEXT_TOO}         # a system's own file type
-    return roms, {".zip", ".7z"}
+    return roms | DISC_FILES, {".zip", ".7z"}                                     # and disc rips (.cue, .chd, .m3u)
 
 
 def drives():

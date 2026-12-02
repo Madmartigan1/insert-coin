@@ -316,7 +316,8 @@ def add_found(report, starter=test_start, workers=None, progress=None, retry=Fal
 def summary(result):
     from insertcoin.systems import FRIENDLY
     name = lambda sy: FRIENDLY.get(sy, (sy,))[0]
-    lines = [f"Test-started {result['tested']:,} games ({result['started_now']:,} now, the rest from earlier runs)."]
+    n = result['tested']
+    lines = [f"Test-started {n:,} game{'' if n == 1 else 's'} ({result['started_now']:,} now, the rest from earlier runs)."]
     if result.get("recognised"):
         lines.append(f"{result['recognised']:,} console games recognised by their checksum went straight in (a new library).")
     if result.get("retried"):

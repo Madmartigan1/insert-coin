@@ -5,6 +5,15 @@ minor versions add features and patch versions fix bugs (before 1.0, minor versi
 things work).
 Each version is also a [GitHub Release](https://github.com/Madmartigan1/insert-coin/releases).
 
+## [Unreleased]
+
+### Added
+- **PlayStation discs you ripped yourself**: Insert Coin finds `.cue` + `.bin` rips, `.chd` files and disc
+  lists (`.m3u`). A rip is recognised by its checksum, or by the game ID on the disc when the database lists
+  another pressing, so it gets its real name and box art; the `.bin` files a `.cue` names are never listed
+  as games of their own. The discs of one game (`Game (Disc 1)`, `Game (Disc 2)`) become one game, through a
+  disc list Insert Coin writes in its own folder. First-run setup counts disc rips as game files too.
+
 ## [1.1.3] — 2026-11-30
 
 ### Fixed

@@ -16,6 +16,9 @@ set ("gaiden.zip"), recognised by that name. What the scan finds is compared wit
 New games are only reported here; they are test-started before anything is added (the next step).
 Results are cached by file size and time, so a scan with nothing changed only lists the folders.
 
+Disc games (PlayStation .cue/.bin rips, .chd, disc lists): see discs.py. The files a .cue sheet or disc list names
+are parts of that game, never games of their own; the discs of one game become one game (a disc list).
+
 Sources: checksums are looked up in the libretro database (RetroArch's .rdb files,
 https://github.com/libretro/libretro-database); the iNES header (NESdev wiki, https://www.nesdev.org/wiki/INES),
 the SNES copier header and the Super Magic Drive (.smd) interleave follow public community documentation.
@@ -23,6 +26,7 @@ No code was copied."""
 import json, os, re, shutil, subprocess, time, zipfile, zlib
 from collections import Counter
 from paths import APPDIR, CACHE, DATABASES, LIBRARY, RA, RA_DATABASES
+from insertcoin import discs
 from insertcoin.logs import log
 from insertcoin.meta import _rdb_load
 from insertcoin.names import split_archive
@@ -41,8 +45,10 @@ EXT_SYSTEM = {
     ".md": "Sega - Mega Drive - Genesis", ".gen": "Sega - Mega Drive - Genesis", ".smd": "Sega - Mega Drive - Genesis",
     ".32x": "Sega - 32X", ".pce": "NEC - PC Engine - TurboGrafx 16", ".ngp": "SNK - Neo Geo Pocket",
     ".ngc": "SNK - Neo Geo Pocket Color", ".a26": "Atari - 2600", ".pbp": "Sony - PlayStation", ".bin": None,
+    ".cue": None, ".m3u": None, ".chd": None,                           # disc games: the disc says which system
 }
-NO_CHECKSUM = {".pbp"}                                                  # disc images: hundreds of MB, not matched by CRC
+NO_CHECKSUM = {".pbp", ".chd"}                                          # disc images: hundreds of MB, not matched by CRC
+DISC_FILES = {".cue", ".m3u", ".chd"}
 TEXT_TOO = {".md"}                    # also a text file's extension (README.md): a loose one counts only if recognised
 
 
@@ -88,6 +94,9 @@ def load_databases(rdb_dir=None):
             for r in _rdb_load(p, binary=True):
                 if r.get("crc") and r.get("name") and r["crc"] not in before:
                     by_crc.setdefault(r["crc"], []).append((sy, r["name"])); here.add(r["crc"])
+                key = serial_key(r.get("serial")) if r.get("name") else None
+                if key and key not in before:                           # disc games: also by the ID on the disc
+                    by_crc.setdefault(key, []).append((sy, r["name"])); here.add(key)
             before |= here
         for db, playlist in ARCADE:
             p = f"{folder}/{db}.rdb"
@@ -96,6 +105,16 @@ def load_databases(rdb_dir=None):
                 rn = (r.get("rom_name") or "").lower()
                 if rn.endswith(".zip") and r.get("name"): sets.setdefault(rn[:-4], (playlist, r["name"]))
     return by_crc, sets
+
+
+def serial_key(raw):
+    """A database's game ID (stored as bytes: "SLUS-01234GH", "SLUS-04567P3-0") as a lookup key ("serial:SLUS-01234"),
+    or None. The ID read from a disc is looked up under the same key."""
+    if not raw: return None
+    try: text = bytes.fromhex(raw).decode("ascii", "replace") if re.fullmatch(r"(?:[0-9a-f]{2})+", raw) else raw
+    except ValueError: return None
+    m = re.match(r"\s*([A-Z]{4})-?(\d{5})", text.upper())
+    return f"serial:{m.group(1)}-{m.group(2)}" if m else None
 
 
 def listed_games():
@@ -162,6 +181,8 @@ def read_file(path):
                 data = subprocess.run([exe, "e", "-so", path, m[0]], capture_output=True, timeout=120).stdout
                 m[2] = second_checksum(e, data)
         return {"members": members}
+    if ext == ".cue": return discs.read_cue(path)
+    if ext == ".m3u": return discs.read_m3u(path)
     if ext in NO_CHECKSUM: return {"crc": None}
     if needs_data(ext, os.path.getsize(path)):
         with open(path, "rb") as f: data = f.read()
@@ -201,8 +222,12 @@ def scan(roots=None, dbs=None, listed=None, progress=None):
 
     found = []                                                          # (path, kind, info)
     unknown, unreadable = [], []
-    for n, (p, size, mtime) in enumerate(walk(roots)):
+    parts, disc_system = set(), {}              # files a cue sheet or disc list names; disc -> the system it says
+    order = {".m3u": 0, ".cue": 1}              # disc lists, then cue sheets, before the files they name
+    entries = sorted(walk(roots), key=lambda e: order.get(os.path.splitext(e[0])[1].lower(), 2))
+    for n, (p, size, mtime) in enumerate(entries):
         if progress and n % 500 == 0: progress(n)
+        if p in parts: continue                                         # a disc's track file, or a listed disc
         c = store.get(p)
         if not c or c.get("size") != size or c.get("mtime") != mtime:
             try: c = dict(read_file(p), size=size, mtime=mtime)
@@ -210,6 +235,8 @@ def scan(roots=None, dbs=None, listed=None, progress=None):
                 unreadable.append({"path": p, "error": str(e)[:200]}); continue
             read += 1
         fresh[p] = c
+        parts.update(os.path.normpath(x) for x in c.get("parts", ()))
+        if c.get("system"): disc_system[p] = c["system"]
         if "members" in c:
             set_name = os.path.splitext(os.path.basename(p))[0].lower()
             roms = [(m, (crc, alt)) for m, crc, alt in c["members"] if os.path.splitext(m)[1].lower() in EXT_SYSTEM]
@@ -228,7 +255,7 @@ def scan(roots=None, dbs=None, listed=None, progress=None):
         else:
             ext = os.path.splitext(p)[1].lower()
             if ext in TEXT_TOO and not any(x in by_crc for x in (c.get("crc"), c.get("alt"))): continue
-            found.append((p, ext, (c.get("crc"), c.get("alt"))))
+            found.append((p, ext, (c.get("crc"), c.get("alt"), f"serial:{c['serial']}" if c.get("serial") else None)))
 
     listed_paths = {p: sy for sy, p in listed}
     folder_system = {}                                                  # folder -> the system most games listed in it are for
@@ -258,13 +285,15 @@ def scan(roots=None, dbs=None, listed=None, progress=None):
             rows.append((p, kind, (), sy, name, set_name)); continue
         crcs = tuple(x for x in crcs if x)
         hits = next((by_crc[x] for x in crcs if x in by_crc), [])      # the checksum the database knows, if either
-        typed = EXT_SYSTEM.get(kind)
+        typed = EXT_SYSTEM.get(kind) or disc_system.get(p)
         if not typed and kind in EXT_SYSTEM:                            # e.g. ".bin": the system of the games beside it
             near = folder_system.get(os.path.dirname(split_archive(p)[0]))
             typed = near.most_common(1)[0][0] if near else None
         hit = next((h for h in hits if h[0] == typed), hits[0] if hits else None)
         sy = listed_paths.get(p) or (hit[0] if hit else typed)
         rows.append((p, kind, crcs, sy, hit[1] if hit else None, None))
+
+    rows = group_discs(rows, listed_paths)
 
     # the same game twice: the same arcade set, or a checksum in common (either one) on the same system
     first = {}                                                          # (system, set or checksum) -> the path kept
@@ -290,6 +319,9 @@ def scan(roots=None, dbs=None, listed=None, progress=None):
             s["copies"].append({"path": p, "of": same}); continue
         for k in ks: first[k] = p
         (s["new"] if name else s["by_type"]).append({"path": p, "name": name, "crc": crcs[0] if crcs else None})
+    for p, discs_of in pending_lists(rows).items():                     # the disc lists of the games kept (not copies)
+        if p in listed_paths or any(p == x["path"] for s in systems.values() for k in ("new", "by_type") for x in s[k]):
+            discs.write_list(os.path.splitext(os.path.basename(p))[0], discs_of, os.path.dirname(p))
 
     report = {"version": VERSION, "scanned": round(t0), "took": round(time.time() - t0, 1), "roots": roots,
               "files": len(fresh), "files_read": read, "systems": systems, "unknown": unknown, "unreadable": unreadable}
@@ -301,6 +333,40 @@ def scan(roots=None, dbs=None, listed=None, progress=None):
              len(fresh), read, report["took"], *(sum(len(s[k]) for s in systems.values()) for k in ("new", "by_type", "copies")),
              len(unknown), len(unreadable))
     return report
+
+
+_LISTS = {}                                     # disc list path -> its discs, for the rows group_discs made
+
+
+def group_discs(rows, listed_paths):
+    """The discs of one game ("Game (Disc 1)", "Game (Disc 2)" in one folder, by file name) become one row: a disc
+    list in Insert Coin's own folder, named after disc 1's database name without its disc number (else the file
+    name). Discs a library entry already lists on their own stay as they are."""
+    _LISTS.clear()
+    groups, out = {}, []
+    for row in rows:
+        p, kind = row[0], row[1]
+        archive, inner = split_archive(p)
+        base = os.path.splitext(os.path.basename(inner or archive))[0]
+        if kind in (".cue", ".chd") and p not in listed_paths and discs.disc_number(base):
+            groups.setdefault((os.path.dirname(archive), discs.without_disc(base).lower(), row[3]), []).append(row)
+        else: out.append(row)
+    used = set()
+    for (folder, base, sy), members in sorted(groups.items()):
+        members.sort(key=lambda r: discs.disc_number(os.path.splitext(os.path.basename(r[0]))[0]))
+        first = members[0]
+        label = discs.without_disc(first[4] or os.path.splitext(os.path.basename(first[0]))[0])
+        name = discs.list_name(label); n = 2
+        while name.lower() in used: name = f"{discs.list_name(label)} ({n})"; n += 1
+        used.add(name.lower())
+        path = os.path.join(discs.DISC_LISTS, name + ".m3u")
+        _LISTS[path] = [r[0] for r in members]
+        out.append((path, ".m3u", first[2], sy, discs.without_disc(first[4]) if first[4] else None, None))
+    return out
+
+
+def pending_lists(rows):
+    return {r[0]: _LISTS[r[0]] for r in rows if r[0] in _LISTS}
 
 
 def _empty():

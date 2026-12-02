@@ -579,6 +579,23 @@ steps 3 and 4.
 Since 0.8 `--scan --add` test-starts and adds Nintendo 64 games too (run `--cores` first, so the N64 core is
 installed).
 
+### PlayStation discs you ripped yourself
+
+Insert Coin plays PlayStation games as `.pbp` files and as rips of your own discs: a `.cue` sheet with its
+`.bin` file(s), a `.chd` file, or a disc list (`.m3u`).
+
+- **Ripping a disc** (with any CD/DVD drive, on Linux): install `cdrdao`, put the disc in, then in your
+  PlayStation games folder run
+  `cdrdao read-cd --read-raw --device /dev/sr0 --driver generic-mmc-raw --datafile "Game.bin" "Game.toc"`
+  and `toc2cue "Game.toc" "Game.cue"` (then delete `Game.toc`).
+- **Recognised by the disc itself:** by the checksum of its data, or by the game ID on the disc (in its
+  `SYSTEM.CNF`), so a pressing the database doesn't list still gets the game's name and box art. The `.bin`
+  files a `.cue` names are part of that game, never games of their own.
+- **Games on several discs:** name the rips `Game (Disc 1)`, `Game (Disc 2)`… in the same folder. They become
+  one game: Insert Coin writes a disc list for it in its own folder (`~/.local/share/insert-coin/discs/`) and
+  never writes into your games folder. A disc list you made yourself is used as it is.
+- Then **Find games** (or `insert-coin --scan --add`) adds them like any other game.
+
 ### Setting up (first run)
 
 When Insert Coin starts with no games, it sets itself up, all on the controller:
@@ -743,6 +760,7 @@ can overwrite each other's settings.
 | `~/.config/insert-coin/settings.json` | Your settings: menu sounds, which player, one entry per game or show all, which library |
 | `~/.local/share/insert-coin/library.json` | Insert Coin's own game library (**Library: Insert Coin**), copied from your RetroArch playlists the first time you choose it |
 | `~/.local/share/insert-coin/scan-report.json` | What the last `--scan` found |
+| `~/.local/share/insert-coin/discs/` | Disc lists (`.m3u`) for games on several discs, written by the scan |
 | `~/.cache/insert-coin/scan.json` | What each scanned file holds, so later scans only read what changed |
 | `~/.local/share/insert-coin/system/` | Insert Coin's own BIOS folder (`--bios`), a copy of RetroArch's |
 | `~/.local/share/insert-coin/cores/` | Insert Coin's own copies of the cores (`--cores`), and `cores.json`: where each came from, its version and checksum |
