@@ -19,6 +19,7 @@ CONFDIR = os.environ.get("INSERT_COIN_CONFIG") or f"{HOME}/.config/insert-coin"
 SAVES = os.environ.get("INSERT_COIN_SAVES") or f"{APPDIR}/saves"
 STATES = os.environ.get("INSERT_COIN_STATES") or f"{APPDIR}/states"   # save states: <core>/<game>.slotN.state + .png
 PICTURE = f"{CONFDIR}/picture.json"         # the built-in player's picture look per system (sharp / smooth / scanlines)
+OPTIONS = f"{CONFDIR}/options"            # core options the player chose: <core>/<system>.json, <core>/games/<game>.json
 LIBRARY = f"{APPDIR}/library.json"                                    # Insert Coin's own game library (B menu: Library)
 FAVORITES = f"{APPDIR}/favorites.json"                                # ...its Favorites
 HISTORY = f"{APPDIR}/history.json"                                    # ...and Recently Played

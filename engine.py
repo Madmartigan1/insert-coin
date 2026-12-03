@@ -39,6 +39,7 @@ from insertcoin import raremap
 from insertcoin.systems import FRIENDLY
 from insertcoin import glvideo
 from insertcoin import padinfo, players
+from insertcoin import coreopts
 W, H = 1920, 1080
 
 def split_archive(path):
@@ -95,6 +96,74 @@ class GameInfo(C.Structure):
 
 class Variable(C.Structure):
     _fields_ = [("key", C.c_char_p), ("value", C.c_char_p)]
+
+# core options, versions 1 and 2 (libretro.h): labelled values, help texts, categories
+class OptValue(C.Structure):
+    _fields_ = [("value", C.c_char_p), ("label", C.c_char_p)]
+
+OPT_VALUES_MAX = 128
+
+class OptDefV1(C.Structure):
+    _fields_ = [("key", C.c_char_p), ("desc", C.c_char_p), ("info", C.c_char_p),
+                ("values", OptValue * OPT_VALUES_MAX), ("default_value", C.c_char_p)]
+
+class OptCategory(C.Structure):
+    _fields_ = [("key", C.c_char_p), ("desc", C.c_char_p), ("info", C.c_char_p)]
+
+class OptDefV2(C.Structure):
+    _fields_ = [("key", C.c_char_p), ("desc", C.c_char_p), ("desc_categorized", C.c_char_p), ("info", C.c_char_p),
+                ("info_categorized", C.c_char_p), ("category_key", C.c_char_p),
+                ("values", OptValue * OPT_VALUES_MAX), ("default_value", C.c_char_p)]
+
+class OptionsV2(C.Structure):
+    _fields_ = [("categories", C.POINTER(OptCategory)), ("definitions", C.POINTER(OptDefV2))]
+
+class OptionsIntl(C.Structure):                              # _INTL: the English list, and one in the user's language
+    _fields_ = [("us", C.c_void_p), ("local", C.c_void_p)]
+
+class OptDisplay(C.Structure):
+    _fields_ = [("key", C.c_char_p), ("visible", C.c_bool)]
+
+OPT_UPDATE_T = C.CFUNCTYPE(C.c_bool)                          # the core's "options changed, update what's shown"
+
+
+def _s(b): return (b or b"").decode(errors="replace").strip()
+
+
+def read_option_values(arr):
+    out = []
+    for v in arr:
+        if not v.value: break
+        out.append((_s(v.value), _s(v.label) or _s(v.value)))
+    return out
+
+
+def read_options_v1(ptr):
+    """SET_CORE_OPTIONS: an array of definitions ending with a NULL key."""
+    arr = C.cast(ptr, C.POINTER(OptDefV1)); out = []; i = 0
+    while arr[i].key:
+        d = arr[i]; vals = read_option_values(d.values)
+        out.append(coreopts.Option(_s(d.key), _s(d.desc) or _s(d.key), _s(d.info), "", vals,
+                                   _s(d.default_value) or (vals[0][0] if vals else "")))
+        i += 1
+    return out
+
+
+def read_options_v2(ptr):
+    """SET_CORE_OPTIONS_V2: categories + definitions, both arrays ending with a NULL key."""
+    o = C.cast(ptr, C.POINTER(OptionsV2))[0]; cats = {}; out = []; i = 0
+    while o.categories and o.categories[i].key:
+        c = o.categories[i]; cats[_s(c.key)] = (_s(c.desc), _s(c.info)); i += 1
+    i = 0
+    while o.definitions and o.definitions[i].key:
+        d = o.definitions[i]; vals = read_option_values(d.values); cat = _s(d.category_key)
+        grouped = cat in cats
+        out.append(coreopts.Option(_s(d.key), (grouped and _s(d.desc_categorized)) or _s(d.desc) or _s(d.key),
+                                   (grouped and _s(d.info_categorized)) or _s(d.info), cat, vals,
+                                   _s(d.default_value) or (vals[0][0] if vals else "")))
+        i += 1
+    return out, cats
+
 
 class InputDescriptor(C.Structure):
     _fields_ = [("port", C.c_uint), ("device", C.c_uint), ("index", C.c_uint), ("id", C.c_uint),
@@ -273,7 +342,7 @@ class Player:
         self.probe = probe; self.lit = self.looked = 0                # --probe: frames looked at, and those not black
         self.lib = C.CDLL(core_path)
         self.keep = []                                        # ctypes objects the core holds pointers to
-        self.options, self.opt_buf = {}, {}
+        self.opt_buf = {}; self.opt_update = None
         self.pixfmt = 0; self.rotation = 0; self.frame = None; self.surf = None
         self.running = True; self.audio = None; self.tmpdir = None
         self.paused = False; self.menu_sel = 0; self.combo_down = False
@@ -301,7 +370,7 @@ class Player:
         self.info = SystemInfo(); self.lib.retro_get_system_info(C.byref(self.info))
         self.name = self.info.library_name.decode(errors="replace")
         log("INFO", f"Core: {self.name} {self.info.library_version.decode(errors='replace')}")
-        self.load_ra_options()
+        self.opts = coreopts.Options(self.name, system, writable=self.interactive)
         self.cbs = [ENV_T(self.env), VIDEO_T(self.video), SAMPLE_T(self.sample), BATCH_T(self.batch),
                     POLL_T(self.poll), STATE_T(self.state)]
         self.log_cb = LOG_T(self.core_log)
@@ -341,18 +410,9 @@ class Player:
         """A real game session (not a test start, a screenshot or a fixed number of frames)."""
         return not (self.probe or self.shot or self.frames_left is not None)
 
-    # -- core options: the core's defaults, with the user's RetroArch choices on top
-    def load_ra_options(self):
-        self.user_opts = {}
-        for p in (f"{RA}/retroarch-core-options.cfg", f"{RA}/config/{self.name}/{self.name}.opt"):
-            try:
-                for ln in open(p, errors="replace"):
-                    if "=" in ln:
-                        k, v = ln.split("=", 1); self.user_opts[k.strip()] = v.strip().strip('"')
-            except OSError: pass
-
+    # -- core options (insertcoin/coreopts.py): the player's choices per game and system, RetroArch's, the core's
     def opt_value(self, key):
-        v = self.user_opts.get(key, self.options.get(key))
+        v = self.opts.value(key)
         if v is None: return None
         if key not in self.opt_buf or self.opt_buf[key].value != v.encode():
             self.opt_buf[key] = C.create_string_buffer(v.encode())
@@ -388,20 +448,39 @@ class Player:
                         d.setdefault(x.id, x.description.decode(errors="replace").strip())
                     i += 1
                 self.descs = d; return True
-            if cmd in (34, 35, 36, 42, 44, 53, 55, 63, 65, 69): return True           # info we can safely accept
+            if cmd in (34, 35, 36, 42, 44, 63, 65): return True           # info we can safely accept
             if cmd == 15:                                    # GET_VARIABLE
                 v = C.cast(data, C.POINTER(Variable))[0]
                 val = self.opt_value(v.key.decode()) if v.key else None
                 C.cast(data, C.POINTER(Variable))[0].value = val
                 return val is not None
             if cmd == 16:                                    # SET_VARIABLES: "Description; first|second|..."
-                arr = C.cast(data, C.POINTER(Variable)); i = 0
+                arr = C.cast(data, C.POINTER(Variable)); i = 0; out = []
                 while arr[i].key:
-                    desc = (arr[i].value or b"").decode(errors="replace")
-                    choices = desc.split(";", 1)[-1].strip().split("|")
-                    self.options[arr[i].key.decode()] = choices[0]; i += 1
+                    out.append(coreopts.v0_option(_s(arr[i].key), _s(arr[i].value))); i += 1
+                self.opts.define(out); return True
+            if cmd == 17:                                    # GET_VARIABLE_UPDATE: has the player changed an option?
+                C.cast(data, C.POINTER(C.c_bool))[0] = self.opts.take_changed(); return True
+            if cmd == 52: C.cast(data, C.POINTER(C.c_uint))[0] = 2; return True        # GET_CORE_OPTIONS_VERSION
+            if cmd in (53, 54, 67, 68):                      # SET_CORE_OPTIONS (v1 / v2, plain / _INTL)
+                if not data: return False
+                ptr = C.cast(data, C.POINTER(OptionsIntl))[0].us if cmd in (54, 68) else data
+                if cmd in (53, 54): self.opts.define(read_options_v1(ptr))
+                else: self.opts.define(*read_options_v2(ptr))
                 return True
-            if cmd == 17: C.cast(data, C.POINTER(C.c_bool))[0] = False; return True    # GET_VARIABLE_UPDATE
+            if cmd == 55:                                    # SET_CORE_OPTIONS_DISPLAY: show or hide an option
+                if data:
+                    d = C.cast(data, C.POINTER(OptDisplay))[0]
+                    if d.key: self.opts.set_visible(_s(d.key), d.visible)
+                return True
+            if cmd == 69:                                    # SET_CORE_OPTIONS_UPDATE_DISPLAY_CALLBACK
+                f = C.cast(data, C.POINTER(C.c_void_p))[0] if data else None
+                self.opt_update = OPT_UPDATE_T(f) if f else None; return True
+            if cmd == 70:                                    # SET_VARIABLE: the core changes one of its own options
+                if not data: return True
+                v = C.cast(data, C.POINTER(Variable))[0]
+                if not v.key or not v.value: return False
+                self.opts.core_sets(_s(v.key), _s(v.value)); return True
             if cmd == 18: return True                        # SET_SUPPORT_NO_GAME
             if cmd == 19: return self.give_string(data, self.core_path)                 # GET_LIBRETRO_PATH
             if cmd == 24: C.cast(data, C.POINTER(C.c_uint64))[0] = (1 << DEVICE_JOYPAD) | (1 << DEVICE_KEYBOARD) | (1 << DEVICE_ANALOG); return True
@@ -508,6 +587,7 @@ class Player:
         elif not self.info.need_fullpath:
             data = open(path, "rb").read()
         self.game_name = os.path.splitext(os.path.basename(inner or path))[0]
+        self.opts.set_game(self.game_name)                  # this game's own option choices, if any
         files = [inner or path] + (archive_names(path) if not inner and kind in ("zip", "7z") else [])
         self.turbo = has_turbo(self.core_path, files)
         self.turbo_face = self.turbo and has_face_turbo(self.core_path)
