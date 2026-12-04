@@ -75,6 +75,14 @@ class Steps(unittest.TestCase):
         self.assertFalse(os.path.exists(f"{bios.OWN_SYSTEM}/gba_bios.bin"))
         self.assertEqual(setup.find_bios([f"{S.TMP}/g"]), [])                            # never replaced
 
+    def test_the_bios_step_counts_whats_there(self):
+        with mock.patch.object(bios, "RA_SYSTEM", f"{S.TMP}/no-retroarch"):
+            files(f"{S.TMP}/g2/snes/bios", ["BS-X.bin"])
+            ok, note = setup.get_bios([f"{S.TMP}/g2"])
+            self.assertTrue(note.startswith("1 file in the BIOS folder (1 new, 1 found with your games)"), note)
+            ok, note = setup.get_bios([f"{S.TMP}/g2"])                                   # again: nothing new
+            self.assertTrue(note.startswith("1 file in the BIOS folder;") or note == "1 file in the BIOS folder", note)
+
     def report(self):
         return {"systems": {NES: {"listed": 0, "new": [{"path": S.rom("nes/Star Pilot (USA).nes"), "name": "Star Pilot (USA)"}],
                                  "by_type": [{"path": S.rom("nes/Star Pilot (Hack).nes"), "name": None}], "copies": [], "not_games": []},

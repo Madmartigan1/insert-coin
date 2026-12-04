@@ -7,6 +7,19 @@ Each version is also a [GitHub Release](https://github.com/Madmartigan1/insert-c
 
 ## [Unreleased]
 
+## [1.1.6] — 2026-12-04
+
+### Changed
+- The setup and `insert-coin --scan` now say which of the "new" games were already test-started and didn't
+  start (with nothing changed since, so they aren't tried again), and where the reasons are listed. Before,
+  they looked like games still waiting to be added.
+- The setup's BIOS step says how many files the BIOS folder holds, not only how many it just added
+  ("0 files" looked like an empty folder).
+
+### Fixed
+- Games that failed a test start before 1.0.1 could have a reason that read like `%-12s NOT FOUND` (the
+  emulator's message without its values). Those games are tested once more, to get the real reason.
+
 ## [1.1.5] — 2026-12-04
 
 ### Added

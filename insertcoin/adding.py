@@ -20,7 +20,7 @@ the built-in player can't run are listed there as "not tested" (none since 0.8, 
 size and time (and the cores tried), so running it again only tests what is new or changed. With retry, the
 games left out for a black screen are started again, up to RETRY_STARTS times each, and added if one start
 shows something."""
-import copy, os, shutil, subprocess, sys, tempfile, time
+import copy, os, re, shutil, subprocess, sys, tempfile, time
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from paths import APPDIR, CACHE, CORES_DIR, HERE, LIBRARY, RA, SYSTEM
 from insertcoin.coreinstall import own_core
@@ -158,23 +158,53 @@ def stamp(path):
     except OSError: return None
 
 
+UNFILLED = re.compile(r"%[-+ #0-9.]*l{0,2}[sdiuxXc]")   # a core's message whose values weren't filled in (before 1.0.1)
+
+
 def still_good(k, sy, path, defaults):
-    """Does an earlier test result stand? Same file, same cores tried, same rules."""
+    """Does an earlier test result stand? Same file, same cores tried, same rules, and a readable reason (results
+    from before 1.0.1 may give it as the core's raw '%s' text: those are tested again to get the real one)."""
     return bool(k and k.get("file") == stamp(path) and same_tries(k, cores_to_try(sy, defaults)) and k.get("rules") == RULES
-                and not false_pass(k, path))
+                and not false_pass(k, path) and not UNFILLED.search(k.get("why") or ""))
 
 
-def untested(report):
-    """How many of the report's games a run would really test-start now: those not in the library whose earlier
-    result doesn't stand. A game that failed before, with nothing changed since, isn't counted."""
+def judged(report):
+    """The report's games that aren't in the library: [(system, path, earlier result that still stands or None)]."""
     doc = read_json(LIBRARY) if os.path.exists(LIBRARY) else None
     systems = doc.get("systems", []) if isinstance(doc, dict) else []
     have = {g["path"] for s in systems for g in s.get("games", [])}
     defaults = {s["name"]: s.get("default_core") for s in systems}
     old = read_json(RESULTS) or {}
     known = old.get("games", {}) if old.get("version") == VERSION else {}
-    return sum(1 for sy, path, _ in candidates(report)
-               if path not in have and not still_good(known.get(path), sy, path, defaults))
+    return [(sy, path, known[path] if still_good(known.get(path), sy, path, defaults) else None)
+            for sy, path, _ in candidates(report) if path not in have]
+
+
+def untested(report):
+    """How many of the report's games a run would really test-start now: those not in the library whose earlier
+    result doesn't stand. A game that failed before, with nothing changed since, isn't counted."""
+    return sum(1 for _sy, _p, k in judged(report) if k is None)
+
+
+def tried_before(report):
+    """{system: n}: the report's new games that failed a test start before, with nothing changed since (so the
+    scan's 'new' and 'by type' columns don't look like games still waiting to be added)."""
+    out = {}
+    for sy, _p, k in judged(report):
+        if k is not None and not k.get("passed"): out[sy] = out.get(sy, 0) + 1
+    return out
+
+
+def tried_note(report):
+    """A line for the scan summary about the games tried before, or ''."""
+    try: t = tried_before(report)
+    except (OSError, ValueError, AttributeError, TypeError): return ""
+    if not t: return ""
+    from insertcoin.systems import FRIENDLY
+    n = sum(t.values())
+    each = ", ".join(f"{FRIENDLY.get(sy, (sy,))[0]} {k:,}" for sy, k in sorted(t.items(), key=lambda x: -x[1]))
+    return (f"{n:,} of the new games were test-started before and didn't start: {each}.\n"
+            f"Nothing about them has changed, so they aren't tried again. Why each one didn't start:\n  {NOT_ADDED}")
 
 
 def add_found(report, starter=test_start, workers=None, progress=None, retry=False, trust=False, saved=None):

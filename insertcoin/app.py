@@ -626,6 +626,9 @@ def main():
         line = Progress()
         report = scan(roots=folders or None, progress=lambda n: line.show(f"  {n:,} files..."))
         line.clear(); print(summary(report))
+        from insertcoin import adding
+        note = adding.tried_note(report)
+        if note and "--add" not in a: print("\n" + note)
         if "--add" in a:
             from insertcoin import adding
             print("\nTest-starting the games found (60 seconds of game time each, no window or sound)...")

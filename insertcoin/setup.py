@@ -158,7 +158,10 @@ def get_bios(folders, progress=None):
     copied, _ = bios.set_up_own()                               # RetroArch's BIOS folder, if there is one
     found = find_bios(folders, progress)
     needed = [b for b, status, _, _ in bios.check(bios.OWN_SYSTEM) if b.needed and status != "ok"]
-    note = f"{copied + len(found)} files" + (f" ({len(found)} found with your games)" if found else "")
+    have = sum(len(fs) for _r, _d, fs in os.walk(bios.OWN_SYSTEM))
+    new = copied + len(found)
+    note = f"{have:,} file{'s' if have != 1 else ''} in the BIOS folder" + \
+           (f" ({new} new" + (f", {len(found)} found with your games" if found else "") + ")" if new else "")
     if needed: note += "; missing: " + ", ".join(f"{os.path.basename(b.file)} ({b.system})" for b in needed) + \
                        " (only some games need them)"
     return True, note
@@ -442,6 +445,9 @@ def terminal(folders, ask=input, interactive=None):
         line.clear(); print(f"{'ok' if ok else '!!'}  {title}: {note}")
     report = find_games(folders, lambda t: line.show(f"  Finding your games: {t}"))
     line.clear(); print(f"ok  Finding your games\n\n{summary(report)}\n")
+    from insertcoin.adding import tried_note
+    note = tried_note(report)
+    if note: print(note + "\n")
     quick = add_recognised(report, lambda t: line.show(f"  Adding: {t}"))
     line.clear()
     if quick: print(f"ok  {quick:,} games the databases recognise were added straight away")

@@ -169,6 +169,27 @@ class Adding(unittest.TestCase):
         self.assertEqual(S.read(paths.LIBRARY), before)
         self.assertEqual((r["added"], r["backup"], len(r["not_added"])), ({}, None, 2))
 
+    def test_games_tried_before_are_told_apart(self):
+        S.core("mupen64plus_next_libretro.so"); rep = report()
+        self.assertEqual((adding.tried_before(rep), adding.tried_note(rep)), ({}, ""))           # nothing tried yet
+        adding.add_found(rep, starter=FakeStarts(fails=["Dark Run"]), workers=1)
+        self.assertEqual((adding.tried_before(rep), adding.untested(rep)), ({NES: 1}, 0))
+        note = adding.tried_note(rep)
+        self.assertIn("1 of the new games were test-started before and didn't start: NES 1.", note)
+        self.assertIn(adding.NOT_ADDED, note)
+
+    def test_a_reason_from_before_1_0_1_is_tested_again(self):
+        S.core("mupen64plus_next_libretro.so"); rep = report()
+        adding.add_found(rep, starter=FakeStarts(fails=["Dark Run"]), workers=1)
+        cache = S.read(adding.RESULTS); p = S.rom("new/Dark Run (USA).nes")
+        cache["games"][p]["why"] = "could not be loaded: [Core] %-12s NOT FOUND"           # the core's raw text
+        adding.save(adding.RESULTS, cache)
+        self.assertEqual((adding.untested(rep), adding.tried_before(rep)), (1, {}))
+        again = FakeStarts(fails=["Dark Run"])
+        adding.add_found(rep, starter=again, workers=1)
+        self.assertEqual(set(again.calls), {("mesen_libretro.so", "Dark Run (USA).nes")})    # (black: 2 starts)
+        self.assertEqual(adding.tried_before(rep), {NES: 1})                                # a readable reason now
+
     def test_a_changed_file_is_tested_again(self):
         adding.add_found(report(), starter=FakeStarts(fails=["Dark Run"]), workers=1)
         p = S.rom("new/Dark Run (USA).nes")
