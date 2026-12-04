@@ -10,7 +10,7 @@ ROOT = f"{S.TMP}/disc-roms"
 def crc(data): return f"{zlib.crc32(data) & 0xffffffff:08x}"
 
 
-def disc_image(boot, filler=b""):
+def disc_image(boot, filler=b"", ps2=False):
     """A tiny PlayStation disc as a raw image (2,352-byte Mode 2 sectors, data at byte 24): the volume descriptor at
     sector 16 says PLAYSTATION, the root folder (sector 18) holds SYSTEM.CNF (sector 19), which names the boot file."""
     def sector(data):
@@ -21,7 +21,7 @@ def disc_image(boot, filler=b""):
     name = b"SYSTEM.CNF;1"
     rec = bytearray(33 + len(name)); rec[0] = len(rec); rec[2:6] = (19).to_bytes(4, "little"); rec[32] = len(name)
     rec[33:] = name
-    cnf = f"BOOT = cdrom:\\{boot};1\r\nTCB = 4\r\n".encode()
+    cnf = (f"BOOT2 = cdrom0:\\{boot};1\r\nVER = 1.00\r\n" if ps2 else f"BOOT = cdrom:\\{boot};1\r\nTCB = 4\r\n").encode()
     out = [sector(b"")] * 16 + [sector(bytes(pvd)), sector(b""), sector(bytes(rec)), sector(cnf + filler)]
     return b"".join(out)
 
@@ -109,6 +109,14 @@ class Discs(unittest.TestCase):
     def test_setup_counts_disc_rips_as_games(self):
         from insertcoin import setup
         self.assertEqual(setup.count_game_files(f"{ROOT}/ps1"), 3)                    # three .cue sheets, no .bin
+
+    def test_a_playstation_2_disc_is_not_taken_for_a_playstation_game(self):
+        os.makedirs(f"{ROOT}/ps2", exist_ok=True); b = f"{ROOT}/ps2/Comet Dash 2.bin"
+        with open(b, "wb") as f: f.write(disc_image("SLUS_200.01", b"ps2", ps2=True))
+        self.assertEqual(discs.disc_id(b, "MODE2/2352"), (None, None))
+        with open(b[:-4] + ".cue", "w") as f: f.write('FILE "Comet Dash 2.bin" BINARY\n  TRACK 01 MODE2/2352\n')
+        r = self.scan()
+        self.assertNotIn(b[:-4] + ".cue", str(r["systems"]))                         # not a PS1 game to test-start
 
     def test_the_database_finds_games_by_their_disc_id(self):
         """A tiny .rdb with one record {name, crc, serial}: the ID is a key as well as the checksum."""

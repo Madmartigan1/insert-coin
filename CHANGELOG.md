@@ -7,6 +7,11 @@ Each version is also a [GitHub Release](https://github.com/Madmartigan1/insert-c
 
 ## [Unreleased]
 
+### Fixed
+- A PlayStation 2 disc ripped by mistake (some early PS2 games are on CDs that look like PlayStation ones) was taken
+  for a PlayStation game, test-started with the PlayStation emulator and listed as not starting. Insert Coin now
+  leaves PlayStation 2 discs alone.
+
 ## [1.1.7] — 2026-12-04
 
 ### Added

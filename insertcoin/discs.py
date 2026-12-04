@@ -67,7 +67,8 @@ def checksum(path):
 
 def disc_id(image, mode):
     """(system, game ID) read from a disc image's file system: (PS1, "SLUS-01234"), (PS1, None) for a PlayStation
-    disc without a SYSTEM.CNF (some early games), (None, None) when it isn't a PlayStation disc."""
+    disc without a SYSTEM.CNF (some early games), (None, None) when it isn't a PlayStation disc. A PlayStation 2
+    disc (its SYSTEM.CNF says BOOT2; some early ones are CDs) isn't one: Insert Coin doesn't play those."""
     size, at = MODES.get(mode or "", (2352, 24) if os.path.getsize(image) % 2352 == 0 else (2048, 0))
     try:
         with open(image, "rb") as f:
@@ -83,6 +84,7 @@ def disc_id(image, mode):
                     name = d[i + 33:i + 33 + d[i + 32]].decode("ascii", "replace").upper()
                     if name.startswith("SYSTEM.CNF"):
                         cnf = sector(int.from_bytes(d[i + 2:i + 6], "little")).split(b"\0")[0].decode("ascii", "replace")
+                        if re.search(r"^\s*BOOT2\s*=", cnf, re.I | re.M): return None, None       # a PlayStation 2 disc
                         m = re.search(r"BOOT\s*=\s*\S*?([^\\:/]+?)(?:;\d+)?\s*$", cnf, re.I | re.M)
                         s = SERIAL.search((m.group(1) if m else "").upper())
                         return PS1, (f"{s.group(1)}-{s.group(2)}{s.group(3)}" if s else None)
