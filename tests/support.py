@@ -8,7 +8,8 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TMP = tempfile.mkdtemp(prefix="insert-coin-tests-")
 atexit.register(shutil.rmtree, TMP, ignore_errors=True)
 logging.getLogger("insert-coin").addHandler(logging.NullHandler())   # expected warnings stay out of the output
-os.environ.update(HOME=TMP, XDG_STATE_HOME=f"{TMP}/state", INSERT_COIN_CONFIG=f"{TMP}/config",
+os.environ.update(HOME=TMP, XDG_STATE_HOME=f"{TMP}/state", XDG_CONFIG_HOME=f"{TMP}/.config",   # (CI sets XDG_*)
+                  XDG_DATA_HOME=f"{TMP}/.local/share", XDG_CACHE_HOME=f"{TMP}/.cache", INSERT_COIN_CONFIG=f"{TMP}/config",
                   INSERT_COIN_SAVES=f"{TMP}/saves", SDL_VIDEODRIVER="dummy", SDL_AUDIODRIVER="dummy")
 if "paths" in sys.modules and sys.modules["paths"].HOME != TMP:
     raise RuntimeError("paths was imported before tests/support.py: the tests would use the real home folder")
