@@ -29,7 +29,7 @@ games, the way a console shows them.
 |---|---|
 | **Nintendo** | NES / Famicom, Super Nintendo, Nintendo 64, Game Boy, Game Boy Color, Game Boy Advance |
 | **Sega** | Mega Drive / Genesis, 32X |
-| **Sony** | PlayStation (`.pbp`, or your own disc rips: `.cue` + `.bin`, `.chd`, `.m3u`) |
+| **Sony** | PlayStation (`.pbp`, or your own disc rips: `.cue` + `.bin`, `.chd`, `.m3u`); PlayStation 2 from your own discs (`.cue` + `.bin`, `.iso`, `.chd`), with the BIOS from your own console |
 | **Others** | PC Engine / TurboGrafx-16, Neo Geo Pocket / Color, Atari 2600 |
 | **Arcade** | Neo Geo, Capcom CPS1 / CPS2 / CPS3, and thousands of classic arcade games |
 
@@ -224,6 +224,7 @@ buildbot (or copies RetroArch's, if you have it), and each keeps its own license
 | MAME 2003 / MAME 2003-Plus | Arcade | MAMEdev, MAME 2003-Plus Team | MAME (non-commercial) |
 | FB Alpha 2012 CPS-3 | Arcade (CPS-3) | Team FB Alpha | Non-commercial |
 | Mupen64Plus-Next | Nintendo 64 (with GLideN64 graphics) | m4xw, Hacktarux, gonetz, GLideN64 contributors, Mupen64Plus Team | GPLv2 |
+| ParaLLEl PS2 (formerly LRPS2) | PlayStation 2 | PCSX2 Team, libretro team | GPL |
 
 **Interfaces and libraries:**
 - [libretro API](https://github.com/libretro/libretro-common) (MIT, © The RetroArch team). The built-in
@@ -259,8 +260,9 @@ buildbot (or copies RetroArch's, if you have it), and each keeps its own license
 - Game file headers (iNES, the SNES cartridge and copier headers, the Super Magic Drive interleave) are read as
   described in public community documentation such as the [NESdev](https://www.nesdev.org/wiki/) and
   [SNESdev](https://snes.nesdev.org/wiki/) wikis.
-- PlayStation disc rips are read by their cue sheets (the CDRWIN format), the CD sector layout (ECMA-130), the
-  ISO 9660 file system (ECMA-119) and the disc's `SYSTEM.CNF`, as documented publicly (for example the
+- PlayStation and PlayStation 2 disc rips are read by their cue sheets (the CDRWIN format), the CD sector layout
+  (ECMA-130), the ISO 9660 file system (ECMA-119) and the disc's `SYSTEM.CNF` (`BOOT` on a PlayStation disc,
+  `BOOT2` on a PlayStation 2 disc), as documented publicly (for example the
   [psx-spx](https://psx-spx.consoledev.net) pages). Disc lists (`.m3u`) follow the libretro convention.
 
 ## Legal

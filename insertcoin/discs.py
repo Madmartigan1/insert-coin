@@ -1,8 +1,9 @@
-"""Disc games (PlayStation): rips as .cue + .bin, .chd, and disc lists (.m3u).
+"""Disc games (PlayStation, PlayStation 2): rips as .cue + .bin, .iso, .chd, and disc lists (.m3u).
 
 - A .cue sheet names the image file(s) holding the disc's tracks; those files are parts of the game, not games.
 - The disc says which game it is: its ISO 9660 volume carries the system ("PLAYSTATION") and SYSTEM.CNF names the
-  boot file, which is the game's ID (BOOT = cdrom:\\SLUS_012.34;1 -> SLUS-01234). The ID finds a game the database
+  boot file, which is the game's ID (BOOT = cdrom:\\SLUS_012.34;1 -> SLUS-01234; a PlayStation 2 disc says
+  BOOT2 = cdrom0:\\SLUS_299.99;1 instead, which is how the two are told apart). The ID finds a game the database
   lists under another pressing (a "Rev 1" or a reprint) whose checksum differs; the checksum of the first track's
   file is tried first, since it names the exact pressing.
 - A game on several discs ("Game (Disc 1)", "Game (Disc 2)" in one folder) becomes one game: Insert Coin writes a
@@ -18,6 +19,7 @@ import os, re, zlib
 from paths import APPDIR
 
 PS1 = "Sony - PlayStation"
+PS2 = "Sony - PlayStation 2"
 DISC_LISTS = f"{APPDIR}/discs"                                         # the disc lists Insert Coin writes
 DISC_TAG = re.compile(r"\s*\((?:Disc|CD)\s*(\d+)(?:\s*of\s*\d+)?\)", re.I)
 SERIAL = re.compile(r"([A-Z]{4})[_-]?(\d{3})\.?(\d{2})")
@@ -66,8 +68,8 @@ def checksum(path):
 
 
 def disc_id(image, mode):
-    """(system, game ID) read from a disc image's file system: (PS1, "SLUS-01234"), (PS1, None) for a PlayStation
-    disc without a SYSTEM.CNF (some early games), (None, None) when it isn't a PlayStation disc."""
+    """(system, game ID) read from a disc image's file system: (PS1, "SLUS-01234") or (PS2, "SLUS-29999"), (PS1, None)
+    for a PlayStation disc without a SYSTEM.CNF (some early games), (None, None) when it isn't a PlayStation disc."""
     size, at = MODES.get(mode or "", (2352, 24) if os.path.getsize(image) % 2352 == 0 else (2048, 0))
     try:
         with open(image, "rb") as f:
@@ -83,9 +85,9 @@ def disc_id(image, mode):
                     name = d[i + 33:i + 33 + d[i + 32]].decode("ascii", "replace").upper()
                     if name.startswith("SYSTEM.CNF"):
                         cnf = sector(int.from_bytes(d[i + 2:i + 6], "little")).split(b"\0")[0].decode("ascii", "replace")
-                        m = re.search(r"BOOT\s*=\s*\S*?([^\\:/]+?)(?:;\d+)?\s*$", cnf, re.I | re.M)
-                        s = SERIAL.search((m.group(1) if m else "").upper())
-                        return PS1, (f"{s.group(1)}-{s.group(2)}{s.group(3)}" if s else None)
+                        m = re.search(r"BOOT(2?)\s*=\s*\S*?([^\\:/]+?)(?:;\d+)?\s*$", cnf, re.I | re.M)
+                        s = SERIAL.search((m.group(2) if m else "").upper())
+                        return (PS2 if m and m.group(1) else PS1), (f"{s.group(1)}-{s.group(2)}{s.group(3)}" if s else None)
                     i += d[i]
             return PS1, None
     except OSError:
@@ -99,6 +101,13 @@ def read_cue(path):
     first, mode = tracks[0]
     system, serial = disc_id(first, mode)
     return {"crc": checksum(first), "system": system, "serial": serial, "parts": [p for p, _ in tracks]}
+
+
+def read_iso(path):
+    """What the scanner keeps about an .iso (2,048-byte sectors; PlayStation 2 DVD games come this way): the system
+    and game ID on the disc. No checksum: a DVD image is gigabytes, and the ID finds the game."""
+    system, serial = disc_id(path, "MODE1/2048")
+    return {"crc": None, "system": system, "serial": serial}
 
 
 def m3u_entries(path):

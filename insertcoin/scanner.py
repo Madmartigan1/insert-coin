@@ -45,10 +45,11 @@ EXT_SYSTEM = {
     ".md": "Sega - Mega Drive - Genesis", ".gen": "Sega - Mega Drive - Genesis", ".smd": "Sega - Mega Drive - Genesis",
     ".32x": "Sega - 32X", ".pce": "NEC - PC Engine - TurboGrafx 16", ".ngp": "SNK - Neo Geo Pocket",
     ".ngc": "SNK - Neo Geo Pocket Color", ".a26": "Atari - 2600", ".pbp": "Sony - PlayStation", ".bin": None,
-    ".cue": None, ".m3u": None, ".chd": None,                           # disc games: the disc says which system
+    ".cue": None, ".m3u": None, ".chd": None, ".iso": None,             # disc games: the disc says which system
 }
+DISC_SYSTEMS = {discs.PS1, discs.PS2}                                   # systems only disc files are for
 NO_CHECKSUM = {".pbp", ".chd"}                                          # disc images: hundreds of MB, not matched by CRC
-DISC_FILES = {".cue", ".m3u", ".chd"}
+DISC_FILES = {".cue", ".m3u", ".chd", ".iso"}
 TEXT_TOO = {".md"}                    # also a text file's extension (README.md): a loose one counts only if recognised
 
 
@@ -78,7 +79,7 @@ NOT_A_GAME = re.compile(r"\bBIOS\b|\(Enhancement Chip\)", re.I)
 
 
 def console_systems():
-    return sorted({s for s in EXT_SYSTEM.values() if s})
+    return sorted({s for s in EXT_SYSTEM.values() if s} | DISC_SYSTEMS)
 
 
 def load_databases(rdb_dir=None):
@@ -183,6 +184,7 @@ def read_file(path):
         return {"members": members}
     if ext == ".cue": return discs.read_cue(path)
     if ext == ".m3u": return discs.read_m3u(path)
+    if ext == ".iso": return discs.read_iso(path)
     if ext in NO_CHECKSUM: return {"crc": None}
     if needs_data(ext, os.path.getsize(path)):
         with open(path, "rb") as f: data = f.read()
@@ -348,7 +350,7 @@ def group_discs(rows, listed_paths):
         p, kind = row[0], row[1]
         archive, inner = split_archive(p)
         base = os.path.splitext(os.path.basename(inner or archive))[0]
-        if kind in (".cue", ".chd") and p not in listed_paths and discs.disc_number(base):
+        if kind in (".cue", ".chd", ".iso") and p not in listed_paths and discs.disc_number(base):
             groups.setdefault((os.path.dirname(archive), discs.without_disc(base).lower(), row[3]), []).append(row)
         else: out.append(row)
     used = set()

@@ -21,6 +21,8 @@ class Core(NamedTuple):
                                 # many games ignore one loaded during their start-up; Mupen64Plus-Next refuses
                                 # one before its first frame)
     stick_dpad: bool = True     # the left stick also works as the d-pad (not where games read the stick itself: N64)
+    options: tuple = ()         # (key, value) defaults Insert Coin gives the core's own options (below the player's
+                                # and RetroArch's choices): e.g. a renderer the built-in player can give it
 
 
 # file name -> Core. Mupen64Plus-Next (N64) draws with the graphics card: the built-in player gives it an OpenGL
@@ -45,6 +47,10 @@ CORES = {
     "mame2003_libretro.so": Core("MAME 2003 (0.78)", builtin=True, arcade=True),
     "fbalpha2012_cps3_libretro.so": Core("FB Alpha 2012 CPS-3", builtin=True, arcade=True, states=False),
     "snes9x_libretro.so": Core("Snes9x", builtin=True),     # Super Nintendo games with a DSP / ST01x chip (insertcoin/snes.py)
+    # PlayStation 2: ParaLLEl PS2 (formerly LRPS2, by the PCSX2 team). It needs the BIOS from the player's own
+    # console (insertcoin/bios.py); it draws with OpenGL, which the built-in player gives it (as for N64)
+    "pcsx2_libretro.so": Core("ParaLLEl PS2", ("Sony - PlayStation 2",), builtin=True, stick_dpad=False,
+                              options=(("pcsx2_renderer", "OpenGL"),)),
 }
 
 ENGINE_CORES = {f for f, c in CORES.items() if c.builtin}                  # the built-in player's cores
@@ -64,6 +70,12 @@ def core_short(path):
 def not_builtin_systems():
     """Friendly names of the systems whose usual core the built-in player can't run (["Nintendo 64"])."""
     return sorted({FRIENDLY[s][0] for c in CORES.values() if not c.builtin for s in c.systems if s in FRIENDLY})
+
+
+def option_defaults(path):
+    """The defaults Insert Coin gives a core's own options: {key: value}."""
+    c = CORES.get(core_file(path))
+    return dict(c.options) if c else {}
 
 
 def stick_is_dpad(path):

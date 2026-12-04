@@ -114,7 +114,7 @@ The icon is drawn by `packaging/make_icon.py`.
 - **Release smoke test** (`.github/workflows/release-smoke-test.yml`) runs when a release is published: a fresh
   Ubuntu machine downloads the release's AppImage, checks its SHA-256, and runs `packaging/smoke/smoke.sh`,
   which does what a new player does in a throwaway home folder: `--version`, `--help`, `--setup` (game
-  databases and all 15 emulators from the libretro buildbot), then checks that the test game was test-started
+  databases and every emulator from the libretro buildbot), then checks that the test game was test-started
   and added, and that `--scan`, `--options` and `--log` work. The only game is a tiny colour-screen NES program
   written for this test by `packaging/smoke/make_test_rom.py`, so no game from anywhere is involved. Run it
   yourself with `packaging/smoke/smoke.sh dist/Insert-Coin-*-x86_64.AppImage` (it needs the network), or start

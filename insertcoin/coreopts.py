@@ -14,7 +14,9 @@ Which value the core gets, first match wins:
   4. the player's choice for every game of the core: ~/.config/insert-coin/options/<core>/<core>.json
   5. RetroArch's choice, when it has one (its per-core .opt file, then retroarch-core-options.cfg; key = "value"
      lines, RetroArch's own format), so games play as they did in RetroArch until the player changes something;
-  6. the core's default.
+  6. Insert Coin's default for the core, when it has one (insertcoin/cores.py: a renderer the built-in player
+     can give the core, for example);
+  7. the core's default.
 A stored value the core doesn't offer (any more) is skipped, as RetroArch does. The player makes these choices on
 the command line (insert-coin --options, insertcoin/optscli.py); the engine also keeps the list of options the core
 offered at its last game start in <core>/available.json, since some cores (arcade) only describe them for a game.
@@ -68,8 +70,9 @@ def safe(name):
 
 
 class Options:
-    def __init__(self, core, system=None, writable=True, ra=RA, folder=None):
+    def __init__(self, core, system=None, writable=True, ra=RA, folder=None, defaults=None):
         self.core, self.system, self.writable = core, system or core, writable
+        self.ours = dict(defaults or {})            # Insert Coin's defaults for this core (below every choice)
         self.folder = folder or OPTIONS
         self.defs = {}                     # key -> Option, in the core's order
         self.cats = {}                     # category key -> (desc, info), in the core's order
@@ -124,15 +127,16 @@ class Options:
         return value is not None and (o is None or not o.values or any(v == value for v, _ in o.values))
 
     def value(self, key):
-        for layer in (self.session, self.game_vals, self.mine, self.everywhere, self.ra):
+        for layer in (self.session, self.game_vals, self.mine, self.everywhere, self.ra, self.ours):
             v = layer.get(key)
             if self.offered(key, v): return v
         o = self.defs.get(key)
         return o.default if o else None
 
     def source(self, key):
-        """Where the value comes from: 'game', 'system', 'core', 'retroarch' or 'default'."""
-        for name, layer in (("game", self.game_vals), ("system", self.mine), ("core", self.everywhere), ("retroarch", self.ra)):
+        """Where the value comes from: 'game', 'system', 'core', 'retroarch', 'insert-coin' or 'default'."""
+        for name, layer in (("game", self.game_vals), ("system", self.mine), ("core", self.everywhere), ("retroarch", self.ra),
+                            ("insert-coin", self.ours)):
             if self.offered(key, layer.get(key)): return name
         return "default"
 

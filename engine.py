@@ -34,7 +34,7 @@ from pygame._sdl2 import audio as sdla
 if os.path.dirname(os.path.abspath(__file__)) not in sys.path:     # also when loaded with runpy (docs/make_screenshots.py)
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from paths import RA, APPDIR, SAVES, STATES, SYSTEM, CONFDIR, PICTURE
-from insertcoin.cores import has_face_turbo, has_states, has_turbo, is_arcade, state_warmup, stick_is_dpad
+from insertcoin.cores import has_face_turbo, has_states, has_turbo, is_arcade, option_defaults, state_warmup, stick_is_dpad
 from insertcoin import raremap
 from insertcoin.systems import FRIENDLY
 from insertcoin import glvideo
@@ -379,7 +379,7 @@ class Player:
         self.info = SystemInfo(); self.lib.retro_get_system_info(C.byref(self.info))
         self.name = self.info.library_name.decode(errors="replace")
         log("INFO", f"Core: {self.name} {self.info.library_version.decode(errors='replace')}")
-        self.opts = coreopts.Options(self.name, system, writable=self.interactive)
+        self.opts = coreopts.Options(self.name, system, writable=self.interactive, defaults=option_defaults(core_path))
         self.cbs = [ENV_T(self.env), VIDEO_T(self.video), SAMPLE_T(self.sample), BATCH_T(self.batch),
                     POLL_T(self.poll), STATE_T(self.state)]
         self.log_cb = LOG_T(self.core_log)
@@ -501,6 +501,9 @@ class Player:
             if cmd == 27:                                    # GET_LOG_INTERFACE
                 C.cast(data, C.POINTER(C.c_void_p))[0] = C.cast(self.log_cb, C.c_void_p).value; return True
             if cmd == 14: return self.set_hw_render(data)    # SET_HW_RENDER: the core draws on the graphics card
+            if cmd == 56:                                    # GET_PREFERRED_HW_RENDER: OpenGL (core profile)
+                if data: C.cast(data, C.POINTER(C.c_uint))[0] = 3             # RETRO_HW_CONTEXT_OPENGL_CORE
+                return True
             if cmd == 32:                                    # SET_SYSTEM_AV_INFO
                 self.av = C.cast(data, C.POINTER(AVInfo))[0]; self.grow_gl(); return True
             if cmd == 37:                                    # SET_GEOMETRY

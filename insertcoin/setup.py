@@ -138,7 +138,8 @@ def find_bios(folders, progress=None):
     name), only good ones (by checksum, or a complete Neo Geo BIOS), never replacing one. Returns their names."""
     from insertcoin import bios
     wanted = {}
-    for b in bios.TABLE: wanted.setdefault(os.path.basename(b.file).lower(), []).append(b)
+    for b in bios.TABLE:
+        if not b.file.endswith("/"): wanted.setdefault(os.path.basename(b.file).lower(), []).append(b)   # (not by folder)
     copied = []
     for root in folders:
         for d, dirs, files in os.walk(root):
@@ -153,16 +154,32 @@ def find_bios(folders, progress=None):
     return copied
 
 
+def bios_note(report):
+    """'' or a note for systems whose games were found but which can't start any without a BIOS that's missing
+    (PlayStation 2: the BIOS from the player's own console)."""
+    from insertcoin import bios
+    from insertcoin.cores import DEFAULT_CORE
+    out = []
+    for b in bios.TABLE:
+        if not b.file.endswith("/") or bios.locate(b, bios.OWN_SYSTEM): continue
+        if any(DEFAULT_CORE.get(sy) == b.core and (s["new"] or s["by_type"] or s["listed"])
+               for sy, s in report.get("systems", {}).items()):
+            out.append(f"{b.system} games need {b.title}, to start: put it in "
+                       f"{bios.OWN_SYSTEM.replace(HOME, '~', 1)}/{b.file} (insert-coin --bios checks it).")
+    return "\n".join(out)
+
+
 def get_bios(folders, progress=None):
     from insertcoin import bios
     copied, _ = bios.set_up_own()                               # RetroArch's BIOS folder, if there is one
     found = find_bios(folders, progress)
-    needed = [b for b, status, _, _ in bios.check(bios.OWN_SYSTEM) if b.needed and status != "ok"]
+    needed = [b for b, status, _, _ in bios.check(bios.OWN_SYSTEM)        # (PlayStation 2's: told when its games are found)
+              if b.needed and status != "ok" and not b.file.endswith("/")]
     have = sum(len(fs) for _r, _d, fs in os.walk(bios.OWN_SYSTEM))
     new = copied + len(found)
     note = f"{have:,} file{'s' if have != 1 else ''} in the BIOS folder" + \
            (f" ({new} new" + (f", {len(found)} found with your games" if found else "") + ")" if new else "")
-    if needed: note += "; missing: " + ", ".join(f"{os.path.basename(b.file)} ({b.system})" for b in needed) + \
+    if needed: note += "; missing: " + ", ".join(f"{bios.label(b)} ({b.system})" for b in needed) + \
                        " (only some games need them)"
     return True, note
 
@@ -448,9 +465,11 @@ def terminal(folders, ask=input, interactive=None):
     from insertcoin.adding import tried_note
     note = tried_note(report)
     if note: print(note + "\n")
+    note = bios_note(report)
+    if note: print(note + "\n")
     quick = add_recognised(report, lambda t: line.show(f"  Adding: {t}"))
     line.clear()
-    if quick: print(f"ok  {quick:,} games the databases recognise were added straight away")
+    if quick: print(f"ok  {quick:,} game{'s' if quick != 1 else ''} the databases recognise {'were' if quick != 1 else 'was'} added straight away")
     use_own_library()
     n = to_test(report)
     if n:

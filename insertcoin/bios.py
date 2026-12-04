@@ -8,8 +8,9 @@ player uses Insert Coin's folder as soon as it exists (paths.SYSTEM); RetroArch 
 The table lists each core's BIOS and firmware files with the checksums RetroArch's core information gives
 (libretro's core info files). Most are optional: the games run without them. A few are needed by some games:
 Famicom Disk System games and Neo Geo games whose set doesn't carry the BIOS. Super Nintendo games with a DSP or
-ST01x chip need the chip's files in Mesen-S; without them they play in Snes9x (insertcoin/snes.py). CD systems aren't in Insert Coin yet, so their BIOS files aren't
-listed."""
+ST01x chip need the chip's files in Mesen-S; without them they play in Snes9x (insertcoin/snes.py).
+PlayStation 2 games always need the BIOS of the player's own console (any file name, 4 MB, in pcsx2/bios/): the
+entry is a folder, and a 4 MB file in it counts. Insert Coin never downloads BIOS files: they're copyrighted."""
 import hashlib, os, shutil, zipfile
 from typing import NamedTuple
 from paths import APPDIR, RA, SYSTEM
@@ -27,6 +28,7 @@ class Bios(NamedTuple):
     needed: str = ""            # which games need it ("" = optional: games run without it)
     use: str = ""               # what it does, when optional
     title: str = ""             # its name in messages ("the Famicom Disk System BIOS")
+    # a file ending in "/" is a folder: the core takes a BIOS of any name in it (a PS2_BIOS_SIZE file)
 
 
 _DSP = [f"{chip}.{part}.rom" for chip in ("dsp1", "dsp1b", "dsp2", "dsp3", "dsp4", "st010", "st011")
@@ -54,7 +56,10 @@ TABLE = [
          use="a real European BIOS; PCSX ReARMed has its own built in"),
     Bios("fbneo/neogeo.zip", "Arcade: Neo Geo", "fbneo_libretro.so",
          needed="Neo Geo games whose zip doesn't carry the BIOS"),
+    Bios("pcsx2/bios/", "PlayStation 2", "pcsx2_libretro.so", needed="every PlayStation 2 game",
+         title="the PlayStation 2 BIOS from your own console"),
 ]
+PS2_BIOS_SIZE = 4 * 1024 * 1024                         # a PlayStation 2 BIOS dump is 4 MB, whatever its name
 # what a Neo Geo BIOS zip must hold for FinalBurn Neo: the fixed parts, plus at least one BIOS program (*.sp1 ...)
 NEOGEO_PARTS = {"000-lo.lo", "sfix.sfix", "sm1.sm1"}
 
@@ -69,6 +74,12 @@ def md5(path):
 def locate(b, folder=None):
     """Where a BIOS file is, or None. FinalBurn Neo also looks in the top of the BIOS folder."""
     folder = folder or SYSTEM
+    if b.file.endswith("/"):                            # a folder: the first file in it the size of a BIOS
+        d = f"{folder}/{b.file}"
+        try: names = sorted(os.listdir(d))
+        except OSError: return None
+        return next((os.path.join(d, n) for n in names
+                     if os.path.isfile(os.path.join(d, n)) and os.path.getsize(os.path.join(d, n)) == PS2_BIOS_SIZE), None)
     for p in [f"{folder}/{b.file}"] + ([f"{folder}/{os.path.basename(b.file)}"] if "/" in b.file else []):
         if os.path.isfile(p): return p
     return None
@@ -119,7 +130,15 @@ def needs_missing(core, rom, folder=None):
     if core_file(core) == "mesen_libretro.so" and rom.lower().endswith(".fds"):
         b = TABLE[0]
         return None if locate(b, folder) else b
+    if core_file(core) == "pcsx2_libretro.so":
+        b = next(x for x in TABLE if x.core == "pcsx2_libretro.so")
+        return None if locate(b, folder) else b
     return None
+
+
+def label(b):
+    """A BIOS entry's name for messages and lists ("disksys.rom"; "a BIOS file in pcsx2/bios/")."""
+    return f"a BIOS file in {b.file}" if b.file.endswith("/") else os.path.basename(b.file)
 
 
 def neogeo_bios_missing(folder=None):

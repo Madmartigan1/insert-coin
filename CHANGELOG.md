@@ -7,6 +7,14 @@ Each version is also a [GitHub Release](https://github.com/Madmartigan1/insert-c
 
 ## [Unreleased]
 
+### Added
+- **PlayStation 2**, from your own discs, with **ParaLLEl PS2** (formerly LRPS2, by the PCSX2 team), which the setup
+  installs with the other emulators. Rips of CD games (`.cue` + `.bin`) and DVD games (`.iso`), and `.chd` files,
+  are recognised by their checksum or by the game ID on the disc, with their names and box art. It needs the
+  BIOS from your own PlayStation 2 console: until it's there, starting a game says where it goes instead of
+  failing, and recognised games are added to the library anyway. The emulator draws with OpenGL, as Nintendo 64
+  does. The guide explains ripping (CD and DVD) and the BIOS.
+
 ## [1.1.7] — 2026-12-04
 
 ### Added

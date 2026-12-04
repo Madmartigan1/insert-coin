@@ -8,7 +8,8 @@ from insertcoin.systems import FRIENDLY
 
 class CoreTable(unittest.TestCase):
     def test_built_in_player_cores(self):
-        self.assertEqual(len(ENGINE_CORES), 15)
+        self.assertEqual(len(ENGINE_CORES), 16)
+        self.assertIn("pcsx2_libretro.so", ENGINE_CORES)                     # PlayStation 2 (OpenGL, like N64)
         self.assertIn("mesen_libretro.so", ENGINE_CORES)
         self.assertIn("mupen64plus_next_libretro.so", ENGINE_CORES)         # N64: drawn on the graphics card (glvideo)
         self.assertTrue(is_builtin("/x/cores/fbneo_libretro.so"))

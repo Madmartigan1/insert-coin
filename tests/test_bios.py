@@ -88,7 +88,8 @@ class Bios(unittest.TestCase):
         self.assertIn("\n    (dsp1.data.rom ... st011.program.rom)\n", text)          # their names below it
         for f in ("disksys.rom", "gba_bios.bin", "scph5501.bin"): put(f"{RA_SYS}/{f}", GOOD)
         for b in self.table:
-            if b.needed and not b.file.endswith(".zip"): put(f"{RA_SYS}/{b.file}", GOOD)
+            if b.file.endswith("/"): put(f"{RA_SYS}/{b.file}my console.bin", bytes(bios.PS2_BIOS_SIZE))   # any name
+            elif b.needed and not b.file.endswith(".zip"): put(f"{RA_SYS}/{b.file}", GOOD)
         put(f"{RA_SYS}/gb_bios.bin", GOOD)
         neogeo(f"{RA_SYS}/fbneo/neogeo.zip", ["000-lo.lo", "sfix.sfix", "sm1.sm1", "sp-s2.sp1"])
         self.assertIn("Everything the games need is there.", bios.summary(bios.check(RA_SYS), RA_SYS))

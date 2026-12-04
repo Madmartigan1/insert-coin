@@ -3,17 +3,18 @@ import os, shutil, unittest, zlib
 import support as S
 from insertcoin import discs, scanner
 
-PS1 = "Sony - PlayStation"
+PS1, PS2 = "Sony - PlayStation", "Sony - PlayStation 2"
 ROOT = f"{S.TMP}/disc-roms"
 
 
 def crc(data): return f"{zlib.crc32(data) & 0xffffffff:08x}"
 
 
-def disc_image(boot, filler=b""):
+def disc_image(boot, filler=b"", ps2=False, raw=True):
     """A tiny PlayStation disc as a raw image (2,352-byte Mode 2 sectors, data at byte 24): the volume descriptor at
     sector 16 says PLAYSTATION, the root folder (sector 18) holds SYSTEM.CNF (sector 19), which names the boot file."""
     def sector(data):
+        if not raw: return bytes(data).ljust(2048, b"\0")             # an .iso: 2,048-byte sectors, data only
         s = bytearray(2352); s[0:12] = b"\0" + b"\xff" * 10 + b"\0"; s[15] = 2; s[24:24 + len(data)] = data
         return bytes(s)
     pvd = bytearray(2048); pvd[0] = 1; pvd[1:6] = b"CD001"; pvd[8:40] = b"PLAYSTATION".ljust(32)
@@ -21,15 +22,15 @@ def disc_image(boot, filler=b""):
     name = b"SYSTEM.CNF;1"
     rec = bytearray(33 + len(name)); rec[0] = len(rec); rec[2:6] = (19).to_bytes(4, "little"); rec[32] = len(name)
     rec[33:] = name
-    cnf = f"BOOT = cdrom:\\{boot};1\r\nTCB = 4\r\n".encode()
+    cnf = (f"BOOT2 = cdrom0:\\{boot};1\r\nVER = 1.00\r\nVMODE = NTSC\r\n" if ps2 else f"BOOT = cdrom:\\{boot};1\r\nTCB = 4\r\n").encode()
     out = [sector(b"")] * 16 + [sector(bytes(pvd)), sector(b""), sector(bytes(rec)), sector(cnf + filler)]
     return b"".join(out)
 
 
-def rip(rel, boot, filler=b""):
+def rip(rel, boot, filler=b"", ps2=False):
     """A .bin + .cue rip, as cdrdao and toc2cue make it; returns (cue path, the image's bytes)."""
     folder = os.path.join(ROOT, os.path.dirname(rel)); os.makedirs(folder, exist_ok=True)
-    base = os.path.basename(rel); data = disc_image(boot, filler)
+    base = os.path.basename(rel); data = disc_image(boot, filler, ps2)
     with open(os.path.join(folder, base + ".bin"), "wb") as f: f.write(data)
     cue = os.path.join(folder, base + ".cue")
     with open(cue, "w") as f: f.write(f'FILE "{base}.bin" BINARY\n  TRACK 01 MODE2/2352\n    INDEX 01 00:00:00\n')
@@ -41,7 +42,7 @@ class Discs(unittest.TestCase):
         S.sample_library()
         shutil.rmtree(ROOT, ignore_errors=True); shutil.rmtree(discs.DISC_LISTS, ignore_errors=True)
         self.star, star = rip("ps1/star pilot", "SLUS_123.45", b"star")
-        self.d1, one = rip("ps1/comet dash (Disc 1)", "SLUS_200.01", b"comet 1")
+        self.d1, one = rip("ps1/comet dash (Disc 1)", "SLUS_299.99", b"comet 1")
         self.d2, _ = rip("ps1/comet dash (Disc 2)", "SLUS_200.02", b"comet 2")
         self.dbs = ({crc(star): [(PS1, "Star Pilot (USA)")], crc(one): [(PS1, "Comet Dash (USA) (Disc 1)")],
                      "serial:SLUS-20002": [(PS1, "Comet Dash (USA) (Disc 2) (Rev 1)")],
@@ -86,7 +87,7 @@ class Discs(unittest.TestCase):
     def test_a_listed_disc_game_is_listed_and_a_copy_is_a_copy(self):
         lst = os.path.join(discs.DISC_LISTS, "Comet Dash (USA).m3u")
         listed = [(PS1, lst), (PS1, self.star)]
-        rip("copies/comet dash (Disc 1)", "SLUS_200.01", b"comet 1")                # the same discs again
+        rip("copies/comet dash (Disc 1)", "SLUS_299.99", b"comet 1")                # the same discs again
         rip("copies/comet dash (Disc 2)", "SLUS_200.02", b"comet 2")
         r = self.scan(listed)
         self.assertEqual(r["systems"][PS1]["listed"], 2)
@@ -109,6 +110,26 @@ class Discs(unittest.TestCase):
     def test_setup_counts_disc_rips_as_games(self):
         from insertcoin import setup
         self.assertEqual(setup.count_game_files(f"{ROOT}/ps1"), 3)                    # three .cue sheets, no .bin
+
+    def test_a_playstation_2_disc(self):
+        cue, data = rip("ps2/comet dash 2", "SLUS_299.99", b"a ps2 cd", ps2=True)
+        c = discs.read_cue(cue)
+        self.assertEqual((c["system"], c["serial"]), (PS2, "SLUS-29999"))                # BOOT2: a PS2 disc
+        self.assertEqual(discs.read_cue(self.star)["system"], PS1)                       # BOOT: still PS1
+        self.dbs[0][crc(data)] = [(PS2, "Comet Dash 2 (USA)")]
+        r = self.scan()
+        self.assertEqual({x["path"]: x["name"] for x in r["systems"][PS2]["new"]}, {cue: "Comet Dash 2 (USA)"})
+
+    def test_a_playstation_2_dvd_as_an_iso(self):
+        os.makedirs(f"{ROOT}/ps2", exist_ok=True); iso = f"{ROOT}/ps2/Byte Runner (USA).iso"
+        with open(iso, "wb") as f: f.write(disc_image("SLUS_212.34", b"a dvd", ps2=True, raw=False))
+        self.assertEqual(discs.read_iso(iso), {"crc": None, "system": PS2, "serial": "SLUS-21234"})
+        self.dbs[0]["serial:SLUS-21234"] = [(PS2, "Byte Runner (USA)")]
+        r = self.scan()
+        self.assertEqual([x["name"] for x in r["systems"][PS2]["new"]], ["Byte Runner (USA)"])
+        with open(iso, "wb") as f: f.write(b"\0" * 40000)                             # not a PlayStation disc
+        r = self.scan()
+        self.assertNotIn(PS2, r["systems"]); self.assertIn(iso, [x["path"] for x in r["unknown"]])
 
     def test_the_database_finds_games_by_their_disc_id(self):
         """A tiny .rdb with one record {name, crc, serial}: the ID is a key as well as the checksum."""

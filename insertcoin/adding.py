@@ -165,7 +165,17 @@ def still_good(k, sy, path, defaults):
     """Does an earlier test result stand? Same file, same cores tried, same rules, and a readable reason (results
     from before 1.0.1 may give it as the core's raw '%s' text: those are tested again to get the real one)."""
     return bool(k and k.get("file") == stamp(path) and same_tries(k, cores_to_try(sy, defaults)) and k.get("rules") == RULES
-                and not false_pass(k, path) and not UNFILLED.search(k.get("why") or ""))
+                and not false_pass(k, path) and not UNFILLED.search(k.get("why") or "")
+                and not (k.get("bios") and not k.get("passed") and not bios_missing(k.get("core"), path)))
+
+
+def bios_missing(core, path):
+    """The BIOS every game of this core's system needs, when it's missing (PlayStation 2), else None. Such games
+    can't be test-started: recognised ones go in untested, the others wait until the BIOS is there."""
+    if not core: return None
+    from insertcoin.bios import needs_missing
+    b = needs_missing(core, path)
+    return b if b and b.file.endswith("/") else None
 
 
 def judged(report):
@@ -223,6 +233,7 @@ def add_found(report, starter=test_start, workers=None, progress=None, retry=Fal
         raise ValueError(f"{LIBRARY} couldn't be read: nothing was added")
     # a library built from scratch: recognised console games go straight in (see the top of this file)
     trusted = recognised(report) if trust or not any(s.get("games") for s in doc["systems"]) else set()
+    named = recognised(report)                       # known to the databases (for systems that need a missing BIOS)
     defaults = {s["name"]: s.get("default_core") for s in doc["systems"]}
     have = {g["path"] for s in doc["systems"] for g in s.get("games", [])}
     todo = [c for c in candidates(report) if c[1] not in have]
@@ -255,6 +266,13 @@ def add_found(report, starter=test_start, workers=None, progress=None, retry=Fal
         if not tries or not is_builtin(tries[0]):
             return path, {"file": stamp(path), "tries": tries, "rules": RULES, "passed": False, "core": tries[0] if tries else None,
                           "why": "not tested: the built-in player can't run this system's core yet"}
+        b = bios_missing(tries[0], path)
+        if b:                                         # no game of this system starts without it
+            if path in named:
+                return path, {"file": stamp(path), "tries": tries, "rules": RULES, "passed": True, "core": tries[0], "bios": True,
+                              "why": f"recognised by the databases (not test-started: {b.system} needs its BIOS)", "trusted": True}
+            return path, {"file": stamp(path), "tries": tries, "rules": RULES, "passed": False, "core": tries[0], "bios": True,
+                          "why": f"not tested yet: {b.system} games need {b.title}"}
         why, first, tried, black = "no core for this system", None, [], False
         starts = RETRY_STARTS if path in retried else 2       # some cores start with random memory: black isn't final
         for core in tries:

@@ -24,7 +24,7 @@ if ic --no-such-option 2>/dev/null; then fail "an unknown option was accepted"; 
 echo "== insert-coin --setup ~/Games"
 ic --setup "$HOME/Games" </dev/null | tr "\r" "\n" | tee "$WORK/setup.log" | grep -v "^  "
 grep -q "^ok  Game databases" "$WORK/setup.log" || fail "the game databases weren't fetched"; ok "game databases"
-grep -q "^ok  Emulator cores: 15 ready" "$WORK/setup.log" || fail "not every emulator was installed"; ok "15 emulators"
+grep -Eq "^ok  Emulator cores: [0-9]+ ready$" "$WORK/setup.log" || fail "not every emulator was installed"; ok "$(grep -o "Emulator cores: [0-9]* ready" "$WORK/setup.log")"
 LIB="$HOME/.local/share/insert-coin/library.json"
 python3 - "$LIB" "$GAME" <<'PY' || fail "the test game isn't in the library (its test start failed?)"
 import json, sys

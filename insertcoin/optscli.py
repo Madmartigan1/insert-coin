@@ -15,7 +15,7 @@ import glob, json, os, re, subprocess, sys, textwrap
 
 import paths
 from paths import CORES_DIR, HERE, RA
-from insertcoin.cores import CORES
+from insertcoin.cores import CORES, option_defaults
 from insertcoin.coreopts import Options, read_catalogue, read_values, safe
 from insertcoin.systems import FRIENDLY
 
@@ -114,11 +114,11 @@ def show(file):
     s = stored(name)
     if not got: return unknown(file), 1
     opts, cats, game = got
-    o = Options(name, None, writable=False, folder=folder())
+    o = Options(name, None, writable=False, folder=folder(), defaults=option_defaults(file))
     o.define(opts, cats)
     lines = [f"{name}: {len(o.visible())} settings" + (f" (as listed for {game})" if game else ""),
              f"Change one with: insert-coin --options {short(file)} KEY=VALUE   (add --game NAME for one game only)"]
-    where = {"core": "you, every game", "system": "you", "retroarch": "RetroArch"}
+    where = {"core": "you, every game", "system": "you", "retroarch": "RetroArch", "insert-coin": "Insert Coin"}
     for _k, title, group in o.groups():
         lines += ["", title]
         for x in group:

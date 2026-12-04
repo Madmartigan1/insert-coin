@@ -625,6 +625,31 @@ Insert Coin plays PlayStation games as `.pbp` files and as rips of your own disc
   the disc in its states).
 - Then **Find games** (or `insert-coin --scan --add`) adds them like any other game.
 
+### PlayStation 2 games from your own discs
+
+Insert Coin plays PlayStation 2 games with **ParaLLEl PS2** (formerly LRPS2, by the PCSX2 team), which the setup
+installs with the other emulators. It needs two things from you: your games, ripped from your own discs, and
+**the BIOS from your own PlayStation 2 console**.
+
+- **Ripping:** look at the underside of the disc. A **blue** one is a CD (some early games): rip it exactly like a
+  PlayStation disc, with `cdrdao` (above), into a `.cue` + `.bin`. A **silver** one is a DVD (most games): copy
+  it into one `.iso` with `ddrescue` (`sudo apt install gddrescue`), which goes back for scratched spots:
+  `ddrescue -b 2048 -n /dev/sr0 "Game.iso" "Game.map"`, then `ddrescue -b 2048 -r 3 /dev/sr0 "Game.iso" "Game.map"`
+  (delete `Game.map` when it's done). A DVD game is 1 to 4.7 GB. The free `chdman` tool can pack either kind into
+  a smaller `.chd` that plays the same.
+- **Recognised by the disc itself:** the checksum of a CD rip, or the game ID on any disc (`BOOT2` in its
+  `SYSTEM.CNF`), gives the game its name, year, publisher and box art. A DVD image isn't checksummed (it's
+  gigabytes): the ID is enough.
+- **The BIOS:** PlayStation 2 emulation needs the real BIOS, and there's no free replacement. Copy it from your
+  own console (a 4 MB file; any name) into `~/.local/share/insert-coin/system/pcsx2/bios/`;
+  `insert-coin --bios` shows whether it's there. Insert Coin never downloads BIOS files (they're copyrighted).
+  Until it's there, starting a PlayStation 2 game says so instead of failing; games the databases recognise are
+  added to the library anyway, and the others are test-started once the BIOS is in place.
+- **Graphics:** ParaLLEl PS2 draws with the graphics card. Insert Coin gives it OpenGL (as for Nintendo 64), and
+  sets its renderer to OpenGL unless you choose another with `insert-coin --options pcsx2`. PlayStation 2
+  emulation needs a capable computer: a recent 4-core processor at the least.
+- Memory cards are kept by the emulator in `~/.local/share/insert-coin/system/pcsx2/memcards/`.
+
 ### Setting up (first run)
 
 When Insert Coin starts with no games, it sets itself up, all on the controller:
@@ -731,8 +756,8 @@ Mesen-S.
 
 Insert Coin doesn't download BIOS files (they're copyrighted): copy your own into the folder it shows. When a
 Disk System game can't start for lack of its BIOS, or FinalBurn Neo reports files missing for an arcade game,
-Insert Coin says so when you're back in the menu. CD systems aren't in Insert Coin yet, so their BIOS files
-aren't listed.
+Insert Coin says so when you're back in the menu. **PlayStation 2** games all need the BIOS from your own
+console: see [PlayStation 2 games](#playstation-2-games-from-your-own-discs).
 
 ### Insert Coin's own cores
 

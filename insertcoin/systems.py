@@ -16,6 +16,7 @@ SYSTEMS = [
     ("Sega - 32X", "Sega 32X", "Sega", (200, 60, 60)),
     ("NEC - PC Engine - TurboGrafx 16", "PC Engine", "NEC", (240, 120, 40)),
     ("Sony - PlayStation", "PlayStation", "Sony", (110, 120, 140)),
+    ("Sony - PlayStation 2", "PlayStation 2", "Sony", (40, 70, 170)),
     ("SNK - Neo Geo Pocket", "Neo Geo Pocket", "SNK", (90, 90, 110)),
     ("SNK - Neo Geo Pocket Color", "Neo Geo Pocket Color", "SNK", (40, 160, 170)),
     ("Atari - 2600", "Atari 2600", "Atari", (170, 110, 60)),

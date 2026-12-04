@@ -2,7 +2,7 @@
 import os, pygame, signal, subprocess, sys, time, urllib.parse
 from pygame._sdl2 import controller as sdlc
 from paths import APPDIR, CORES_DIR, HERE, LOGDIR
-from insertcoin.bios import needs_missing, neogeo_bios_missing
+from insertcoin.bios import label as bios_label, needs_missing, neogeo_bios_missing
 from insertcoin.coreinstall import own_core
 from insertcoin.snes import chip_core
 from insertcoin.logs import log
@@ -39,13 +39,23 @@ def after_game(took, quit_by_user, files_missing, g, failed=False):
     exited with an error or crashed) it stopped with an error later on, which used to end with no word at all."""
     if took < 3 and not quit_by_user:
         bios = needs_missing(g.core, g.path)
-        if bios: return f"This game needs {bios.title} ({bios.file}) - see insert-coin --bios"
+        if bios: return f"This game needs {bios.title} ({bios_label(bios)}) - see insert-coin --bios"
         return "The game closed straight away - it may need a different core"
     if files_missing:
         return ("Files are missing for this game; so is the Neo Geo BIOS (see insert-coin --bios)"
                 if neogeo_bios_missing() else "FinalBurn Neo says some of this game's files are missing")
     if failed and not quit_by_user: return CRASHED
     return None
+
+
+def bios_first(g):
+    """Before starting a game: what to tell the player when its system can't start any game without a BIOS that's
+    missing (PlayStation 2), else None. (Without it the game would fail and RetroArch would be tried instead.)"""
+    b = needs_missing(g.core, g.path)
+    if not b or not b.file.endswith("/"): return None
+    from paths import SYSTEM
+    return (f"{b.system} games need {b.title}\nPut it in {SYSTEM.replace(os.path.expanduser('~'), '~', 1)}/{b.file} "
+            "(insert-coin --bios checks it)")
 
 
 class Launcher:
@@ -59,6 +69,9 @@ class Launcher:
         engine = (self.settings.get("engine") or not retroarch_installed()) and is_builtin(g.core)
         if not engine and not retroarch_installed():
             self.err("This game's core isn't one the built-in player runs, and RetroArch isn't installed"); return
+        if engine:                                                   # a BIOS every game of the system needs: say so first
+            msg = bios_first(g)
+            if msg: log.info("Not started: %s", msg.replace("\n", " ")); self.err(msg, 10.0); return
         who = "Built-in player" if engine else "RetroArch"
         self.sfx.play("coin"); self.draw(); self.splash(g, engine)
         self.sfx.finish(); self.sfx.close()                          # hand the audio device to the game
