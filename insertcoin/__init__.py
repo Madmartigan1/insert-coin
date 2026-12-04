@@ -9,6 +9,7 @@
   ownlib       Insert Coin's own library (library.json), imported from RetroArch
   scanner      finds games in the folders and recognises them (--scan; reports only)
   adding       test-starts the games found and adds those that start to the library (--scan --add)
+  coreopts     the cores' own settings and the player's choices;  optscli: insert-coin --options
   coreinstall  Insert Coin's own copies of the cores (--cores);  bios: BIOS files and folder (--bios)
   artwork      Insert Coin's own box-art folder, and the checked copy of RetroArch's (--copy-art)
   games        a game;  names: labels, sorting, versions;  meta: year and publisher
@@ -19,6 +20,6 @@
 """
 import os
 
-__version__ = "1.1.4"
+__version__ = "1.1.5"
 
 os.environ.setdefault("PYGAME_HIDE_SUPPORT_PROMPT", "1")            # before any module imports pygame

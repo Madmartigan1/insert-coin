@@ -285,13 +285,35 @@ installed it is always on.
 - **Emulator messages** appear in the bottom-left corner, as in RetroArch — for example the PC
   Engine core's *6-button mode selected* when **LT** (L2) switches its pad mode. Some older PC
   Engine games can't walk in 6-button mode; press LT again to switch back.
-- **Settings:** each core uses the options you chose for it in RetroArch, if any; otherwise its
-  defaults. BIOS files are read from Insert Coin's own BIOS folder once you've run `--bios` (see
+- **Settings:** each core uses the options you chose with `insert-coin --options` (see
+  [Emulator settings](#emulator-settings---options)), then the ones you chose for it in RetroArch, if any;
+  otherwise its defaults. BIOS files are read from Insert Coin's own BIOS folder once you've run `--bios` (see
   [BIOS files](#bios-files)), otherwise from RetroArch's `system` folder.
 - **`.7z` archives** are opened with the 7-Zip program (`sudo apt install p7zip-full`); `.zip`
   needs nothing extra.
-- **Not there yet:** rewind, fast-forward, shaders beyond the three picture looks, changing core options, and
+- **Not there yet:** rewind, fast-forward, shaders beyond the three picture looks, and
   Vulkan cores (N64's ParaLLEl-RDP plugin). Use **Player: RetroArch** for those.
+
+### Emulator settings (`--options`)
+
+The emulators (cores) have settings of their own: region, palette, overclocking, the N64's resolution and
+renderer, MAME's sound options and so on, each with an explanation written by the core's authors. They are
+for experienced players and are only on the command line, not in the menus.
+
+| Command | What it does |
+|---|---|
+| `insert-coin --options` | List the built-in player's emulators (the short name to type, its full name) and how many settings you changed |
+| `insert-coin --options CORE` | Every setting of that emulator, in its own groups: the name to type, the value now, the choices, the default and the explanation. `CORE` is the short name (`mesen`, `fbneo`, `mame2003_plus`) or the full one (`"MAME 2003-Plus"`) |
+| `insert-coin --options CORE KEY=VALUE ...` | Change one or more settings for every game of that emulator. `VALUE` may be the value or the label shown in brackets; anything the core doesn't offer is refused, with the choices |
+| `insert-coin --options CORE KEY=VALUE --game NAME` | The same for one game. `NAME` is the game's file name without its extension (for arcade games, the set name, such as `cometdsh`); it's the name in the saves folder too |
+| `insert-coin --options CORE KEY=` | Back to the default (RetroArch's choice if you made one there, otherwise the core's) |
+
+A change takes effect the next time a game starts. Which value a game gets, first match wins: the game's
+own choice, the emulator-wide choice, RetroArch's, the core's default. Most cores describe their
+settings when loaded on their own; the arcade cores (FBNeo, MAME 2003, MAME 2003-Plus) only once a game
+is loaded, so the built-in player keeps the list from the last game start, and `--options` asks you to
+play one of their games first. Clearing a setting (`KEY=`) always works. The choices are kept in
+`~/.config/insert-coin/options/` (JSON files, one folder per emulator; delete the folder to undo everything).
 
 ## Browser and Flash games
 
@@ -548,6 +570,7 @@ Start **Insert Coin** from your applications menu, or run:
 | `--setup [FOLDER]` | Set up Insert Coin in the terminal: find the folders with your games (or use the ones named), get the databases, cores and BIOS files, build the library and offer box art; see [Setting up](#setting-up-first-run) |
 | `--shot DIR` | Render sample screens to PNG files in `DIR` and exit — no display needed (for testing) |
 | `--log` | Show the end of Insert Coin's log and the errors of the last game played, for example to paste into a bug report. It only reads the logs |
+| `--options [CORE] [KEY=VALUE...] [--game NAME]` | The emulators' own settings, for experienced players: list them, or change them for every game of an emulator or one game; see [Emulator settings](#emulator-settings---options) |
 | `--bios` | Check the BIOS files the built-in player's cores can use, and give Insert Coin its own BIOS folder (a copy of RetroArch's); see below |
 | `--autostart on`, `off` | Start Insert Coin when you log in, or not (on its own: says which it is). The setup asks once; off unless you say yes |
 | `--art` | Download the box art your games are missing: says how much first and asks (the B menu's *Download box art* in the terminal) |
@@ -762,6 +785,7 @@ can overwrite each other's settings.
 | `~/.cache/insert-coin/meta/` | Cached year/publisher lookups |
 | `~/.config/insert-coin/controllers.json` | Button set-ups for controllers that aren't recognised automatically |
 | `~/.config/insert-coin/players.json` | The order of your controllers (which pad is Player 1, 2…), by their Bluetooth address or serial |
+| `~/.config/insert-coin/options/` | Emulator settings you chose with `--options` (one folder per emulator; `games/` for single games), and each emulator's list of settings from its last game start (`available.json`) |
 | `~/.config/insert-coin/remaps/` | Button layouts you chose for single games in the built-in player (**Controls**) |
 | `~/.config/insert-coin/settings.json` | Your settings: menu sounds, which player, one entry per game or show all, which library |
 | `~/.local/share/insert-coin/library.json` | Insert Coin's own game library (**Library: Insert Coin**), copied from your RetroArch playlists the first time you choose it |

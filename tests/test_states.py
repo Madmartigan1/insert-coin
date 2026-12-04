@@ -274,6 +274,11 @@ class PictureLook(unittest.TestCase):
         self.assertEqual(self.started("vbam", "Nintendo - Game Boy").picture, "sharp")   # other systems unchanged
         self.assertEqual(json.load(open(engine.PICTURE)), {NES: "scanlines"})
 
+    def test_the_playlist_file_name_gets_the_friendly_name(self):
+        p = self.started(system=NES + ".lpl"); p.set_pause(True); p.menu_sel = p.MENU.index("Picture")
+        p.menu_key("right"); self.assertIn("for every NES game", p.osd[0])     # launch.py passes the file's name
+        self.assertEqual(json.load(open(engine.PICTURE)), {NES + ".lpl": "smooth"})   # saved under it, as before
+
     def test_without_a_system_the_core_name_is_used(self):
         p = self.started("blastem", system=None); p.set_picture("smooth")
         self.assertEqual(json.load(open(engine.PICTURE)), {"Blastem": "smooth"})

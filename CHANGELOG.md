@@ -7,6 +7,22 @@ Each version is also a [GitHub Release](https://github.com/Madmartigan1/insert-c
 
 ## [Unreleased]
 
+## [1.1.5] — 2026-12-04
+
+### Added
+- **Emulator settings on the command line**, for experienced players: `insert-coin --options` lists the
+  built-in player's emulators, `insert-coin --options mesen` shows every setting of one (its value, choices,
+  default and explanation), and `insert-coin --options mesen mesen_region=PAL` changes it for every game of
+  that emulator, or for one game with `--game NAME`; `KEY=` goes back to the default. They stay out of the
+  menus on purpose. Settings chosen in RetroArch still count until you change them here.
+
+### Changed
+- The game log (`insert-coin --log`) now says which sound system a game plays through and how much of its sound
+  the sound card actually played, so a silent game shows where the sound stopped.
+
+### Fixed
+- The Picture message named the playlist file ("every FBNeo - Arcade Games.lpl game") instead of the system ("every Arcade game").
+
 ## [1.1.4] — 2026-12-02
 
 ### Added

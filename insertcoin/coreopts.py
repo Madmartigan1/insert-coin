@@ -8,13 +8,16 @@ libretro team, MIT licensed: https://github.com/libretro/libretro-common/blob/ma
 The engine reads those structures (ctypes) and hands plain Python values to `Options.define`.
 
 Which value the core gets, first match wins:
-  1. a value the core set itself this session (SET_VARIABLE, 69);
+  1. a value the core set itself this session (SET_VARIABLE, 70);
   2. the player's choice for this game:      ~/.config/insert-coin/options/<core>/games/<game>.json
   3. the player's choice for this system:    ~/.config/insert-coin/options/<core>/<system>.json
-  4. RetroArch's choice, when it has one (its per-core .opt file, then retroarch-core-options.cfg; key = "value"
+  4. the player's choice for every game of the core: ~/.config/insert-coin/options/<core>/<core>.json
+  5. RetroArch's choice, when it has one (its per-core .opt file, then retroarch-core-options.cfg; key = "value"
      lines, RetroArch's own format), so games play as they did in RetroArch until the player changes something;
-  5. the core's default.
-A stored value the core doesn't offer (any more) is skipped, as RetroArch does.
+  6. the core's default.
+A stored value the core doesn't offer (any more) is skipped, as RetroArch does. The player makes these choices on
+the command line (insert-coin --options, insertcoin/optscli.py); the engine also keeps the list of options the core
+offered at its last game start in <core>/available.json, since some cores (arcade) only describe them for a game.
 """
 import json, os
 from dataclasses import dataclass, field
@@ -75,12 +78,15 @@ class Options:
         self.ra = read_kv(f"{ra}/retroarch-core-options.cfg")
         self.ra.update(read_kv(f"{ra}/config/{core}/{core}.opt"))
         self.mine = read_values(self.system_path())
+        self.everywhere = read_values(self.core_path())
         self.game, self.game_vals = None, {}
         self.changed = False               # told to the core through GET_VARIABLE_UPDATE
 
     # -- files
     def system_path(self): return f"{self.folder}/{safe(self.core)}/{safe(self.system)}.json"
     def game_path(self): return f"{self.folder}/{safe(self.core)}/games/{safe(self.game)}.json"
+    def core_path(self): return f"{self.folder}/{safe(self.core)}/{safe(self.core)}.json"
+    def catalogue_path(self): return f"{self.folder}/{safe(self.core)}/available.json"
 
     def set_game(self, name):
         self.game = name
@@ -118,15 +124,15 @@ class Options:
         return value is not None and (o is None or not o.values or any(v == value for v, _ in o.values))
 
     def value(self, key):
-        for layer in (self.session, self.game_vals, self.mine, self.ra):
+        for layer in (self.session, self.game_vals, self.mine, self.everywhere, self.ra):
             v = layer.get(key)
             if self.offered(key, v): return v
         o = self.defs.get(key)
         return o.default if o else None
 
     def source(self, key):
-        """Where the value comes from: 'game', 'system', 'retroarch' or 'default'."""
-        for name, layer in (("game", self.game_vals), ("system", self.mine), ("retroarch", self.ra)):
+        """Where the value comes from: 'game', 'system', 'core', 'retroarch' or 'default'."""
+        for name, layer in (("game", self.game_vals), ("system", self.mine), ("core", self.everywhere), ("retroarch", self.ra)):
             if self.offered(key, layer.get(key)): return name
         return "default"
 
@@ -150,7 +156,19 @@ class Options:
         if self.game_vals:
             self.game_vals = {}; self.save(self.game_path(), {}); self.changed = True
 
-    # -- for the options screen
+    def save_catalogue(self):
+        """Keep the list of options the core offered (for insert-coin --options): arcade cores describe theirs only
+        once a game is loaded."""
+        if not self.writable or not self.defs: return
+        path = self.catalogue_path(); os.makedirs(os.path.dirname(path), exist_ok=True)
+        d = {"version": 1, "core": self.core, "game": self.game,
+             "options": [{"key": o.key, "desc": o.desc, "info": o.info, "category": o.category,
+                          "values": [list(v) for v in o.values], "default": o.default} for o in self.defs.values()],
+             "categories": {k: list(v) for k, v in self.cats.items()}}
+        with open(path + ".tmp", "w") as f: json.dump(d, f, indent=1)
+        os.replace(path + ".tmp", path)
+
+    # -- lists
     def visible(self):
         return [o for o in self.defs.values() if o.key not in self.hidden and len(o.values) > 1]
 
@@ -164,3 +182,14 @@ class Options:
             g = [o for o in opts if o.category == k]
             if g: out.append((k, desc or k, g))
         return out
+
+
+def read_catalogue(path):
+    """The options a core offered at its last game start: ([Option], {category: (desc, info)}, game) or None."""
+    try: d = json.load(open(path))
+    except (OSError, ValueError): return None
+    try:
+        opts = [Option(o["key"], o.get("desc") or o["key"], o.get("info", ""), o.get("category", ""),
+                       [tuple(v) for v in o.get("values", [])], o.get("default", "")) for o in d["options"]]
+        return opts, {k: tuple(v) for k, v in d.get("categories", {}).items()}, d.get("game")
+    except (KeyError, TypeError, ValueError): return None

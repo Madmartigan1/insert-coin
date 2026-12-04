@@ -6,7 +6,7 @@ itself up, then plays your games.**
 Pick a system, scroll through the box art, press **A** to play. No keyboard, no settings menus: just your
 games, the way a console shows them.
 
-> **Status: 1.1.4.** Tested on Linux Mint 22.3 and Zorin OS 18 with Xbox-style and PlayStation
+> **Status: 1.1.5.** Tested on Linux Mint 22.3 and Zorin OS 18 with Xbox-style and PlayStation
 > controllers. Found a rough edge? Please [report it](CONTRIBUTING.md).
 
 ![Insert Coin's game screen: a box-art carousel over a blurred in-game snapshot, with the title screen in a side panel](docs/screenshots/games.png)
@@ -140,8 +140,25 @@ Everything works from the controller, but the `insert-coin` command has a few ha
 | `insert-coin --allow-ps3-controllers` | Let PS3-style Bluetooth controllers connect (asks first; then restart the computer) |
 | `insert-coin --windowed` | Run in a window instead of full screen |
 | `insert-coin --log` | Show the end of the log and the last game's errors, for a bug report |
+| `insert-coin --options` | For experienced players: the emulators' own settings (see below) |
 | `insert-coin --version` | Which version this is |
 | `insert-coin --help` | Every option, including the advanced ones in the [full guide](docs/GUIDE.md#usage) |
+
+**Emulator settings (for experienced players).** Each emulator has its own settings: region, palette,
+the N64's resolution and renderer, and many more. They are left out of the menus on purpose, and games
+play fine without them. To change them, use the terminal:
+
+```
+insert-coin --options                                   # the emulators, and what you changed
+insert-coin --options mesen                             # every setting of one emulator, with its choices
+insert-coin --options mesen mesen_region=PAL            # change it for every game of that emulator
+insert-coin --options mesen mesen_region=NTSC --game "Star Pilot (USA)"    # or for one game only
+insert-coin --options mesen mesen_region=               # back to the default
+```
+
+A change takes effect the next time a game starts. The arcade emulators (FBNeo, MAME) list their
+settings only after you have played one of their games once. More in the
+[full guide](docs/GUIDE.md#emulator-settings---options).
 
 ## Troubleshooting
 

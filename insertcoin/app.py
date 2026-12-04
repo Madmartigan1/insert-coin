@@ -464,6 +464,9 @@ Options:
   --copy-art             copy RetroArch's box art into Insert Coin's own art folder, and check every picture
   --shot DIR             render sample screens to PNG files and exit (no display needed)
   --log                  show the end of Insert Coin's log and the last game's errors (for bug reports)
+  --options [CORE] [KEY=VALUE...] [--game NAME]
+                         the emulators' own settings, for experienced players: list them, or change them for
+                         every game of an emulator (or one game); not in the menus
   --allow-ps3-controllers  let PS3-style Bluetooth controllers connect (asks first; one system setting, via sudo)
   --version, -V          show which version of Insert Coin this is
   --help, -h             show this help
@@ -472,7 +475,7 @@ Logs: {logdir}/insert-coin.log, and engine-last.log / retroarch-last.log
       beside it for the last game played
 
 More: https://github.com/Madmartigan1/insert-coin#usage"""
-OPTIONS = {"--windowed", "--setup", "--finish-setup", "--scan", "--add", "--retry", "--cores", "--databases", "--bios", "--autostart", "--art", "--copy-art", "--shot", "--log", "--allow-ps3-controllers", "--version", "-V", "--help", "-h"}
+OPTIONS = {"--windowed", "--setup", "--finish-setup", "--scan", "--add", "--retry", "--cores", "--databases", "--bios", "--autostart", "--art", "--copy-art", "--shot", "--log", "--allow-ps3-controllers", "--options", "--game", "--version", "-V", "--help", "-h"}
 
 
 def check_options(a):
@@ -492,6 +495,13 @@ def check_options(a):
         if k + 1 < len(rest) and not rest[k + 1].startswith("-"):
             if rest[k + 1] not in ("on", "off"): return "insert-coin: --autostart takes on or off\nTry: insert-coin --help", 2
             rest = rest[:k + 1] + rest[k + 2:]
+    if "--game" in rest:
+        k = rest.index("--game")
+        if "--options" not in rest or k + 1 >= len(rest) or rest[k + 1].startswith("-"):
+            return "insert-coin: --game NAME goes with --options CORE KEY=VALUE\nTry: insert-coin --help", 2
+        rest = rest[:k + 1] + rest[k + 2:]
+    if "--options" in rest:                                   # its words: a core and KEY=VALUE settings
+        rest = [o for o in rest if o.startswith("-")]
     unknown = [o for o in rest if o not in OPTIONS and o not in folders]
     if unknown: return f"insert-coin: unknown option {unknown[0]}\nTry: insert-coin --help", 2
     if ("--add" in a or "--retry" in a) and "--scan" not in a:
@@ -530,6 +540,11 @@ def main():
     if "--log" in a:                     # only reads the logs: before start_log, so it adds nothing to them
         from insertcoin.logs import show
         print(show()); raise SystemExit(0)
+    if "--options" in a:                 # the emulators' own settings (command line only)
+        from insertcoin import optscli
+        game = a[a.index("--game") + 1] if "--game" in a else None
+        words = [o for o in a if not o.startswith("-") and o != game]
+        raise SystemExit(optscli.main(words, game))
     shot = a[a.index("--shot") + 1] if "--shot" in a else None
     if shot: os.environ["SDL_VIDEODRIVER"] = "dummy"; os.environ["SDL_AUDIODRIVER"] = "dummy"
     if not shot: start_log()

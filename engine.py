@@ -310,6 +310,7 @@ class AudioOut:
     run just fast enough to keep it filled, which also keeps the game at its own correct speed."""
     def __init__(self, rate):
         self.buf = bytearray(); self.lock = threading.Lock(); self.rate = rate; self.produced = 0; self.closing = False
+        self.played = 0                                       # bytes of the game's sound the sound card took
         self.target = int(rate * 0.05) * 4                    # aim for ~50 ms of sound queued
         self.limit = self.target * 4
         self.dev = sdla.AudioDevice(None, False, int(round(rate)), sdla.AUDIO_S16, 2, 512, 0, self._feed)
@@ -320,7 +321,7 @@ class AudioOut:
             mv = memoryview(view); n = mv.nbytes
             if self.closing: mv[:] = bytes(n); return
             with self.lock:
-                take = min(n, len(self.buf)); mv[:take] = self.buf[:take]; del self.buf[:take]
+                take = min(n, len(self.buf)); mv[:take] = self.buf[:take]; del self.buf[:take]; self.played += take
             if take < n: mv[take:] = bytes(n - take)
         except Exception:
             pass
@@ -332,6 +333,14 @@ class AudioOut:
 
     def queued(self):
         return len(self.buf)
+
+
+def sound_system():
+    """Which sound system SDL plays through (pulseaudio, pipewire, alsa...), for the log."""
+    try:
+        lib = padinfo.sdl(); lib.SDL_GetCurrentAudioDriver.restype = C.c_char_p     # pygame-ce's own SDL
+        return (lib.SDL_GetCurrentAudioDriver() or b"unknown").decode()
+    except Exception: return "unknown"
 
 
 # ---------------------------------------------------------------- the player
@@ -387,13 +396,18 @@ class Player:
         L.retro_set_audio_sample(self.cbs[2]); L.retro_set_audio_sample_batch(self.cbs[3])
         L.retro_set_input_poll(self.cbs[4]); L.retro_set_input_state(self.cbs[5])
         self.load_game()
+        if self.interactive:                                  # for insert-coin --options (arcade cores list theirs only now)
+            try: self.opts.save_catalogue()
+            except OSError as e: log("WARN", f"Could not keep the core's option list: {e}")
         self.av = AVInfo(); L.retro_get_system_av_info(C.byref(self.av))
         g, t = self.av.geometry, self.av.timing
         if self.hw: self.start_gl()
         log("INFO", f"Video {g.base_width}x{g.base_height} aspect {g.aspect_ratio:.3f}, {t.fps:.3f} fps, sound {t.sample_rate:.0f} Hz")
         for port in range(2): L.retro_set_controller_port_device(port, DEVICE_JOYPAD)
         if not probe:
-            try: self.audio = AudioOut(t.sample_rate)
+            try:
+                self.audio = AudioOut(t.sample_rate)
+                log("INFO", f"Sound: {sound_system()}")
             except Exception as e: log("WARN", f"No sound: {e}")
             self.load_sram()
         self.load_remap()
@@ -854,7 +868,8 @@ class Player:
 
     @property
     def system_label(self):
-        return FRIENDLY[self.system][0] if self.system in FRIENDLY else (self.system or self.name)
+        name = (self.system or "").removesuffix(".lpl")         # launch.py passes the playlist file's name
+        return FRIENDLY[name][0] if name in FRIENDLY else (name or self.name)
 
     def load_picture(self):
         try: v = json.load(open(PICTURE)).get(self.system_key)
@@ -1427,7 +1442,8 @@ class Player:
                 try: self.keep_continue(frames)
                 except Exception as e: log("WARN", f"No Continue point: {e}")
             # the save is safe now; if a core (or the sound device) hangs while closing, don't leave the player stuck
-            snd = f", {self.audio.produced / 4 / self.audio.rate:.1f} s of sound" if self.audio else ", no sound"
+            snd = (f", {self.audio.produced / 4 / self.audio.rate:.1f} s of sound"
+                   f" ({self.audio.played / 4 / self.audio.rate:.1f} s played by the sound card)") if self.audio else ", no sound"
             def watchdog():
                 log("WARN", "The core did not close within 8 s; leaving anyway")
                 log("INFO", f"Content ran for {frames} frames ({frames / (self.av.timing.fps or 60):.1f} s of game){snd}")
@@ -1465,8 +1481,30 @@ def background_priority():
     except (AttributeError, OSError): pass
 
 
+OPTIONS_MARK = "@@insert-coin-options@@ "
+
+
+def list_options(core_path):
+    """--list-options CORE: the options a core offers without a game, as JSON (for insert-coin --options)."""
+    p = Player.__new__(Player)
+    p.core_path, p.lib, p.keep, p.opt_buf, p.opt_update = core_path, C.CDLL(core_path), [], {}, None
+    p.rotation = p.pixfmt = 0; p.surf = None; p.running = True; p.av = AVInfo(); p.system = None
+    p.disk = None; p.descs = {}; p.hw = p.gl = None; p.probe = True; p.shot = None; p.frames_left = 0
+    info = SystemInfo(); p.lib.retro_get_system_info(C.byref(info)); p.name = info.library_name.decode(errors="replace")
+    p.opts = coreopts.Options(p.name, None, writable=False)
+    p.cbs = [ENV_T(p.env)]; p.log_cb = LOG_T(lambda *a: None)
+    p.lib.retro_set_environment(p.cbs[0]); p.lib.retro_init()
+    return {"core": p.name, "options": [{"key": o.key, "desc": o.desc, "info": o.info, "category": o.category,
+                                         "values": [list(v) for v in o.values], "default": o.default}
+                                        for o in p.opts.defs.values()],
+            "categories": {k: list(v) for k, v in p.opts.cats.items()}}
+
+
 def main():
     a = sys.argv[1:]
+    if a[:1] == ["--list-options"] and len(a) == 2:
+        d = list_options(a[1])                                # (a core may print to stdout too: the list follows a marker)
+        sys.stdout.write("\n" + OPTIONS_MARK + json.dumps(d) + "\n"); sys.stdout.flush(); os._exit(0)   # never unloaded
     if len(a) < 2: print(__doc__); sys.exit(2)
     if "--probe" in a: background_priority()
     frames = int(a[a.index("--frames") + 1]) if "--frames" in a else None
