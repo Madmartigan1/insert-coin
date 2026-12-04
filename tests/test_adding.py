@@ -190,6 +190,13 @@ class Adding(unittest.TestCase):
         self.assertEqual(set(again.calls), {("mesen_libretro.so", "Dark Run (USA).nes")})    # (black: 2 starts)
         self.assertEqual(adding.tried_before(rep), {NES: 1})                                # a readable reason now
 
+    def test_the_summary_counts_right(self):
+        S.core("mupen64plus_next_libretro.so"); rep = report()
+        first = adding.summary(adding.add_found(rep, starter=FakeStarts(fails=["Dark Run"]), workers=1))
+        self.assertIn("Test-started 5 games.", first)                                       # all of them now
+        again = adding.summary(adding.add_found(rep, starter=FakeStarts(), workers=1))
+        self.assertIn("Test-started 1 game (0 now, the rest from earlier runs).", again)      # only the one left out
+
     def test_a_changed_file_is_tested_again(self):
         adding.add_found(report(), starter=FakeStarts(fails=["Dark Run"]), workers=1)
         p = S.rom("new/Dark Run (USA).nes")

@@ -347,7 +347,9 @@ def summary(result):
     from insertcoin.systems import FRIENDLY
     name = lambda sy: FRIENDLY.get(sy, (sy,))[0]
     n = result['tested']
-    lines = [f"Test-started {n:,} game{'' if n == 1 else 's'} ({result['started_now']:,} now, the rest from earlier runs)."]
+    now = result["started_now"]
+    lines = [f"Test-started {n:,} game{'' if n == 1 else 's'}" +
+             (f" ({now:,} now, the rest from earlier runs)." if now != n else ".")]
     if result.get("recognised"):
         lines.append(f"{result['recognised']:,} console games recognised by their checksum went straight in (a new library).")
     if result.get("retried"):

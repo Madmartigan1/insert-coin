@@ -454,7 +454,7 @@ def terminal(folders, ask=input, interactive=None):
     use_own_library()
     n = to_test(report)
     if n:
-        print(f"\nTest-starting {n:,} more games (60 seconds of game time each, no window or sound)...")
+        print(f"\nTest-starting {n:,} more game{'' if n == 1 else 's'} (60 seconds of game time each, no window or sound)...")
         result = adding.add_found(report, progress=lambda a, t: line.show(f"  {a:,} of {t:,}..."))
         line.clear(); print(adding.summary(result))
     if interactive: print(); ask_art(ask)

@@ -7,6 +7,14 @@ Each version is also a [GitHub Release](https://github.com/Madmartigan1/insert-c
 
 ## [Unreleased]
 
+### Added
+- An automatic check on GitHub for every release: a fresh machine downloads the AppImage, sets it up and starts
+  a test game (a tiny colour-screen program written for it), and the tests run on every change.
+
+### Fixed
+- "Test-starting 1 more game", "Scanned 1 file" (were "games", "files"), and no "the rest from earlier runs"
+  when every game was just tested.
+
 ## [1.1.6] — 2026-12-04
 
 ### Changed

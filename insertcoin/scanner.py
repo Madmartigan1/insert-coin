@@ -377,7 +377,7 @@ def summary(report):
     """The report as a few lines of text, one per system."""
     from insertcoin.systems import FRIENDLY
     w = max([len(FRIENDLY.get(s, (s,))[0]) for s in report["systems"]] + [6])
-    lines = [f"Scanned {report['files']:,} files in {', '.join(report['roots'])} "
+    lines = [f"Scanned {report['files']:,} file{'' if report['files'] == 1 else 's'} in {', '.join(report['roots'])} "
              f"({report['files_read']:,} read, {report['took']} s). Nothing was changed.", "",
              f"{'System':<{w}}  {'listed':>7}  {'new':>6}  {'by type':>7}  {'copies':>7}"]
     for sy in sorted(report["systems"], key=lambda s: FRIENDLY.get(s, (s,))[0]):
