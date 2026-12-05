@@ -21,6 +21,8 @@ class Core(NamedTuple):
                                 # many games ignore one loaded during their start-up; Mupen64Plus-Next refuses
                                 # one before its first frame)
     stick_dpad: bool = True     # the left stick also works as the d-pad (not where games read the stick itself: N64)
+    safe_options: tuple = ()    # ((key, value), ...): settings for a game that makes the core crash as it starts
+                                # (N64: angrylion, the slower software graphics, for games the usual GLideN64 crashes on)
 
 
 # file name -> Core. Mupen64Plus-Next (N64) draws with the graphics card: the built-in player gives it an OpenGL
@@ -31,7 +33,7 @@ CORES = {
     "vbam_libretro.so": Core("VBA-M", ("Nintendo - Game Boy", "Nintendo - Game Boy Color",
                                        "Nintendo - Game Boy Advance"), builtin=True, turbo=True),
     "mupen64plus_next_libretro.so": Core("Mupen64Plus-Next", ("Nintendo - Nintendo 64",), builtin=True, stick_dpad=False,
-                                         warmup=10),
+                                         warmup=10, safe_options=(("mupen64plus-rdp-plugin", "angrylion"),)),
     "blastem_libretro.so": Core("BlastEm", ("Sega - Mega Drive - Genesis",), builtin=True),
     "picodrive_libretro.so": Core("PicoDrive", ("Sega - 32X",), builtin=True),
     "mednafen_supergrafx_libretro.so": Core("Beetle SuperGrafx", ("NEC - PC Engine - TurboGrafx 16",), builtin=True, turbo=True,
@@ -49,6 +51,11 @@ CORES = {
 
 ENGINE_CORES = {f for f, c in CORES.items() if c.builtin}                  # the built-in player's cores
 DEFAULT_CORE = {s: f for f, c in CORES.items() for s in c.systems}           # playlist -> its usual core
+
+
+def safe_options(core_path):
+    """The settings to retry a game with when it makes this core crash as it starts (() if none)."""
+    c = CORES.get(core_file(core_path)); return c.safe_options if c else ()
 
 
 def core_file(path):

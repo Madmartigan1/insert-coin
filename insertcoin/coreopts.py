@@ -193,3 +193,13 @@ def read_catalogue(path):
                        [tuple(v) for v in o.get("values", [])], o.get("default", "")) for o in d["options"]]
         return opts, {k: tuple(v) for k, v in d.get("categories", {}).items()}, d.get("game")
     except (KeyError, TypeError, ValueError): return None
+
+
+def use_safe_options(core_name, game_name, pairs):
+    """Gives one game the core's safe settings (cores.Core.safe_options), keeping its other choices.
+    Returns an undo function, or None if the game has them already (nothing to try)."""
+    o = Options(core_name, None, writable=True); o.set_game(game_name)
+    before = dict(o.game_vals)
+    if all(before.get(k) == v for k, v in pairs): return None
+    path = o.game_path(); o.save(path, dict(before, **dict(pairs)))
+    return lambda: o.save(path, before)

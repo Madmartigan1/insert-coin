@@ -6,7 +6,8 @@ from insertcoin.bios import needs_missing, neogeo_bios_missing
 from insertcoin.coreinstall import own_core
 from insertcoin.snes import chip_core
 from insertcoin.logs import log
-from insertcoin.cores import core_file, is_builtin
+from insertcoin.cores import CORES, core_file, is_builtin, safe_options
+from insertcoin.coreopts import use_safe_options
 from insertcoin.settings import retroarch_installed
 from insertcoin.controllers import controller_style, sdl_controller_update
 from insertcoin.names import split_archive
@@ -29,6 +30,8 @@ config_save_on_exit = "false"
 
 
 REPO = "github.com/Madmartigan1/insert-coin"
+SAFE_KEPT = "This game crashed with the usual graphics, so Insert Coin switched it to the safe ones (a bit slower)"
+SAFE_WAIT = 10        # seconds: a crash sooner than this happened as the game started
 CRASHED = ("The game stopped with an error - Insert Coin can't fix that from here; insert-coin --log shows the details\n"
            f"Up for a challenge? Insert Coin is open source: help fix it at {REPO}")
 
@@ -67,7 +70,7 @@ class Launcher:
             f.write(LAUNCH_CFG.replace('video_fullscreen = "true"\n', "") + LAUNCH_CFG_WINDOWED if self.windowed else LAUNCH_CFG)
         pygame.display.quit()
         kind = "engine" if engine else "retroarch"
-        t0 = time.time(); ralog = f"{LOGDIR}/{kind}-last.log"; rc = None
+        t0 = time.time(); ralog = f"{LOGDIR}/{kind}-last.log"; rc = None; safe_kept = False
         run_core, chip_note = own_core(g.core), ""
         if engine:                                                   # a chip game Mesen-S would get stuck on: Snes9x
             instead, _, chip_note = chip_core(g.core, g.path)
@@ -78,10 +81,9 @@ class Launcher:
         try:
             if os.path.exists(ralog): os.replace(ralog, f"{LOGDIR}/{kind}-previous.log")
             if engine:
-                with open(ralog, "w") as out:
-                    rc = subprocess.run([sys.executable, f"{HERE}/engine.py", run_core, g.path, "--title", g.title]
-                                        + (["--system", g.db] if g.db else []) + (["--windowed"] if self.windowed else []),
-                                        stdout=out, stderr=subprocess.STDOUT).returncode
+                rc = self.run_engine(run_core, g, ralog)
+                if rc and rc < 0 and time.time() - t0 < SAFE_WAIT and safe_options(run_core):
+                    rc, t0, safe_kept = self.retry_safe(run_core, g, ralog, rc, t0)
                 if rc and time.time() - t0 < 10 and not retroarch_installed():
                     log.warning("Built-in player could not start it (exit %s); RetroArch isn't installed to try instead", rc)
                 elif rc and time.time() - t0 < 10:                   # didn't start: let RetroArch try it instead
@@ -125,8 +127,33 @@ class Launcher:
                 quit_by_user = "Quit chosen from the game menu" in text
                 files_missing = "[FBNeo]" in text and "is required" in text   # FinalBurn Neo: the set lacks files
             except OSError: pass
-        msg = after_game(took, quit_by_user, files_missing, g, failed=bool(rc))
+        msg = after_game(took, quit_by_user, files_missing, g, failed=bool(rc)) or (SAFE_KEPT if safe_kept else None)
         if msg: self.err(msg, 10.0 if "\n" in msg else 2.0)            # two lines take longer to read
+
+    def run_engine(self, run_core, g, ralog):
+        with open(ralog, "w") as out:
+            return subprocess.run([sys.executable, f"{HERE}/engine.py", run_core, g.path, "--title", g.title]
+                                  + (["--system", g.db] if g.db else []) + (["--windowed"] if self.windowed else []),
+                                  stdout=out, stderr=subprocess.STDOUT).returncode
+
+    def retry_safe(self, run_core, g, ralog, rc, t0):
+        """The core crashed as the game started: once more with the core's safe settings for this game only (N64:
+        software graphics). Kept if it gets past the start, else undone. Returns (exit code, start time, kept)."""
+        pairs = safe_options(run_core)
+        inner = split_archive(g.path)[1]
+        game = os.path.splitext(os.path.basename(inner or g.path))[0]
+        undo = use_safe_options(CORES[core_file(run_core)].name, game, pairs)
+        if not undo: return rc, t0, False                           # it had them already: they don't help
+        what = ", ".join(f"{k} = {v}" for k, v in pairs)
+        log.warning("Built-in player crashed as the game started (signal %d); trying again with %s", -rc, what)
+        os.replace(ralog, ralog.replace("-last.log", "-previous.log"))
+        t0 = time.time(); rc = self.run_engine(run_core, g, ralog)
+        if rc and rc < 0 and time.time() - t0 < SAFE_WAIT:
+            undo(); log.warning("It crashed with %s too: back to the usual settings", what)
+            return rc, t0, False
+        log.info("Kept for this game: %s (undo: insert-coin --options %s %s --game \"%s\")", what,
+                 core_file(run_core).removesuffix("_libretro.so"), " ".join(f"{k}=" for k, _ in pairs), game)
+        return rc, t0, True
 
     def back_from_game(self):
         """The game has ended: screen, controllers (they may have changed), sound, and the lists back."""

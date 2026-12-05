@@ -192,6 +192,42 @@ class OnThePad(unittest.TestCase):
         with self.assertNoLogs("insert-coin", "INFO"): self.poll()
         self.assertIsNone(app.toast)                                           # not told again at every start
 
+    def test_games_added_from_a_terminal_show_on_the_home_screen(self):
+        app = self.app
+        self.poll(); self.assertIsNone(app.toast)                               # nothing changed: nothing said
+        self.add_arcade()                                                       # insert-coin --scan --add, elsewhere
+        app.screen_mode = "games"; self.poll()
+        self.assertNotIn(MAME, [s["id"] for s in app.lib.systems])              # not while the player is in a list
+        app.screen_mode = "systems"
+        with self.assertLogs("insert-coin", "INFO") as logged: self.poll()
+        self.assertIn(MAME, [s["id"] for s in app.lib.systems])
+        self.assertEqual(app.toast[0], "1 more game added")
+        self.assertTrue(any("changed outside Insert Coin" in ln for ln in logged.output))
+        app.toast = None; self.poll(); self.assertIsNone(app.toast)             # said once
+
+    def test_games_taken_out_from_a_terminal(self):
+        app = self.app
+        lib = S.read(paths.LIBRARY); lib["systems"][0]["games"] = []; S.write(paths.LIBRARY, lib)
+        self.poll()
+        self.assertEqual(app.toast[0], "1 game taken out of the library")
+
+    def test_a_library_file_that_cant_be_read_is_left_alone(self):
+        app = self.app
+        with open(paths.LIBRARY, "w") as f: f.write("{half a file")
+        with self.assertLogs("insert-coin", "WARNING"): self.poll()
+        self.assertEqual(app.lib_kind, "insertcoin")                            # no switch to RetroArch's playlists
+        self.assertIn(NES, [s["id"] for s in app.lib.systems])                  # the games shown stay
+        with self.assertNoLogs("insert-coin", "WARNING"): self.poll()           # warned once
+        S.write(paths.LIBRARY, {"version": 1, "systems": [{"name": NES, "default_core": None, "games": []}]})
+        self.poll(); self.assertIn("taken out", app.toast[0])                   # readable again: read
+
+    def test_the_background_runs_own_reload_isnt_told_twice(self):
+        app = self.app
+        setup.write_status(pid=os.getpid(), phase="starting", started=3.0); self.poll()
+        self.add_arcade(); setup.write_status(pid=os.getpid(), phase="tests", n=1, total=9, added=1, started=3.0)
+        self.poll(); self.assertIn("more to come", app.toast[0])
+        app.toast = None; self.poll(); self.assertIsNone(app.toast)
+
     def test_pictures_show_as_they_arrive(self):
         from insertcoin import firstrun
         app = self.app

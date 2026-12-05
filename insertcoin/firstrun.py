@@ -15,6 +15,7 @@ from paths import HOME
 from insertcoin import desktop, setup
 from insertcoin.draw import H, W, rrect, text
 from insertcoin.logs import log
+from insertcoin.ownlib import library_mark
 
 ROWS = 8                                             # folders shown at once
 
@@ -241,6 +242,29 @@ class FirstRun:
         now = time.time()
         if now < getattr(self, "_bg_next", 0): return
         self._bg_next = now + 2
+        try: self.watch_background()
+        finally: self.watch_library()
+
+    def watch_library(self):
+        """Games added (or taken out) by something else, such as `insert-coin --scan --add` in a terminal: the library
+        file changed since it was read. Read again on the home screen, never while the player is in a list."""
+        mark = getattr(self, "lib_mark", None)
+        if mark is None or self.screen_mode != "systems" or library_mark() == mark: return
+        from insertcoin.ownlib import LibraryError, OwnLibrary
+        try: OwnLibrary()                                            # readable? (else keep what's shown; try again later)
+        except LibraryError:
+            if getattr(self, "_lib_bad", None) != library_mark():
+                self._lib_bad = library_mark(); log.warning("Library: the file changed but can't be read; kept the one shown")
+            return
+        before = self.lib_count
+        self.reload_library(quiet=True)
+        more = self.lib_count - before
+        log.info("Library: changed outside Insert Coin; read again (%+d game%s)", more, "" if abs(more) == 1 else "s")
+        if more > 0: self.say(f"{more:,} more game{'' if more == 1 else 's'} added", 4.0)
+        elif more < 0: self.say(f"{-more:,} game{'' if more == -1 else 's'} taken out of the library", 4.0)
+
+    def watch_background(self):
+        now = time.time()
         st = setup.read_status()
         self.bg = st if setup.running(st) else None
         if not st: return

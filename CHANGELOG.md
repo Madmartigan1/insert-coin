@@ -5,7 +5,17 @@ minor versions add features and patch versions fix bugs (before 1.0, minor versi
 things work).
 Each version is also a [GitHub Release](https://github.com/Madmartigan1/insert-coin/releases).
 
-## [Unreleased]
+## [1.1.8] — 2026-12-05
+
+### Added
+- Games added from a terminal (`insert-coin --scan --add`) while Insert Coin is open now show up by themselves
+  on the home screen ("1 more game added"); no restart needed. Games taken out show the same way.
+- `insert-coin --backup`: your saves, save states, settings, library and BIOS files in one checked `.zip` file;
+  `insert-coin --restore FILE` puts it back, here or on another computer (it asks before replacing anything
+  newer, and keeps a copy of what it replaces).
+- An N64 game that crashes the usual graphics (GLideN64) as it starts is tried again with the safe software graphics
+  (angrylion), and they're kept for that game if it then runs. Before, it went to RetroArch, which crashed the same
+  way.
 
 ### Fixed
 - A PlayStation 2 disc ripped by mistake (some early PS2 games are on CDs that look like PlayStation ones) was taken

@@ -5,7 +5,7 @@ from insertcoin import __version__
 from insertcoin.logs import log, start_log
 from insertcoin.web import WebGame
 from insertcoin.library import Library
-from insertcoin.ownlib import open_source
+from insertcoin.ownlib import library_count, library_mark, open_source
 from insertcoin.cores import not_builtin_systems
 from insertcoin.meta import Meta
 from insertcoin.media import Fonts, Images, Sounds
@@ -84,7 +84,10 @@ class App(Pads, Launcher, Screens, FirstRun, PadScreen, PairScreen):
         # Without RetroArch, always Insert Coin's own library (also if it was chosen while RetroArch was here; the
         # saved choice is kept for when it comes back)
         kind = self.settings.get("library") if self.retroarch else "insertcoin"
+        mark = library_mark()                                        # before reading: a change during it is seen later
         self.lib_kind, source, self.lib_note = open_source(kind)
+        self.lib_mark = mark if self.lib_kind == "insertcoin" else None
+        self.lib_count = library_count(source)
         if not quiet: log.info("Library: %s", "Insert Coin" if self.lib_kind == "insertcoin" else "RetroArch playlists")
         lib = Library(one_per_game=self.settings["one_per_game"], source=source)
         lib.info_of = self.game_info
@@ -463,6 +466,8 @@ Options:
   --art                  download the box art your games are missing (asks first, says how much)
   --copy-art             copy RetroArch's box art into Insert Coin's own art folder, and check every picture
   --shot DIR             render sample screens to PNG files and exit (no display needed)
+  --backup [FILE]        save your saves, states, settings, library and BIOS files in one .zip file
+  --restore FILE         put a backup back (asks before replacing anything newer; keeps what it replaces)
   --log                  show the end of Insert Coin's log and the last game's errors (for bug reports)
   --options [CORE] [KEY=VALUE...] [--game NAME]
                          the emulators' own settings, for experienced players: list them, or change them for
@@ -475,7 +480,7 @@ Logs: {logdir}/insert-coin.log, and engine-last.log / retroarch-last.log
       beside it for the last game played
 
 More: https://github.com/Madmartigan1/insert-coin#usage"""
-OPTIONS = {"--windowed", "--setup", "--finish-setup", "--scan", "--add", "--retry", "--cores", "--databases", "--bios", "--autostart", "--art", "--copy-art", "--shot", "--log", "--allow-ps3-controllers", "--options", "--game", "--version", "-V", "--help", "-h"}
+OPTIONS = {"--windowed", "--setup", "--finish-setup", "--scan", "--add", "--retry", "--cores", "--databases", "--bios", "--autostart", "--art", "--copy-art", "--shot", "--log", "--backup", "--restore", "--allow-ps3-controllers", "--options", "--game", "--version", "-V", "--help", "-h"}
 
 
 def check_options(a):
@@ -495,6 +500,14 @@ def check_options(a):
         if k + 1 < len(rest) and not rest[k + 1].startswith("-"):
             if rest[k + 1] not in ("on", "off"): return "insert-coin: --autostart takes on or off\nTry: insert-coin --help", 2
             rest = rest[:k + 1] + rest[k + 2:]
+    if "--backup" in rest:                                    # an optional file or folder to write to
+        k = rest.index("--backup")
+        if k + 1 < len(rest) and not rest[k + 1].startswith("-"): rest = rest[:k + 1] + rest[k + 2:]
+    if "--restore" in rest:
+        k = rest.index("--restore")
+        if k + 1 >= len(rest) or rest[k + 1].startswith("-"):
+            return "insert-coin: --restore needs the backup file\nTry: insert-coin --help", 2
+        rest = rest[:k + 1] + rest[k + 2:]
     if "--game" in rest:
         k = rest.index("--game")
         if "--options" not in rest or k + 1 >= len(rest) or rest[k + 1].startswith("-"):
@@ -540,6 +553,11 @@ def main():
     if "--log" in a:                     # only reads the logs: before start_log, so it adds nothing to them
         from insertcoin.logs import show
         print(show()); raise SystemExit(0)
+    if "--backup" in a or "--restore" in a:   # the player's own things in one file (writes no log: nothing to tell)
+        from insertcoin import backup
+        k = a.index("--backup" if "--backup" in a else "--restore")
+        word = a[k + 1] if k + 1 < len(a) and not a[k + 1].startswith("-") else None
+        raise SystemExit(backup.make(word) if "--backup" in a else backup.restore(word))
     if "--options" in a:                 # the emulators' own settings (command line only)
         from insertcoin import optscli
         game = a[a.index("--game") + 1] if "--game" in a else None

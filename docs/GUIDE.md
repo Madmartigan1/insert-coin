@@ -235,7 +235,10 @@ installed it is always on.
   it a hidden OpenGL context and shows each finished frame like any other. It uses your RetroArch
   settings for the core (resolution, graphics plugin) from
   `~/.config/retroarch/config/Mupen64Plus-Next/Mupen64Plus-Next.opt`; a setting that needs Vulkan
-  (the ParaLLEl-RDP plugin) makes the game open in RetroArch instead. The left stick is the N64's
+  (the ParaLLEl-RDP plugin) makes the game open in RetroArch instead. A game that makes GLideN64 crash
+  as it starts is started once more with angrylion, the slower but very safe software graphics; if that works
+  it's kept for that game only ("switched it to the safe ones"), and
+  `insert-coin --options mupen64plus_next mupen64plus-rdp-plugin= --game NAME` puts it back. The left stick is the N64's
   stick only (on other systems it also works as the d-pad), the right stick gives the C-buttons, LT
   is Z, as in RetroArch.
 - **Button layouts made in RetroArch** (remap files in `~/.config/retroarch/config/remaps/`, e.g.
@@ -569,6 +572,8 @@ Start **Insert Coin** from your applications menu, or run:
 | `--windowed` | Run in a window instead of fullscreen — games too (handy for testing next to a terminal) |
 | `--setup [FOLDER]` | Set up Insert Coin in the terminal: find the folders with your games (or use the ones named), get the databases, cores and BIOS files, build the library and offer box art; see [Setting up](#setting-up-first-run) |
 | `--shot DIR` | Render sample screens to PNG files in `DIR` and exit — no display needed (for testing) |
+| `--backup [FILE]` | Write your own things to one `.zip` (`~/insert-coin-backup-DATE.zip`, or the file or folder named): battery saves, save states and Continue points, the library, Favorites, Recently Played, disc lists, `~/.config/insert-coin` (every setting) and the BIOS folder. Not box art, cores, databases or games. Every file is read back and checked against the list (`backup.json`, with sha256s) |
+| `--restore FILE` | Put a backup back. Close Insert Coin first. Files that are the same are skipped; a file that's newer here is only replaced if you say so; every file replaced is kept in `~/.local/share/insert-coin/replaced-by-restore-DATE/`. Paths in the backup's home folder are moved to this one's, and it says how many library games aren't on this computer (`--setup` finds them) |
 | `--log` | Show the end of Insert Coin's log and the errors of the last game played, for example to paste into a bug report. It only reads the logs |
 | `--options [CORE] [KEY=VALUE...] [--game NAME]` | The emulators' own settings, for experienced players: list them, or change them for every game of an emulator or one game; see [Emulator settings](#emulator-settings---options) |
 | `--bios` | Check the BIOS files the built-in player's cores can use, and give Insert Coin its own BIOS folder (a copy of RetroArch's); see below |
@@ -594,10 +599,11 @@ Start **Insert Coin** from your applications menu, or run:
    (see below). Files it has seen before aren't read again, so this is quick.
 3. *(Optional)* Run `sync_thumbnails.py` to get box art for them (see
    [Getting artwork](#getting-artwork-sync_thumbnailspy)).
-4. Restart Insert Coin: it reads the library when it starts.
+4. That's it: if Insert Coin is open, it notices the change and shows the new games the next time you're on
+   the home screen ("N more games added"). No restart needed.
 
-**With *Library: RetroArch*:** scan the folder in RetroArch (*Import Content → Scan Directory*), then do
-steps 3 and 4.
+**With *Library: RetroArch*:** scan the folder in RetroArch (*Import Content → Scan Directory*), do step 3, then
+restart Insert Coin: it reads RetroArch's playlists when it starts.
 
 Since 0.8 `--scan --add` test-starts and adds Nintendo 64 games too (run `--cores` first, so the N64 core is
 installed).

@@ -6,7 +6,7 @@ itself up, then plays your games.**
 Pick a system, scroll through the box art, press **A** to play. No keyboard, no settings menus: just your
 games, the way a console shows them.
 
-> **Status: 1.1.7.** Tested on Linux Mint 22.3 and Zorin OS 18 with Xbox-style and PlayStation
+> **Status: 1.1.8.** Tested on Linux Mint 22.3 and Zorin OS 18 with Xbox-style and PlayStation
 > controllers. Found a rough edge? Please [report it](CONTRIBUTING.md).
 
 ![Insert Coin's game screen: a box-art carousel over a blurred in-game snapshot, with the title screen in a side panel](docs/screenshots/games.png)
@@ -139,6 +139,8 @@ Everything works from the controller, but the `insert-coin` command has a few ha
 | `insert-coin --autostart on` / `off` | Start Insert Coin when you log in, or not |
 | `insert-coin --allow-ps3-controllers` | Let PS3-style Bluetooth controllers connect (asks first; then restart the computer) |
 | `insert-coin --windowed` | Run in a window instead of full screen |
+| `insert-coin --backup` | Save your saves, save states, settings, library and BIOS files in one `.zip` file in your home folder (or `--backup FOLDER`) |
+| `insert-coin --restore FILE` | Put a backup back, here or on another computer (asks before replacing anything newer) |
 | `insert-coin --log` | Show the end of the log and the last game's errors, for a bug report |
 | `insert-coin --options` | For experienced players: the emulators' own settings (see below) |
 | `insert-coin --version` | Which version this is |
@@ -187,8 +189,12 @@ rm -f ~/.local/bin/insert-coin ~/.local/share/icons/hicolor/256x256/apps/insert-
 rm -rf ~/.local/share/insert-coin ~/.config/insert-coin ~/.local/state/insert-coin ~/.cache/insert-coin ~/.cache/retroarch-thumb-sync
 ```
 
-and delete the AppImage. This deletes your saves and save states too: copy `~/.local/share/insert-coin/saves`
-and `states` first to keep them. Your games are never touched.
+and delete the AppImage. This deletes your saves and save states too: run `insert-coin --backup` first to keep
+them. Your games are never touched.
+
+**To move to another computer**, run `insert-coin --backup`, set Insert Coin up on the new one, then
+`insert-coin --restore` the file there. Box art, emulators and game databases aren't in the backup: the setup
+gets them again.
 
 ## More
 

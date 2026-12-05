@@ -206,6 +206,18 @@ class RetroArchKeepingOwn(RetroArch):
         self._own(HISTORY, lambda d: put_first(d, g))
 
 
+def library_mark():
+    """What the library file looks like on disk now (changed by a terminal --scan --add, say), or None if absent."""
+    try: st = os.stat(LIBRARY); return (st.st_mtime_ns, st.st_size)
+    except OSError: return None
+
+
+def library_count(source):
+    """How many games Insert Coin's own library lists (0 for RetroArch's playlists)."""
+    doc = getattr(source, "doc", None)
+    return sum(len(s.get("games", ())) for s in doc["systems"]) if isinstance(doc, dict) else 0
+
+
 def open_source(kind):
     """The source for the "library" setting: ("insertcoin" or "retroarch", source, a note for the user or None).
     The note is "imported" the first time (the app words it, counting the games it shows) or a fallback message.
