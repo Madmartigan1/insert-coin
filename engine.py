@@ -38,7 +38,7 @@ from insertcoin.cores import has_face_turbo, has_states, has_turbo, is_arcade, s
 from insertcoin import raremap
 from insertcoin.systems import FRIENDLY
 from insertcoin import glvideo
-from insertcoin import padinfo, players
+from insertcoin import idlepads, padinfo, players
 from insertcoin import coreopts
 W, H = 1920, 1080
 
@@ -986,6 +986,29 @@ class Player:
         if gone: self.pad_lost(gone)
         return seats
 
+    @property
+    def idle(self):
+        """Switches off wireless pads left alone while the game is paused (insertcoin/idlepads.py); never in test runs."""
+        if getattr(self, "_idle", None) is None:
+            mins = 0
+            try:
+                if self.interactive:
+                    from insertcoin.settings import load_settings
+                    mins = idlepads.minutes(load_settings())
+            except Exception: mins = 0
+            self._idle = idlepads.IdleWatch(mins)
+        return self._idle
+
+    def watch_idle_pads(self):
+        seated = {}
+        for p in self.pads:
+            if not p: continue
+            try: seated[p[0].as_joystick().get_instance_id()] = p[0].name
+            except Exception: pass
+        for name in self.idle.check(list(seated), seated):
+            m = self.idle.limit // 60
+            log("INFO", f"Controller switched off after {m} minute{'' if m == 1 else 's'} without use (game paused): {name}")
+
     def pad_lost(self, seats):
         self.lost = sorted(set(self.lost) | set(seats)); self.back = [n for n in self.back if n not in seats]
         log("INFO", f"Controller disconnected: player {', '.join(str(n + 1) for n in seats)}")
@@ -1136,6 +1159,8 @@ class Player:
         for e in pygame.event.get():
             if e.type == pygame.QUIT: self.running = False; continue
             if e.type in (pygame.CONTROLLERDEVICEADDED, pygame.CONTROLLERDEVICEREMOVED): self.open_pads(); continue
+            if e.type == pygame.CONTROLLERBUTTONDOWN or (e.type == pygame.CONTROLLERAXISMOTION and idlepads.moved(e.value)):
+                self.idle.used(e.instance_id)
             if e.type == pygame.CONTROLLERBUTTONDOWN: self.style = self.pad_style(e.instance_id)
             elif e.type == pygame.KEYDOWN and e.key != pygame.K_ESCAPE: self.style = "keyboard"
             if self.paused and self.mode == "wait":            # waiting for the button to give a game action
@@ -1179,6 +1204,7 @@ class Player:
 
     def set_pause(self, on):
         self.paused = on; self.menu_sel = 0; self.mode = "pause"
+        self.idle.restart()                                   # idle time counts only while paused, from the pause
         if on: self.disc_pick = self.disc_index() if self.discs() > 1 else 0
         if not on and self.audio:
             with self.audio.lock: self.audio.buf.clear()          # no stale sound after a pause
@@ -1416,7 +1442,7 @@ class Player:
                 self.events()
                 ran = 0
                 if self.paused:
-                    self.present(); self.clock.tick(60); continue
+                    self.watch_idle_pads(); self.present(); self.clock.tick(60); continue
                 if self.audio:                               # run the core just fast enough to keep the sound fed
                     while self.running and self.audio.queued() < self.audio.target and ran < 4:
                         self.step(); ran += 1

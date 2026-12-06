@@ -6,7 +6,7 @@ itself up, then plays your games.**
 Pick a system, scroll through the box art, press **A** to play. No keyboard, no settings menus: just your
 games, the way a console shows them.
 
-> **Status: 1.1.8.** Tested on Linux Mint 22.3 and Zorin OS 18 with Xbox-style and PlayStation
+> **Status: 1.1.9.** Tested on Linux Mint 22.3 and Zorin OS 18 with Xbox-style and PlayStation
 > controllers. Found a rough edge? Please [report it](CONTRIBUTING.md).
 
 ![Insert Coin's game screen: a box-art carousel over a blurred in-game snapshot, with the title screen in a side panel](docs/screenshots/games.png)
@@ -128,6 +128,10 @@ Press a button on a pad to find its row. From there:
 If a controller drops out during a game (switched off, flat battery), the game pauses until it's back. The
 other players keep their places.
 
+Like a console, Insert Coin switches a wireless controller off after 10 minutes without use, to save its
+battery. Press its home button (PS, Xbox…) to wake it. A game being played never loses a controller this way;
+a paused one does. Change the time with `insert-coin --controller-timeout MINUTES` (or `off`).
+
 ## Commands
 
 Everything works from the controller, but the `insert-coin` command has a few handy extras:
@@ -138,6 +142,7 @@ Everything works from the controller, but the `insert-coin` command has a few ha
 | `insert-coin --art` | Download the box art your games are missing (says how much first) |
 | `insert-coin --autostart on` / `off` | Start Insert Coin when you log in, or not |
 | `insert-coin --allow-ps3-controllers` | Let PS3-style Bluetooth controllers connect (asks first; then restart the computer) |
+| `insert-coin --controller-timeout 20` | Switch unused wireless controllers off after 20 minutes instead of 10 (`off`: never) |
 | `insert-coin --windowed` | Run in a window instead of full screen |
 | `insert-coin --backup` | Save your saves, save states, settings, library and BIOS files in one `.zip` file in your home folder (or `--backup FOLDER`) |
 | `insert-coin --restore FILE` | Put a backup back, here or on another computer (asks before replacing anything newer) |

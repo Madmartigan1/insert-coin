@@ -13,6 +13,7 @@ from insertcoin.settings import load_settings, retroarch_installed, save_setting
 from insertcoin.draw import H, W
 from insertcoin.launch import Launcher
 from insertcoin.pads import Pads
+from insertcoin.idlepads import IdleWatch, minutes as idle_minutes, moved as pad_moved
 from insertcoin.screens import Screens
 from insertcoin.firstrun import FirstRun
 from insertcoin.padscreen import PadScreen
@@ -47,6 +48,7 @@ class App(Pads, Launcher, Screens, FirstRun, PadScreen, PairScreen):
         self.pad_quit = {}; self.cur_pad = None                    # instance id -> quit-combo words; last pad used
         self.raw = {}; self.raw_map = {}                           # unrecognised joysticks: instance id -> Joystick / mapping
         self.saved_maps = self.load_maps(); self.setup = None
+        self.idle = IdleWatch(0 if shot else idle_minutes(self.settings))   # idle wireless pads are switched off
         self.style = "keyboard"                                    # button hints follow the last device used
         self.open_pads()
         if self.pad_style: self.cur_pad, self.style = next(iter(self.pad_style.items()))
@@ -373,6 +375,10 @@ class App(Pads, Launcher, Screens, FirstRun, PadScreen, PairScreen):
              pygame.CONTROLLER_BUTTON_RIGHTSTICK: "search"}
         JOY = (pygame.JOYBUTTONDOWN, pygame.JOYBUTTONUP, pygame.JOYHATMOTION, pygame.JOYAXISMOTION)
         jid = getattr(e, "instance_id", None)
+        if e.type in (pygame.CONTROLLERBUTTONDOWN, pygame.JOYBUTTONDOWN) or \
+           (e.type == pygame.JOYHATMOTION and e.value != (0, 0)) or \
+           (e.type == pygame.CONTROLLERAXISMOTION and pad_moved(e.value)) or \
+           (e.type == pygame.JOYAXISMOTION and pad_moved(e.value, 1.0)): self.idle.used(jid)
         if e.type == pygame.JOYDEVICEADDED: self.pad_plugged()
         elif e.type == pygame.JOYDEVICEREMOVED and jid in self.raw:
             if self.setup and self.setup["iid"] == jid: self.cancel_setup()
@@ -441,7 +447,7 @@ class App(Pads, Launcher, Screens, FirstRun, PadScreen, PairScreen):
         self.running = True
         while self.running:
             for e in pygame.event.get(): self.handle(e)
-            self.tick_repeat(); self.poll_background(); self.draw(); pygame.display.flip(); self.clock.tick(60)
+            self.tick_repeat(); self.poll_background(); self.watch_idle_pads(); self.draw(); pygame.display.flip(); self.clock.tick(60)
         pygame.quit()
 
 
@@ -473,6 +479,9 @@ Options:
                          the emulators' own settings, for experienced players: list them, or change them for
                          every game of an emulator (or one game); not in the menus
   --allow-ps3-controllers  let PS3-style Bluetooth controllers connect (asks first; one system setting, via sudo)
+  --controller-timeout [MINUTES|off]
+                         switch wireless controllers off after this many minutes without use (10 unless changed;
+                         without a value: say what it is)
   --version, -V          show which version of Insert Coin this is
   --help, -h             show this help
 
@@ -480,7 +489,7 @@ Logs: {logdir}/insert-coin.log, and engine-last.log / retroarch-last.log
       beside it for the last game played
 
 More: https://github.com/Madmartigan1/insert-coin#usage"""
-OPTIONS = {"--windowed", "--setup", "--finish-setup", "--scan", "--add", "--retry", "--cores", "--databases", "--bios", "--autostart", "--art", "--copy-art", "--shot", "--log", "--backup", "--restore", "--allow-ps3-controllers", "--options", "--game", "--version", "-V", "--help", "-h"}
+OPTIONS = {"--windowed", "--setup", "--finish-setup", "--scan", "--add", "--retry", "--cores", "--databases", "--bios", "--autostart", "--art", "--copy-art", "--shot", "--log", "--backup", "--restore", "--allow-ps3-controllers", "--controller-timeout", "--options", "--game", "--version", "-V", "--help", "-h"}
 
 
 def check_options(a):
@@ -500,6 +509,9 @@ def check_options(a):
         if k + 1 < len(rest) and not rest[k + 1].startswith("-"):
             if rest[k + 1] not in ("on", "off"): return "insert-coin: --autostart takes on or off\nTry: insert-coin --help", 2
             rest = rest[:k + 1] + rest[k + 2:]
+    if "--controller-timeout" in rest:                        # an optional number of minutes, or off
+        k = rest.index("--controller-timeout")
+        if k + 1 < len(rest) and not rest[k + 1].startswith("-"): rest = rest[:k + 1] + rest[k + 2:]
     if "--backup" in rest:                                    # an optional file or folder to write to
         k = rest.index("--backup")
         if k + 1 < len(rest) and not rest[k + 1].startswith("-"): rest = rest[:k + 1] + rest[k + 2:]
@@ -550,6 +562,11 @@ def main():
     if "--allow-ps3-controllers" in a:
         from insertcoin.pairing import allow_ps3
         raise SystemExit(allow_ps3())
+    if "--controller-timeout" in a:      # how long an unused wireless controller stays on
+        from insertcoin import idlepads
+        k = a.index("--controller-timeout")
+        word = a[k + 1] if k + 1 < len(a) and not a[k + 1].startswith("-") else None
+        raise SystemExit(idlepads.command(word))
     if "--log" in a:                     # only reads the logs: before start_log, so it adds nothing to them
         from insertcoin.logs import show
         print(show()); raise SystemExit(0)

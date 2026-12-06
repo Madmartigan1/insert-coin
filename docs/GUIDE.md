@@ -211,6 +211,15 @@ Switch / SNES-style means controllers with the Nintendo layout: Switch Pro, Joy-
   player pauses: *Player 2's controller disconnected*. Switch it back on and it takes its own player
   again, or press A to carry on without it. The other players keep their numbers either way, and a
   pad that connects later takes the empty place.
+- **Idle controllers switch off.** Linux keeps a Bluetooth controller connected for as long as its
+  battery lasts (a PS3 pad only switches itself off when a console tells it to). So, like a console,
+  Insert Coin disconnects a wireless controller nobody has touched for 10 minutes, and the pad switches
+  itself off; its home button (PS, Xbox…) wakes it as usual. This happens in the menus and while a game
+  in the built-in player is paused, never while a game is being played (and not in RetroArch). Wired
+  pads are left alone. `insert-coin --controller-timeout` says the time, `--controller-timeout 20`
+  changes it (1 to 240 minutes) and `--controller-timeout off` turns it off; it's kept in
+  `settings.json` as `controller_timeout`. Close Insert Coin first: it would write the old time back.
+  Disconnecting uses BlueZ's `bluetoothctl disconnect`, which needs no password.
 - **In games**, RetroArch uses its own controller profiles. The built-in player uses the same
   layout as RetroArch's standard pad: the face buttons by position (bottom, right, left, top), so
   a game's "jump on the bottom button" stays on the bottom button whatever pad you use. Each pad
@@ -587,6 +596,7 @@ Start **Insert Coin** from your applications menu, or run:
 | `--scan --add --retry` | The same, and give the games left out for a black screen up to 6 more starts each |
 | `--version`, `-V` | Show which version of Insert Coin this is, for example `Insert Coin 1.0.3` |
 | `--allow-ps3-controllers` | Let PS3-style Bluetooth controllers connect: explains and asks first, keeps a backup, then adds `ClassicBondedOnly=false` to `/etc/bluetooth/input.conf` with sudo. Restart the computer afterwards (see [Controllers](#controllers)) |
+| `--controller-timeout [MINUTES\|off]` | Switch a wireless controller off after this many minutes without use (10 unless changed; `off` = never). Without a value it says the time (see [Controllers](#controllers)) |
 | `--help`, `-h` | List these options. An option Insert Coin doesn't know is refused with a message; it never opens the app |
 
 ### Adding new games

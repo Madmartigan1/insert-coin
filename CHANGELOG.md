@@ -5,6 +5,14 @@ minor versions add features and patch versions fix bugs (before 1.0, minor versi
 things work).
 Each version is also a [GitHub Release](https://github.com/Madmartigan1/insert-coin/releases).
 
+## [1.1.9] — 2026-12-05
+
+### Added
+- Like a console, Insert Coin switches a wireless controller off after 10 minutes without use, to save its
+  battery (Linux keeps Bluetooth pads connected until they go flat). In the menus, and while a game in the
+  built-in player is paused; never while a game is being played. `insert-coin --controller-timeout MINUTES`
+  changes the time, `off` turns it off.
+
 ## [1.1.8] — 2026-12-05
 
 ### Added

@@ -32,6 +32,7 @@ class Pads:
         last = self.cur_pad
         self.pads = {}; self.pad_style = {}; self.pad_quit = {}; self.raw = {}; self.raw_map = {}
         self.open_pads()
+        if hasattr(self, "idle"): self.idle.restart()            # the idle clocks start again after a game
         now = list(self.pad_style)
         if last in now: return
         if now:
@@ -42,6 +43,16 @@ class Pads:
             self.cur_pad, self.style = None, "keyboard"
         if self.raw and not now:
             self.say("Controller connected - press a button on it to set it up", 3.0)
+
+    def watch_idle_pads(self):
+        """Switches off a wireless controller nobody has touched for a while (insertcoin/idlepads.py)."""
+        names = {}
+        for c in self.pads.values():
+            try: names[c.as_joystick().get_instance_id()] = c.name
+            except Exception: pass
+        for name in self.idle.check(list(self.pad_style), names):
+            m = self.idle.limit // 60
+            log.info("Controller switched off after %d minute%s without use: %s", m, "" if m == 1 else "s", name)
 
     def pad_plugged(self):
         """A controller was connected: the button hints switch to it straight away (not only after a button press)."""
