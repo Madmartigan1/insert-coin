@@ -14,7 +14,7 @@ and changes no system setting by itself: `insert-coin --allow-ps3-controllers` m
 PS3 clones need, in a terminal, after asking. Many PS3 clones can't bond, which BlueZ refuses by default (ClassicBondedOnly in
 /etc/bluetooth/input.conf); bonded_only() reads it so the screen can point to that command.
 """
-import fcntl, os, pty, re, shutil, struct, subprocess, termios, threading, time
+import os, re, shutil, struct, subprocess, threading, time
 
 ANSI = re.compile(r"\x1b\[[0-9;]*[A-Za-z]|\x01|\x02")
 ADDR = r"([0-9A-F]{2}(?::[0-9A-F]{2}){5})"
@@ -96,6 +96,10 @@ class Session:
     def start(self):
         exe = program()
         if not exe: self.error = "no-bluez"; return
+        try:
+            import fcntl, pty, termios                              # Linux only, so loaded here, not at the top
+        except ImportError:
+            self.error = "no-bluez"; return
         try:
             # In a pseudo-terminal: bluetoothctl only acts as the agent when it can ask questions (a terminal);
             # through a plain pipe it says "Failed to register agent object". Wide, so lines never wrap.

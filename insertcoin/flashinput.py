@@ -1,5 +1,5 @@
 """Optional DevTools-pipe input for Flash games (off: FLASH_DEVTOOLS_INPUT = False)."""
-import fcntl, json, os, pygame, threading, time
+import json, os, pygame, threading, time
 from insertcoin.web import FLASH_BUTTONS
 
 
@@ -31,6 +31,7 @@ class PageInput:
 
     def child_fds(self):
         """Run in the browser process before it starts: put the pipe ends where Chrome expects them."""
+        import fcntl                                                # Linux only, so loaded here, not at the top
         r = fcntl.fcntl(self.to_chrome[0], fcntl.F_DUPFD, 10); w = fcntl.fcntl(self.from_chrome[1], fcntl.F_DUPFD, 10)
         os.dup2(r, 3); os.dup2(w, 4)                                 # (via high numbers: either end may be 3 or 4)
 

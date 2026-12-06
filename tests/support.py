@@ -8,7 +8,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TMP = tempfile.mkdtemp(prefix="insert-coin-tests-")
 atexit.register(shutil.rmtree, TMP, ignore_errors=True)
 logging.getLogger("insert-coin").addHandler(logging.NullHandler())   # expected warnings stay out of the output
-os.environ.update(HOME=TMP, XDG_STATE_HOME=f"{TMP}/state", XDG_CONFIG_HOME=f"{TMP}/.config",   # (CI sets XDG_*)
+os.environ.update(HOME=TMP, USERPROFILE=TMP, XDG_STATE_HOME=f"{TMP}/state", XDG_CONFIG_HOME=f"{TMP}/.config",   # (CI sets XDG_*)
                   XDG_DATA_HOME=f"{TMP}/.local/share", XDG_CACHE_HOME=f"{TMP}/.cache", INSERT_COIN_CONFIG=f"{TMP}/config",
                   INSERT_COIN_SAVES=f"{TMP}/saves", SDL_VIDEODRIVER="dummy", SDL_AUDIODRIVER="dummy")
 if "paths" in sys.modules and sys.modules["paths"].HOME != TMP:
@@ -16,6 +16,9 @@ if "paths" in sys.modules and sys.modules["paths"].HOME != TMP:
 if ROOT not in sys.path: sys.path.insert(0, ROOT)
 
 import paths                                                        # noqa: E402  (after HOME is set)
+
+if os.path.normcase(os.path.expanduser("~")) != os.path.normcase(TMP) or paths.HOME != TMP:   # Windows reads USERPROFILE
+    raise RuntimeError(f"the tests' home folder isn't the temporary one ({paths.HOME}): they would use the real one")
 
 RA = paths.RA
 CORES = f"{RA}/cores"
