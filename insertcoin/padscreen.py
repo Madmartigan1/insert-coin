@@ -124,6 +124,7 @@ class PadScreen:
             if sub: text(self.screen, self.fonts(22), sub, (r.x + 300, r.centery + 22), soft, anchor="midleft", maxw=520, shadow=False)
             facts = [{"wired": "Wired", "wireless": "Wireless"}.get(d["link"])]
             if d["battery"] is not None: facts.append(f"Battery {d['battery']}%" + (", charging" if d["charging"] else ""))
+            elif d["charging"]: facts.append("Charging")
             if d["light"]: facts.append(f"Light {d['light']}")
             text(self.screen, self.fonts(26), "  ·  ".join(f for f in facts if f), (r.right - 40, r.centery), soft,
                  anchor="midright", shadow=False)

@@ -37,6 +37,13 @@ class WhatLinuxKnows(unittest.TestCase):
         fake_pad(self.root, "event4", lights=(1, 2, 3, 4))                    # all lit: blinking/searching, no number
         self.assertIsNone(padinfo.info("/dev/input/event4", self.root)["light"])
 
+    def test_a_ps3_pad_on_its_cable_says_charging_only(self):
+        fake_pad(self.root, "event4", bus="0003", battery=100, status="Charging")   # hid-sony: always 100 on USB
+        d = padinfo.info("/dev/input/event4", self.root)
+        self.assertEqual((d["battery"], d["charging"]), (None, True))
+        fake_pad(self.root, "event5", uniq="aa:bb:cc:dd:ee:05", bus="0003", battery=100, status="Full")
+        self.assertEqual(padinfo.info("/dev/input/event5", self.root)["battery"], 100)
+
     def test_a_system_battery_is_not_the_pad(self):
         fake_pad(self.root, "event5", battery=40, scope="System")
         self.assertIsNone(padinfo.info("/dev/input/event5", self.root)["battery"])

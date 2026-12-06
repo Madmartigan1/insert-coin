@@ -5,6 +5,12 @@ minor versions add features and patch versions fix bugs (before 1.0, minor versi
 things work).
 Each version is also a [GitHub Release](https://github.com/Madmartigan1/insert-coin/releases).
 
+## [Unreleased]
+
+### Fixed
+- A PS3 controller on its USB cable showed "Battery 100%, charging" even when its battery was flat: on the cable it
+  never reports its real level. The Controllers screen now just says "Charging" for it.
+
 ## [1.1.9] — 2026-12-05
 
 ### Added

@@ -69,7 +69,10 @@ def info(dev_path, sys_root="/sys/class/input"):
         cap = _read(os.path.join(ps, "capacity"))
         if cap and cap.isdigit():
             out["battery"] = int(cap)
-            out["charging"] = _read(os.path.join(ps, "status")) in ("Charging", "Full") and out["link"] == "wired"
+            status = _read(os.path.join(ps, "status"))
+            out["charging"] = status in ("Charging", "Full") and out["link"] == "wired"
+            if out["charging"] and status == "Charging" and out["battery"] == 100:
+                out["battery"] = None                           # a PS3 pad on its cable always says 100%: unknown
             break
     lit = []
     for led in glob.glob(os.path.join(d, "device", "leds", "*")):
