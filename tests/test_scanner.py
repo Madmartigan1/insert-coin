@@ -136,7 +136,8 @@ class Scan(unittest.TestCase):
         self.run_scan()
         self.assertEqual({p: os.path.getmtime(p) for p in before}, before)
         self.assertFalse(os.path.exists(paths.LIBRARY) or os.path.exists(RetroArch.FAVORITES))
-        self.assertEqual(sorted(os.listdir(paths.APPDIR)), ["scan-report.json"])
+        cache = os.path.relpath(paths.CACHE, paths.APPDIR).split(os.sep)[0]      # (inside it on Windows)
+        self.assertEqual(sorted(set(os.listdir(paths.APPDIR)) - {cache}), ["scan-report.json"])
 
     def test_a_second_scan_reads_only_what_changed(self):
         self.assertGreater(self.run_scan()["files_read"], 10)

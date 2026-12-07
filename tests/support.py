@@ -8,7 +8,8 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TMP = tempfile.mkdtemp(prefix="insert-coin-tests-").replace(os.sep, "/")   # paths are written with / (as paths.slash)
 atexit.register(shutil.rmtree, TMP, ignore_errors=True)
 logging.getLogger("insert-coin").addHandler(logging.NullHandler())   # expected warnings stay out of the output
-os.environ.update(HOME=TMP, USERPROFILE=TMP, XDG_STATE_HOME=f"{TMP}/state", XDG_CONFIG_HOME=f"{TMP}/.config",   # (CI sets XDG_*)
+os.environ.update(HOME=TMP, USERPROFILE=TMP, APPDATA=f"{TMP}/AppData/Roaming", LOCALAPPDATA=f"{TMP}/AppData/Local",
+                  XDG_STATE_HOME=f"{TMP}/state", XDG_CONFIG_HOME=f"{TMP}/.config",   # (CI sets XDG_*)
                   XDG_DATA_HOME=f"{TMP}/.local/share", XDG_CACHE_HOME=f"{TMP}/.cache", INSERT_COIN_CONFIG=f"{TMP}/config",
                   INSERT_COIN_SAVES=f"{TMP}/saves", SDL_VIDEODRIVER="dummy", SDL_AUDIODRIVER="dummy")
 if "paths" in sys.modules and sys.modules["paths"].HOME != TMP:
@@ -19,6 +20,9 @@ import paths                                                        # noqa: E402
 
 if os.path.normcase(os.path.expanduser("~")) != os.path.normcase(TMP) or paths.HOME != TMP:   # Windows reads USERPROFILE
     raise RuntimeError(f"the tests' home folder isn't the temporary one ({paths.HOME}): they would use the real one")
+for _name in ("RA", "APPDIR", "CACHE", "LOGDIR", "CONFDIR", "SAVES", "STATES", "SYSTEM", "THUMB_SYNC_CACHE"):
+    if not getattr(paths, _name).startswith(TMP + "/"):                 # every folder Insert Coin writes, in the temp one
+        raise RuntimeError(f"paths.{_name} is outside the tests' temporary folder: {getattr(paths, _name)}")
 
 RA = paths.RA
 CORES = f"{RA}/cores"

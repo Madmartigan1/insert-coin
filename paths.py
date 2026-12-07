@@ -1,12 +1,16 @@
 """Where Insert Coin reads and writes its files, in one place.
 
 Every other module imports these names instead of building its own paths.
+Linux: the XDG folders (~/.config/insert-coin, ~/.local/share/insert-coin, ~/.cache, ~/.local/state).
+Windows: an "Insert Coin" folder in %APPDATA% (Roaming) for the settings, and one in %LOCALAPPDATA% for everything
+else (library, saves, states, cores, box art, databases, and its cache and logs subfolders).
 Tests point them elsewhere with environment variables:
   INSERT_COIN_CONFIG  settings, controllers, remaps, browser playlists, played.json
   INSERT_COIN_SAVES   the built-in player's saves
   INSERT_COIN_STATES  the built-in player's save states
   INSERT_COIN_SYSTEM  the BIOS folder (test starts use a copy, so a core can't change the real one)
-  XDG_STATE_HOME      where the logs go (standard XDG variable)
+  XDG_STATE_HOME      where the logs go on Linux (standard XDG variable)
+  APPDATA, LOCALAPPDATA  Windows' own per-user folders
 """
 import os, sys
 
@@ -33,11 +37,22 @@ def env(name):
 
 
 HOME = slash(os.path.expanduser("~"))
-RA = f"{HOME}/.config/retroarch"                                     # RetroArch: playlists, thumbnails, cores, saves
-APPDIR = f"{HOME}/.local/share/insert-coin"                           # launch.cfg, saves, browser profiles, Ruffle
-CACHE = f"{HOME}/.cache/insert-coin"                                  # year/publisher parsed from RetroArch's databases
-LOGDIR = f"{env('XDG_STATE_HOME') or HOME + '/.local/state'}/insert-coin"
-CONFDIR = env("INSERT_COIN_CONFIG") or f"{HOME}/.config/insert-coin"
+if sys.platform == "win32":
+    ROAMING = env("APPDATA") or f"{HOME}/AppData/Roaming"             # Windows' per-user folders
+    LOCAL = env("LOCALAPPDATA") or f"{HOME}/AppData/Local"
+    RA = f"{ROAMING}/RetroArch"                                       # (RetroArch on Windows: not used yet)
+    APPDIR = f"{LOCAL}/Insert Coin"
+    CACHE = f"{APPDIR}/cache"
+    LOGDIR = f"{APPDIR}/logs"
+    CONFDIR = env("INSERT_COIN_CONFIG") or f"{ROAMING}/Insert Coin"
+    THUMB_SYNC_CACHE = f"{CACHE}/thumb-sync"
+else:
+    RA = f"{HOME}/.config/retroarch"                                 # RetroArch: playlists, thumbnails, cores, saves
+    APPDIR = f"{HOME}/.local/share/insert-coin"                       # launch.cfg, saves, browser profiles, Ruffle
+    CACHE = f"{HOME}/.cache/insert-coin"                              # year/publisher parsed from RetroArch's databases
+    LOGDIR = f"{env('XDG_STATE_HOME') or HOME + '/.local/state'}/insert-coin"
+    CONFDIR = env("INSERT_COIN_CONFIG") or f"{HOME}/.config/insert-coin"
+    THUMB_SYNC_CACHE = f"{HOME}/.cache/retroarch-thumb-sync"          # sync_thumbnails.py's download cache
 SAVES = env("INSERT_COIN_SAVES") or f"{APPDIR}/saves"
 STATES = env("INSERT_COIN_STATES") or f"{APPDIR}/states"   # save states: <core>/<game>.slotN.state + .png
 PICTURE = f"{CONFDIR}/picture.json"         # the built-in player's picture look per system (sharp / smooth / scanlines)
@@ -53,4 +68,3 @@ RA_DATABASES = f"{RA}/database/rdb"                                   # RetroArc
 # BIOS files: Insert Coin's own folder once it has one, else the one RetroArch uses (Neo Geo BIOS lives there)
 SYSTEM = env("INSERT_COIN_SYSTEM") or (f"{APPDIR}/system" if os.path.isdir(f"{APPDIR}/system") else f"{RA}/system")
 HERE = slash(os.path.dirname(os.path.abspath(__file__)))                    # the folder with insert_coin.py and engine.py
-THUMB_SYNC_CACHE = f"{HOME}/.cache/retroarch-thumb-sync"              # sync_thumbnails.py's download cache
