@@ -1,10 +1,11 @@
-# Insert Coin's own tests (tests/, stdlib unittest) on every push and pull request.
+# Insert Coin's own tests (tests/, stdlib unittest) on every push and pull request, or by hand (Run workflow).
 name: Tests
 
 on:
   push:
     branches: [next, main]
   pull_request:
+  workflow_dispatch:
 
 permissions:
   contents: read
