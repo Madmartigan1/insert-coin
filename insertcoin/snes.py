@@ -11,10 +11,11 @@ ST011) the sub-type byte just before the header.
 Sources: the SNES cartridge header layout as documented by the community (SNESdev wiki,
 https://snes.nesdev.org/wiki/ROM_header, and nocash's fullsnes); the chip file names are the ones
 the libretro core info files list. No code was copied."""
-import os, shutil, subprocess, zipfile
+import os, subprocess, zipfile
 from paths import CORES_DIR, RA
 from insertcoin.cores import core_file
 from insertcoin.names import split_archive
+from insertcoin import sevenzip
 
 MESEN_S, SNES9X = "mesen-s_libretro.so", "snes9x_libretro.so"
 CHIP_FILES = {"DSP": [f"{c}.{p}.rom" for c in ("dsp1", "dsp1b", "dsp2", "dsp3", "dsp4") for p in ("data", "program")],
@@ -50,9 +51,9 @@ def rom_data(path):
                 inner = inner or next((n for n in z.namelist() if n.lower().endswith(ROM_TYPES)), "")
                 return z.read(inner) if inner else None
         if archive.lower().endswith(".7z"):
-            exe = shutil.which("7z") or shutil.which("7za") or shutil.which("7zz")
-            if not exe or not inner: return None
-            r = subprocess.run([exe, "e", "-so", archive, inner], capture_output=True, timeout=60)
+            cmd = sevenzip.command("e", "-so", archive, inner)
+            if not cmd or not inner: return None
+            r = subprocess.run(cmd, capture_output=True, timeout=60)
             return r.stdout if r.returncode == 0 else None
         with open(archive, "rb") as f: return f.read()
     except Exception:                                                 # damaged archives, missing files...

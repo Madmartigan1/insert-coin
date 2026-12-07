@@ -40,6 +40,7 @@ from insertcoin.systems import FRIENDLY
 from insertcoin import glvideo
 from insertcoin import idlepads, padinfo, players
 from insertcoin import coreopts
+from insertcoin import sevenzip as seven_zip
 W, H = 1920, 1080
 
 def split_archive(path):
@@ -66,11 +67,11 @@ def archive_read(path, inner):
     return sevenzip("e", "-so", path, inner)
 
 def sevenzip(*args):
-    """.7z archives are opened with the 7-Zip program (package p7zip-full / 7zip)."""
-    exe = shutil.which("7z") or shutil.which("7za") or shutil.which("7zz")
-    if not exe: raise SystemExit("[ERROR] This game's archive needs 7-Zip to open: install it (package p7zip-full or 7zip)")
+    """.7z archives are opened with the 7-Zip program (insertcoin.sevenzip finds it)."""
+    cmd = seven_zip.command(*args)
+    if not cmd: raise SystemExit(f"[ERROR] This game's archive needs 7-Zip to open: install it ({seven_zip.HOW})")
     import subprocess
-    r = subprocess.run([exe, *args], capture_output=True)
+    r = subprocess.run(cmd, capture_output=True)
     if r.returncode: raise SystemExit(f"[ERROR] 7-Zip could not read {os.path.basename(args[-2] if args[0] == 'e' else args[-1])}")
     return r.stdout
 

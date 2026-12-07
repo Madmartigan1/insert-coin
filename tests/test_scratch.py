@@ -5,7 +5,7 @@ import os, shutil, unittest, zipfile
 from unittest import mock
 import support as S
 import paths
-from insertcoin import adding, ownlib, settings
+from insertcoin import adding, ownlib, settings, sevenzip
 from insertcoin.app import check_options
 from insertcoin.games import Game
 
@@ -221,7 +221,7 @@ class CachedStarts(unittest.TestCase):
         self.assertFalse(adding.same_tries({"tries": [a], "passed": True, "core": a}, [c, a]))          # a core before it
 
 
-@unittest.skipUnless(shutil.which("7z") or shutil.which("7za") or shutil.which("7zz"), "no 7-Zip here")
+@unittest.skipUnless(sevenzip.find(), "no 7-Zip here")
 class OddZips(unittest.TestCase):
     """Zips some old tools wrote, which Python's zip reader refuses ('Corrupt extra field'); the files are fine."""
     def test_the_player_reads_them_with_7zip(self):
