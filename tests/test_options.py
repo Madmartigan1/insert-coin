@@ -80,3 +80,17 @@ class ProgressLine(unittest.TestCase):
         out = io.StringIO(); p = Progress(out)
         p.show("  copied 9 of 10..."); p.show("  copied 10 of 10..."); p.keep(); print("Checking", file=out, end="")
         self.assertEqual(self.screen(out.getvalue()), ["  copied 10 of 10...", "Checking"])
+
+
+class InUtf8(unittest.TestCase):
+    """On Windows Insert Coin runs in Python's UTF-8 mode (files and names read as on Linux): started without it,
+    it runs again with it, once, and passes the exit code on. On Linux nothing changes."""
+    def test_run_again_in_utf8_on_windows_only(self):
+        import os, subprocess, sys
+        code = ("import sys; sys.path.insert(0, sys.argv[1]); import paths; paths.utf8_mode(); "
+                "print('utf8', sys.flags.utf8_mode); sys.exit(3)")
+        env = {k: v for k, v in os.environ.items() if k != "PYTHONUTF8"}
+        out = subprocess.run([sys.executable, "-c", code, support.ROOT], capture_output=True,
+                             text=True, env=env, timeout=60)
+        self.assertEqual(out.stdout.split(), ["utf8", "1" if sys.platform == "win32" else "0"])
+        self.assertEqual(out.returncode, 3)

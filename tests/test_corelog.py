@@ -47,6 +47,7 @@ class FillIn(unittest.TestCase):
 
 class TestStartsStepAside(unittest.TestCase):
     """A test start (engine.py --probe) lowers its own priority, so a game being played comes first."""
+    @S.LINUX_PROCESSES
     def test_a_probe_runs_at_a_lower_priority(self):
         import subprocess, sys
         code = ("import os,runpy,sys; E=runpy.run_path(sys.argv[1], run_name='x'); before=os.nice(0); "

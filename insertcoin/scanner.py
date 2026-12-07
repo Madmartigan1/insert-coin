@@ -25,7 +25,7 @@ the SNES copier header and the Super Magic Drive (.smd) interleave follow public
 No code was copied."""
 import json, os, re, shutil, subprocess, time, zipfile, zlib
 from collections import Counter
-from paths import APPDIR, CACHE, DATABASES, LIBRARY, RA, RA_DATABASES
+from paths import APPDIR, CACHE, DATABASES, LIBRARY, RA, RA_DATABASES, slash
 from insertcoin import discs
 from insertcoin.logs import log
 from insertcoin.meta import _rdb_load
@@ -128,13 +128,13 @@ def listed_games():
 def default_roots(paths):
     """The folder that holds every listed game (the deepest one they share), unless that is the home folder or
     above: then each playlist's own folders."""
-    dirs = sorted({os.path.dirname(split_archive(p)[0]) for p in paths})
+    dirs = sorted({slash(os.path.dirname(split_archive(p)[0])) for p in paths})
     if not dirs: return []
-    common, home = os.path.commonpath(dirs), os.path.expanduser("~")
-    if not (home == common or home.startswith(common.rstrip(os.sep) + os.sep)): return [common]
+    common, home = slash(os.path.commonpath(dirs)), slash(os.path.expanduser("~"))
+    if not (home == common or home.startswith(common.rstrip("/") + "/")): return [common]
     out = []
     for d in dirs:
-        if not any(d == r or d.startswith(r + os.sep) for r in out): out.append(d)
+        if not any(d == r or d.startswith(r + "/") for r in out): out.append(d)
     return out
 
 
@@ -195,7 +195,7 @@ def walk(roots):
     folders are followed (a games folder on another drive), each real folder once (no link loops)."""
     visited = set()
     for root in roots:
-        for d, subs, files in os.walk(root, followlinks=True):
+        for d, subs, files in os.walk(slash(root), followlinks=True):
             real = os.path.realpath(d)
             if real in visited: subs[:] = []; continue
             visited.add(real)
@@ -203,7 +203,7 @@ def walk(roots):
             for f in sorted(files):
                 ext = os.path.splitext(f)[1].lower()
                 if ext in (".zip", ".7z") or ext in EXT_SYSTEM:
-                    p = os.path.join(d, f)
+                    p = slash(os.path.join(d, f))
                     try: st = os.stat(p)
                     except OSError: continue
                     yield p, st.st_size, int(st.st_mtime)
@@ -235,7 +235,7 @@ def scan(roots=None, dbs=None, listed=None, progress=None):
                 unreadable.append({"path": p, "error": str(e)[:200]}); continue
             read += 1
         fresh[p] = c
-        parts.update(os.path.normpath(x) for x in c.get("parts", ()))
+        parts.update(slash(os.path.normpath(x)) for x in c.get("parts", ()))
         if c.get("system"): disc_system[p] = c["system"]
         if "members" in c:
             set_name = os.path.splitext(os.path.basename(p))[0].lower()
@@ -359,7 +359,7 @@ def group_discs(rows, listed_paths):
         name = discs.list_name(label); n = 2
         while name.lower() in used: name = f"{discs.list_name(label)} ({n})"; n += 1
         used.add(name.lower())
-        path = os.path.join(discs.DISC_LISTS, name + ".m3u")
+        path = slash(os.path.join(discs.DISC_LISTS, name + ".m3u"))
         _LISTS[path] = [r[0] for r in members]
         out.append((path, ".m3u", first[2], sy, discs.without_disc(first[4]) if first[4] else None, None))
     return out

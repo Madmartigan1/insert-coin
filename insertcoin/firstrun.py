@@ -11,7 +11,7 @@ It opens by itself whenever the library has no games, and from the B menu ("Find
 that need a test start (and the box art, if wanted) carry on in the background; the home screen shows how far
 that has got, and the library is read again when it is done."""
 import os, threading, time, pygame
-from paths import HOME
+from paths import HOME, slash
 from insertcoin import desktop, setup
 from insertcoin.draw import H, W, rrect, text
 from insertcoin.logs import log
@@ -92,7 +92,7 @@ class FirstRun:
         self.browse_to(fr.get("bdir") or HOME)
 
     def browse_to(self, folder, sel_name=None):
-        fr = self.fr
+        fr = self.fr; folder = slash(folder)
         fr["bdir"], fr["blist"] = folder, setup.subfolders(folder)
         rows = self.browse_rows()
         fr["bsel"] = next((k for k, (kind, name) in enumerate(rows) if name == sel_name), 0)

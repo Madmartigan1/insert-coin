@@ -9,7 +9,7 @@ changing RetroArch's folder), then checks the copy two ways: every file is compa
 RetroArch's, and every game in the library is looked up in both folders, so the pictures each game shows are
 proven to be the same before RetroArch's folder is retired."""
 import filecmp, os, shutil
-from paths import RA_THUMBNAILS, THUMBNAILS
+from paths import RA_THUMBNAILS, THUMBNAILS, slash
 from insertcoin.retroarch import thumb_rel
 
 KINDS = ("Named_Boxarts", "Named_Titles", "Named_Snaps")
@@ -24,7 +24,7 @@ def pictures(root):
     out = []
     for d, _, files in os.walk(root):
         rel = os.path.relpath(d, root)
-        out += [os.path.normpath(os.path.join(rel, f)) for f in files if not f.endswith(".part")]
+        out += [slash(os.path.normpath(os.path.join(rel, f))) for f in files if not f.endswith(".part")]
     return sorted(out)
 
 

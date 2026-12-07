@@ -1,5 +1,5 @@
 """Start on login, and the AppImage's menu entry and insert-coin command (insertcoin/desktop.py)."""
-import os, shutil, unittest
+import os, shutil, sys, unittest
 from unittest import mock
 import support as S
 from insertcoin import desktop, setup
@@ -41,6 +41,7 @@ class StartOnLogin(unittest.TestCase):
         self.assertEqual(desktop.quote('/a "b"'), '"/a \\"b\\""')
 
 
+@unittest.skipUnless(sys.platform.startswith("linux"), "the AppImage and its menu entry are Linux only")
 class AppImage(unittest.TestCase):
     def setUp(self):
         S.reset()

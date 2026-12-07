@@ -77,7 +77,7 @@ class Scan(unittest.TestCase):
         return scanner.scan(roots=[ROOT], dbs=self.dbs, listed=self.listed_games)
 
     def paths(self, r, sy, kind):
-        return sorted(os.path.relpath(x["path"], ROOT) for x in r["systems"].get(sy, scanner._empty())[kind])
+        return sorted(os.path.relpath(x["path"], ROOT).replace(os.sep, "/") for x in r["systems"].get(sy, scanner._empty())[kind])
 
     def test_what_it_finds(self):
         r = self.run_scan()
@@ -98,7 +98,7 @@ class Scan(unittest.TestCase):
         self.assertEqual(r["systems"]["Nintendo - Game Boy"]["by_type"], [])
         self.assertEqual(r["unknown"], [])
         self.assertEqual(self.paths(r, "MAME 2003-Plus", "by_type"), ["arcade/nosuch.zip"])     # a set nobody names: tried
-        self.assertEqual([os.path.relpath(u["path"], ROOT) for u in r["unreadable"]], ["broken/Wave (USA).zip"])
+        self.assertEqual([os.path.relpath(u["path"], ROOT).replace(os.sep, "/") for u in r["unreadable"]], ["broken/Wave (USA).zip"])
         self.assertNotIn("notes/README.md", str(r))                                                   # text, not a game
         self.assertEqual(S.read(scanner.REPORT)["systems"][NES]["listed"], 1)
 
@@ -126,7 +126,7 @@ class Scan(unittest.TestCase):
         other = f"{S.TMP}/other-drive"
         import shutil; shutil.rmtree(other, ignore_errors=True)
         os.makedirs(other); put("../other-drive/Wave Rider (USA).nes", COMET + b"wave")
-        os.symlink(other, f"{ROOT}/linked"); os.symlink(ROOT, f"{ROOT}/nes/loop")              # another drive; a loop
+        S.symlink(other, f"{ROOT}/linked", self); S.symlink(ROOT, f"{ROOT}/nes/loop", self)              # another drive; a loop
         found = [p for p, _, _ in scanner.walk([ROOT])]
         self.assertIn(f"{ROOT}/linked/Wave Rider (USA).nes", found)
         self.assertEqual(len(found), len(set(os.path.realpath(p) for p in found)))           # nothing twice

@@ -1,7 +1,7 @@
 """insert-coin --log: the end of Insert Coin's log and the last game's errors, read without writing anything;
 and the log's place in --help."""
 import support  # noqa: F401  (must come first: points HOME etc. at a temp dir)
-import io, os, shutil, sys, time, unittest
+import io, logging, os, shutil, sys, time, unittest
 from contextlib import redirect_stdout
 from unittest import mock
 from paths import LOGDIR
@@ -17,8 +17,16 @@ def put(name, lines, age=0):
     return path
 
 
+def no_logs():
+    """An empty log folder. Log files other tests opened (main() starts the log) are closed first: Windows can't
+    delete an open file."""
+    for h in list(logs.log.handlers):
+        if isinstance(h, logging.FileHandler): logs.log.removeHandler(h); h.close()
+    shutil.rmtree(LOGDIR, ignore_errors=True)
+
+
 class ShowTheLog(unittest.TestCase):
-    def setUp(self): shutil.rmtree(LOGDIR, ignore_errors=True)
+    def setUp(self): no_logs()
     tearDown = setUp
 
     def test_no_log_yet(self):

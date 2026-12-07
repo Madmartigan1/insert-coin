@@ -13,7 +13,7 @@ SETTINGS = f"{paths.CONFDIR}/settings.json"
 
 def put(path, data):
     os.makedirs(os.path.dirname(path), exist_ok=True)
-    with open(path, "wb" if isinstance(data, bytes) else "w") as f: f.write(data)
+    with open(path, "wb") as f: f.write(data if isinstance(data, bytes) else data.encode("utf-8"))   # as given (no \r)
 
 
 def get(path):

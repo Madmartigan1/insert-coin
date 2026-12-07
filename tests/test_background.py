@@ -65,6 +65,7 @@ class OneAtATime(unittest.TestCase):
         S.reset()
         if os.path.exists(setup.STATUS): os.remove(setup.STATUS)
 
+    @S.LINUX_PROCESSES
     def test_busy_only_while_one_runs_in_this_boot(self):
         self.assertIsNone(setup.busy())
         setup.write_status(pid=os.getpid(), phase="tests", n=12, total=2124, boot=setup.boot_id())
@@ -99,16 +100,19 @@ class CarriedOn(unittest.TestCase):
     def cut_short(self, **st):
         setup.write_status(**dict(dict(pid=os.getpid(), boot=OTHER_BOOT, art=True), **st))
 
+    @S.LINUX_PROCESSES
     def test_test_starts_cut_short(self):
         self.cut_short(phase="tests", folders=[S.TMP], n=40, total=2000)
         self.assertIn("getting your games ready", setup.resume())
         self.assertEqual(self.started, [([S.TMP], True, 1)])
 
+    @S.LINUX_PROCESSES
     def test_box_art_cut_short(self):
         self.cut_short(phase="art", folders=[S.TMP])
         self.assertIn("box art", setup.resume())
         self.assertEqual(self.started, [([], True, 1)])                         # the test starts were done
 
+    @S.LINUX_PROCESSES
     def test_a_status_from_rc2(self):
         self.cut_short(phase="art")                                             # no folders kept: the art only
         setup.resume(); self.assertEqual(self.started, [([], True, 1)])
@@ -281,6 +285,7 @@ class OnThePad(unittest.TestCase):
             app.finish_firstrun()
         self.assertEqual(started, [])
 
+    @S.LINUX_PROCESSES
     def test_carried_on_when_insert_coin_starts(self):
         setup.write_status(pid=os.getpid(), phase="art", art=True, boot=OTHER_BOOT)
         started = []

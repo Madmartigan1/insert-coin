@@ -2,10 +2,10 @@
 
 Import this before anything from Insert Coin. It points HOME and every Insert Coin folder at a temporary
 directory first, so the tests never read or write a real setup. All games here are fictional."""
-import atexit, json, logging, os, shutil, sys, tempfile
+import atexit, json, logging, os, shutil, sys, tempfile, unittest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-TMP = tempfile.mkdtemp(prefix="insert-coin-tests-")
+TMP = tempfile.mkdtemp(prefix="insert-coin-tests-").replace(os.sep, "/")   # paths are written with / (as paths.slash)
 atexit.register(shutil.rmtree, TMP, ignore_errors=True)
 logging.getLogger("insert-coin").addHandler(logging.NullHandler())   # expected warnings stay out of the output
 os.environ.update(HOME=TMP, USERPROFILE=TMP, XDG_STATE_HOME=f"{TMP}/state", XDG_CONFIG_HOME=f"{TMP}/.config",   # (CI sets XDG_*)
@@ -33,6 +33,25 @@ def core(name):
     p = f"{CORES}/{name}"
     open(p, "a").close()
     return p
+
+
+def join(*parts):
+    """os.path.join written with / (as Insert Coin writes paths: paths.slash)."""
+    return paths.slash(os.path.join(*parts))
+
+
+def symlink(target, link, test):
+    """os.symlink, or skip the test where links need a privilege the user doesn't have (Windows without Developer
+    Mode)."""
+    try: os.symlink(target, link)
+    except OSError as e:
+        if sys.platform == "win32" and getattr(e, "winerror", None) == 1314:
+            test.skipTest("symbolic links need Developer Mode on Windows")
+        raise
+
+
+# Checks of process handling Windows doesn't have yet (alive check, restarts, priority): the Windows port's step 8
+LINUX_PROCESSES = unittest.skipIf(sys.platform == "win32", "Windows process handling comes in a later step")
 
 
 def rom(rel):

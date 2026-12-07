@@ -94,7 +94,7 @@ class Copying(unittest.TestCase):
         self.assertFalse(artwork.same_folder(RA_ART, OWN))
         os.makedirs(OWN, exist_ok=True)
         link = f"{S.TMP}/linked"
-        os.symlink(OWN, link)
+        S.symlink(OWN, link, self)
         self.assertTrue(artwork.same_folder(link, OWN))
 
 

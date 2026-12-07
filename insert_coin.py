@@ -31,6 +31,8 @@ import os, sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 if HERE not in sys.path: sys.path.insert(0, HERE)                    # also when loaded with runpy (docs/make_screenshots.py)
+if __name__ == "__main__":
+    from paths import utf8_mode; utf8_mode()                         # Windows: in UTF-8, as on Linux
 
 from insertcoin import __version__
 # Every name the app defines stays reachable as insert_coin.<name>, as before the code moved into insertcoin/

@@ -16,6 +16,7 @@ def wait_for(cond, secs=5.0):
     return cond()
 
 
+@unittest.skipUnless(sys.platform.startswith("linux"), "drives bluetoothctl (Linux) through a pseudo-terminal")
 class Conversation(unittest.TestCase):
     """A real Session driving the fake bluetoothctl through a pipe."""
     def setUp(self):

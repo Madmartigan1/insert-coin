@@ -1,6 +1,6 @@
 """The Controllers screen and what it reads about each pad from Linux (a fake /sys tree here)."""
 import support as S  # noqa: F401  (must come first: points HOME etc. at a temp dir)
-import os, shutil, time, unittest
+import os, shutil, sys, time, unittest
 from unittest import mock
 from insertcoin import padinfo, players
 
@@ -19,6 +19,7 @@ def fake_pad(root, event, uniq="aa:bb:cc:dd:ee:01", bus="0005", battery=None, st
         with open(os.path.join(led, "brightness"), "w") as f: f.write("1\n" if n in lights else "0\n")
 
 
+@unittest.skipUnless(sys.platform.startswith("linux"), "reads controllers from Linux's /sys")
 class WhatLinuxKnows(unittest.TestCase):
     def setUp(self):
         self.root = os.path.join(S.TMP, "sys-input"); shutil.rmtree(self.root, ignore_errors=True)

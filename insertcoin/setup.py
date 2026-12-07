@@ -13,7 +13,7 @@
 
 Every step can be run again: what is already there is kept."""
 import json, os, shutil, subprocess, sys, threading, time
-from paths import APPDIR, HERE, HOME, LIBRARY, LOGDIR
+from paths import APPDIR, HERE, HOME, LIBRARY, LOGDIR, slash
 from insertcoin.logs import log
 
 STATUS = f"{LOGDIR}/setup-status.json"          # the background run: phase, progress, result
@@ -36,7 +36,7 @@ def drives():
     user = os.path.basename(HOME)
     out = []
     for base in (f"/media/{user}", f"/run/media/{user}", "/mnt"):
-        try: out += sorted(e.path for e in os.scandir(base) if e.is_dir() and os.access(e.path, os.R_OK | os.X_OK))
+        try: out += sorted(slash(e.path) for e in os.scandir(base) if e.is_dir() and os.access(e.path, os.R_OK | os.X_OK))
         except OSError: pass
     return out
 
@@ -70,8 +70,10 @@ def find_game_folders(roots=None, progress=None):
     roms, archives = game_exts()
     totals, direct, typed = {}, {}, {}                      # folder -> game files below it / in it / of a system's type
     seen, visited = 0, set()
-    for root in roots or [HOME] + drives():
+    roots = [slash(r) for r in roots or [HOME] + drives()]
+    for root in roots:
         for d, dirs, files in os.walk(root, followlinks=True):        # a linked games folder (another drive) too
+            d = slash(d)
             real = os.path.realpath(d)
             if real in visited: dirs[:] = []; continue                 # each folder once (no link loops)
             visited.add(real)
@@ -88,15 +90,15 @@ def find_game_folders(roots=None, progress=None):
             p = d
             while True:
                 totals[p] = totals.get(p, 0) + n
-                if p == root or p == "/": break
+                if p == root or p == os.path.dirname(p): break             # (the top: / or C:/)
                 p = os.path.dirname(p)
     kids = {}
     for p in totals:
         parent = os.path.dirname(p)
         if parent != p and parent in totals: kids.setdefault(parent, []).append(p)
-    def typed_below(p): return sum(typed.get(q, 0) for q in totals if q == p or q.startswith(p + os.sep))
+    def typed_below(p): return sum(typed.get(q, 0) for q in totals if q == p or q.startswith(p + "/"))
     out = []
-    for root in roots or [HOME] + drives():
+    for root in roots:
         if root not in totals: continue
         starts = ([root] if direct.get(root, 0) >= MIN_FILES else []) + \
                  [k for k in kids.get(root, []) if totals[k] >= MIN_FILES]
@@ -404,11 +406,11 @@ def choose_folders(found, answer):
     ones marked likely). Returns (folders, problem)."""
     words = answer.split() if answer.strip() else []
     if not words: return [f for f, _, likely in found if likely], None
-    if os.path.isdir(os.path.expanduser(answer.strip())): return [os.path.abspath(os.path.expanduser(answer.strip()))], None
+    if os.path.isdir(os.path.expanduser(answer.strip())): return [slash(os.path.abspath(os.path.expanduser(answer.strip())))], None
     out = []
     for w in words:
         if w.isdigit() and 1 <= int(w) <= len(found): out.append(found[int(w) - 1][0])
-        elif os.path.isdir(os.path.expanduser(w)): out.append(os.path.abspath(os.path.expanduser(w)))
+        elif os.path.isdir(os.path.expanduser(w)): out.append(slash(os.path.abspath(os.path.expanduser(w))))
         else: return [], f"not a number from the list or a folder: {w}"
     return list(dict.fromkeys(out)), None
 

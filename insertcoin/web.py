@@ -1,6 +1,6 @@
 """Browser and Flash games: playlists, the Flash page, the local server and the browser."""
 import functools, http.server, json, os, shutil, signal, threading, time, urllib.parse
-from paths import APPDIR, CONFDIR
+from paths import APPDIR, CONFDIR, slash
 from insertcoin.logs import log
 from insertcoin.names import letter_of, sort_key
 from insertcoin.games import Game
@@ -12,13 +12,13 @@ class WebGame(Game):
     __slots__ = ("folder", "start", "art", "info", "buttons")
 
     def __init__(self, spec, playlist):
-        self.folder = os.path.expanduser(spec["folder"])
+        self.folder = slash(os.path.expanduser(spec["folder"]))
         self.start = spec.get("start") or "index.html"
         self.label = spec.get("title") or os.path.basename(self.folder.rstrip("/"))
-        self.path = os.path.join(self.folder, self.start)
+        self.path = slash(os.path.join(self.folder, self.start))
         self.core = None; self.db = playlist; self.system = playlist; self.versions = None
         self.title = self.label; self.letter = letter_of(self.label); self.key = sort_key(self.label)
-        art = {k: os.path.join(self.folder, os.path.expanduser(spec[k])) for k in ("boxart", "title_screen", "snap") if spec.get(k)}
+        art = {k: slash(os.path.join(self.folder, os.path.expanduser(spec[k]))) for k in ("boxart", "title_screen", "snap") if spec.get(k)}
         first = next(iter(art.values()), "")
         self.art = {"Named_Boxarts": art.get("boxart", first), "Named_Titles": art.get("title_screen", first),
                     "Named_Snaps": art.get("snap", first)}

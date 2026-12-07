@@ -17,7 +17,7 @@ def files(folder, names):
     for n in names: open(f"{folder}/{n}", "wb").close()
 
 
-def a_home():
+def a_home(test):
     shutil.rmtree(HOME, ignore_errors=True); shutil.rmtree(f"{S.TMP}/otherdrive", ignore_errors=True)
     files(f"{HOME}/Documents/Retro/nes", [f"Star Pilot {k}.nes" for k in range(10)])
     files(f"{HOME}/Documents/Retro/arcade", [f"set{k}.zip" for k in range(60)])
@@ -29,13 +29,13 @@ def a_home():
     files(f"{HOME}/Games/gb", [f"Pixel {k}.gb" for k in range(6)])
     files(f"{HOME}/Games/web", ["index.html"])
     files(f"{S.TMP}/otherdrive/Arcade", [f"set{k}.zip" for k in range(55)])
-    os.symlink(f"{S.TMP}/otherdrive/Arcade", f"{HOME}/Arcade")                    # a linked folder on another drive
-    os.symlink(HOME, f"{HOME}/Games/loop")                                        # a link loop
+    S.symlink(f"{S.TMP}/otherdrive/Arcade", f"{HOME}/Arcade", test)                    # a linked folder on another drive
+    S.symlink(HOME, f"{HOME}/Games/loop", test)                                        # a link loop
 
 
 class FindingFolders(unittest.TestCase):
     def test_folders_with_games_are_suggested(self):
-        a_home()
+        a_home(self)
         got = setup.find_game_folders(roots=[HOME])
         self.assertEqual(got, [(f"{HOME}/Documents/Retro", 70, True), (f"{HOME}/Arcade", 55, True),
                                (f"{HOME}/Music/old", 7, False), (f"{HOME}/Games/gb", 6, True)])
@@ -201,7 +201,7 @@ class Options(unittest.TestCase):
 
 class Terminal(unittest.TestCase):
     def test_the_whole_setup_in_a_terminal(self):
-        S.reset(); a_home()
+        S.reset(); a_home(self)
         calls = []
         rep = {"systems": {NES: {"listed": 0, "new": [], "by_type": [], "copies": [], "not_games": []}},
                "files": 6, "files_read": 6, "took": 0.1, "roots": [f"{HOME}/Games/gb"], "unknown": [], "unreadable": []}

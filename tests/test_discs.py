@@ -28,10 +28,10 @@ def disc_image(boot, filler=b"", ps2=False):
 
 def rip(rel, boot, filler=b""):
     """A .bin + .cue rip, as cdrdao and toc2cue make it; returns (cue path, the image's bytes)."""
-    folder = os.path.join(ROOT, os.path.dirname(rel)); os.makedirs(folder, exist_ok=True)
+    folder = S.join(ROOT, os.path.dirname(rel)); os.makedirs(folder, exist_ok=True)
     base = os.path.basename(rel); data = disc_image(boot, filler)
-    with open(os.path.join(folder, base + ".bin"), "wb") as f: f.write(data)
-    cue = os.path.join(folder, base + ".cue")
+    with open(S.join(folder, base + ".bin"), "wb") as f: f.write(data)
+    cue = S.join(folder, base + ".cue")
     with open(cue, "w") as f: f.write(f'FILE "{base}.bin" BINARY\n  TRACK 01 MODE2/2352\n    INDEX 01 00:00:00\n')
     return cue, data
 
@@ -70,21 +70,21 @@ class Discs(unittest.TestCase):
 
     def test_the_discs_of_one_game_are_one_game(self):
         r = self.scan()
-        lst = os.path.join(discs.DISC_LISTS, "Comet Dash (USA).m3u")
+        lst = S.join(discs.DISC_LISTS, "Comet Dash (USA).m3u")
         self.assertEqual(self.new(r).get(lst), "Comet Dash (USA)")                   # disc 1's name, no disc number
         self.assertNotIn(self.d1, str(r["systems"])); self.assertNotIn(self.d2, str(r["systems"]))
         self.assertEqual(discs.m3u_entries(lst), [self.d1, self.d2])                 # in disc order
         self.assertFalse(any(f.endswith(".m3u") for f in os.listdir(f"{ROOT}/ps1")))  # nothing written beside the games
 
     def test_the_disc_list_is_only_rewritten_when_the_discs_change(self):
-        self.scan(); lst = os.path.join(discs.DISC_LISTS, "Comet Dash (USA).m3u")
+        self.scan(); lst = S.join(discs.DISC_LISTS, "Comet Dash (USA).m3u")
         os.utime(lst, (1, 1)); self.scan()
         self.assertEqual(os.stat(lst).st_mtime, 1)                                   # same discs: kept as it was
         d3, _ = rip("ps1/comet dash (Disc 3)", "SLUS_200.03", b"comet 3"); self.scan()
         self.assertEqual(discs.m3u_entries(lst), [self.d1, self.d2, d3])
 
     def test_a_listed_disc_game_is_listed_and_a_copy_is_a_copy(self):
-        lst = os.path.join(discs.DISC_LISTS, "Comet Dash (USA).m3u")
+        lst = S.join(discs.DISC_LISTS, "Comet Dash (USA).m3u")
         listed = [(PS1, lst), (PS1, self.star)]
         rip("copies/comet dash (Disc 1)", "SLUS_200.01", b"comet 1")                # the same discs again
         rip("copies/comet dash (Disc 2)", "SLUS_200.02", b"comet 2")
@@ -95,7 +95,7 @@ class Discs(unittest.TestCase):
         self.assertEqual(sorted(os.listdir(discs.DISC_LISTS)), ["Comet Dash (USA).m3u"])   # no list for the copy
 
     def test_a_disc_list_of_your_own_is_used_as_it_is(self):
-        mine = os.path.join(ROOT, "ps1", "comet.m3u")
+        mine = S.join(ROOT, "ps1", "comet.m3u")
         with open(mine, "w") as f: f.write("# my discs\ncomet dash (Disc 1).cue\ncomet dash (Disc 2).cue\n")
         r = self.scan()
         self.assertEqual(self.new(r), {self.star: "Star Pilot (USA)", mine: "Comet Dash (USA) (Disc 1)"})

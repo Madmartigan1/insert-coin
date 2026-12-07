@@ -18,6 +18,7 @@ Source: the file format and the numbers are RetroArch's (https://github.com/libr
 The RetroArch team; `input_remapping_load_file` and the libretro.h RetroPad ids). No code was copied.
 """
 import os
+from paths import slash
 
 BUTTONS = ("b", "y", "select", "start", "up", "down", "left", "right", "a", "x", "l", "r", "l2", "r2", "l3", "r3")
 STICKS = ("l_x+", "l_x-", "l_y+", "l_y-", "r_x+", "r_x-", "r_y+", "r_y-")             # ids 16-23
@@ -30,7 +31,7 @@ def find(remaps_dir, core_name, game_name, content_dir=None):
     """The remap file RetroArch would use for this game, or None."""
     names = [game_name] + ([os.path.basename(os.path.normpath(content_dir))] if content_dir else []) + [core_name]
     for n in names:
-        p = os.path.join(remaps_dir, core_name, f"{n}.rmp")
+        p = slash(os.path.join(remaps_dir, core_name, f"{n}.rmp"))
         if n and os.path.isfile(p): return p
     return None
 

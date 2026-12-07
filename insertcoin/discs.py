@@ -15,7 +15,7 @@ records) and the PlayStation's SYSTEM.CNF, as documented publicly (e.g. the psx-
 https://psx-spx.consoledev.net). The .m3u disc list is the libretro convention
 (https://docs.libretro.com/library/pcsx_rearmed/). No code was copied."""
 import os, re, zlib
-from paths import APPDIR
+from paths import APPDIR, slash
 
 PS1 = "Sony - PlayStation"
 DISC_LISTS = f"{APPDIR}/discs"                                         # the disc lists Insert Coin writes
@@ -49,7 +49,7 @@ def cue_tracks(path):
         raise DiscError(f"can't read the cue sheet: {e}") from e
     for ln in lines:
         m = re.match(r'\s*FILE\s+(?:"([^"]+)"|(\S+))', ln, re.I)
-        if m: out.append([os.path.join(folder, m.group(1) or m.group(2)), None]); continue
+        if m: out.append([slash(os.path.join(folder, m.group(1) or m.group(2))), None]); continue
         m = re.match(r"\s*TRACK\s+\d+\s+(\S+)", ln, re.I)
         if m and out and out[-1][1] is None: out[-1][1] = m.group(1).upper()
     if not out: raise DiscError("the cue sheet names no image file")
@@ -109,7 +109,7 @@ def m3u_entries(path):
     with open(path, encoding="utf-8", errors="replace") as f:
         for ln in f.read().splitlines():
             ln = ln.strip()
-            if ln and not ln.startswith("#"): out.append(os.path.normpath(os.path.join(folder, ln)))
+            if ln and not ln.startswith("#"): out.append(slash(os.path.normpath(os.path.join(folder, ln))))
     return out
 
 
@@ -139,13 +139,13 @@ def write_list(label, discs, folder=None):
     so a game already tested isn't tested again."""
     folder = folder or DISC_LISTS
     os.makedirs(folder, exist_ok=True)
-    p = os.path.join(folder, list_name(label) + ".m3u")
+    p = slash(os.path.join(folder, list_name(label) + ".m3u"))
     text = "".join(d + "\n" for d in discs)
     try:
         with open(p, encoding="utf-8") as f:
             if f.read() == text: return p
     except OSError:
         pass
-    with open(p + ".tmp", "w", encoding="utf-8") as f: f.write(text)
+    with open(p + ".tmp", "w", encoding="utf-8", newline="\n") as f: f.write(text)   # the same bytes on every system
     os.replace(p + ".tmp", p)
     return p

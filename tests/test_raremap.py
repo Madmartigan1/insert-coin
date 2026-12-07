@@ -27,7 +27,7 @@ input_player1_stk_r_y- = "19"
 
 def write(folder, name, text):
     os.makedirs(folder, exist_ok=True)
-    p = os.path.join(folder, name)
+    p = S.join(folder, name)
     with open(p, "w") as f: f.write(text)
     return p
 

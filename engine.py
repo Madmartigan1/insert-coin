@@ -1560,4 +1560,5 @@ def main():
 
 
 if __name__ == "__main__":
+    from paths import utf8_mode; utf8_mode()                         # Windows: in UTF-8, as on Linux
     main()
