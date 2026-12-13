@@ -13,7 +13,7 @@ listed."""
 import hashlib, os, shutil, zipfile
 from typing import NamedTuple
 from paths import APPDIR, RA, SYSTEM
-from insertcoin.cores import core_file
+from insertcoin.cores import core_file, file as core_named
 
 OWN_SYSTEM = f"{APPDIR}/system"
 RA_SYSTEM = f"{RA}/system"
@@ -32,27 +32,27 @@ class Bios(NamedTuple):
 _DSP = [f"{chip}.{part}.rom" for chip in ("dsp1", "dsp1b", "dsp2", "dsp3", "dsp4", "st010", "st011")
         for part in ("data", "program")]
 TABLE = [
-    Bios("disksys.rom", "NES / Famicom", "mesen_libretro.so", "ca30b50f880eb660a320674ed365ef7a",
+    Bios("disksys.rom", "NES / Famicom", core_named("mesen"), "ca30b50f880eb660a320674ed365ef7a",
          needed="Famicom Disk System games (.fds)", title="the Famicom Disk System BIOS"),
-    *[Bios(f, "Super Nintendo", "mesen-s_libretro.so",
+    *[Bios(f, "Super Nintendo", core_named("mesen-s"),
            use="Mesen-S runs the few games with a DSP or ST01x chip with them; without them those play in Snes9x")
       for f in _DSP],
-    Bios("BS-X.bin", "Super Nintendo", "mesen-s_libretro.so", needed="some Satellaview (BS) games"),
-    Bios("gb_bios.bin", "Game Boy", "vbam_libretro.so", "32fbbd84168d3482956eb3c5051637f5",
+    Bios("BS-X.bin", "Super Nintendo", core_named("mesen-s"), needed="some Satellaview (BS) games"),
+    Bios("gb_bios.bin", "Game Boy", core_named("vbam"), "32fbbd84168d3482956eb3c5051637f5",
          use="the start-up logo"),
-    Bios("gbc_bios.bin", "Game Boy Color", "vbam_libretro.so", "dbfce9db9deaa2567f6a84fde55f9680",
+    Bios("gbc_bios.bin", "Game Boy Color", core_named("vbam"), "dbfce9db9deaa2567f6a84fde55f9680",
          use="the start-up logo"),
-    Bios("gba_bios.bin", "Game Boy Advance", "vbam_libretro.so", "a860e8c0b6d573d191e4ec7db1b1e4f6",
+    Bios("gba_bios.bin", "Game Boy Advance", core_named("vbam"), "a860e8c0b6d573d191e4ec7db1b1e4f6",
          use="the start-up logo; a few games run more accurately"),
-    Bios("rom.db", "Mega Drive / Genesis", "blastem_libretro.so", "ff4a3572475236e859e3e9ac5c87d1f1",
+    Bios("rom.db", "Mega Drive / Genesis", core_named("blastem"), "ff4a3572475236e859e3e9ac5c87d1f1",
          use="BlastEm's list of games with special hardware"),
-    Bios("scph5500.bin", "PlayStation", "pcsx_rearmed_libretro.so", "8dd7d5296a650fac7319bce665a6a53c",
+    Bios("scph5500.bin", "PlayStation", core_named("pcsx_rearmed"), "8dd7d5296a650fac7319bce665a6a53c",
          use="a real Japanese BIOS; PCSX ReARMed has its own built in"),
-    Bios("scph5501.bin", "PlayStation", "pcsx_rearmed_libretro.so", "490f666e1afb15b7362b406ed1cea246",
+    Bios("scph5501.bin", "PlayStation", core_named("pcsx_rearmed"), "490f666e1afb15b7362b406ed1cea246",
          use="a real US BIOS; PCSX ReARMed has its own built in"),
-    Bios("scph5502.bin", "PlayStation", "pcsx_rearmed_libretro.so", "32736f17079d0b2b7024407c39bd3050",
+    Bios("scph5502.bin", "PlayStation", core_named("pcsx_rearmed"), "32736f17079d0b2b7024407c39bd3050",
          use="a real European BIOS; PCSX ReARMed has its own built in"),
-    Bios("fbneo/neogeo.zip", "Arcade: Neo Geo", "fbneo_libretro.so",
+    Bios("fbneo/neogeo.zip", "Arcade: Neo Geo", core_named("fbneo"),
          needed="Neo Geo games whose zip doesn't carry the BIOS"),
 ]
 # what a Neo Geo BIOS zip must hold for FinalBurn Neo: the fixed parts, plus at least one BIOS program (*.sp1 ...)
@@ -116,7 +116,7 @@ def set_up_own(ra=None, own=None):
 
 def needs_missing(core, rom, folder=None):
     """A BIOS this game certainly needs and that's missing, or None (used to explain a game that won't start)."""
-    if core_file(core) == "mesen_libretro.so" and rom.lower().endswith(".fds"):
+    if core_file(core) == core_named("mesen") and rom.lower().endswith(".fds"):
         b = TABLE[0]
         return None if locate(b, folder) else b
     return None

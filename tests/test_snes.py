@@ -4,7 +4,7 @@ import support  # noqa: F401  (must come first: points HOME etc. at a temp dir)
 import os, tempfile, unittest, zipfile
 from insertcoin.snes import CHIP_FILES, chip_core, header_chip, rom_data
 
-MESEN_S = "/ra/cores/mesen-s_libretro.so"
+MESEN_S = f"/ra/cores/mesen-s{support.SUFFIX}"
 
 
 def rom(chipset=0x00, hirom=False, subtype=0x00, copier=False, size=0x20000):
@@ -65,24 +65,24 @@ class Choice(unittest.TestCase):
         self.assertIsNone(rom_data("/nowhere/Galaxy Run.zip"))
 
     def test_snes9x_when_the_files_are_missing(self):
-        self.put(self.own, "snes9x_libretro.so")
+        self.put(self.own, f"snes9x{support.SUFFIX}")
         core, chip, note = self.choose(MESEN_S, self.dsp + "#Comet Run (USA).sfc")
-        self.assertEqual(core, f"{self.own}/snes9x_libretro.so")
+        self.assertEqual(core, f"{self.own}/snes9x{support.SUFFIX}")
         self.assertEqual(chip, "DSP")
         self.assertIn("Snes9x runs it", note)
 
     def test_retroarchs_snes9x_too(self):
-        self.put(self.ra, "snes9x_libretro.so")
-        self.assertEqual(self.choose(MESEN_S, self.dsp)[0], f"{self.ra}/snes9x_libretro.so")
+        self.put(self.ra, f"snes9x{support.SUFFIX}")
+        self.assertEqual(self.choose(MESEN_S, self.dsp)[0], f"{self.ra}/snes9x{support.SUFFIX}")
 
     def test_mesen_s_when_the_files_are_there(self):
-        self.put(self.own, "snes9x_libretro.so")
+        self.put(self.own, f"snes9x{support.SUFFIX}")
         for f in CHIP_FILES["DSP"]: self.put(self.bios, f)
         core, chip, note = self.choose(MESEN_S, self.dsp)
         self.assertIsNone(core); self.assertEqual(chip, "DSP"); self.assertIn("in the BIOS folder", note)
 
     def test_some_files_are_not_enough(self):
-        self.put(self.own, "snes9x_libretro.so")
+        self.put(self.own, f"snes9x{support.SUFFIX}")
         for f in CHIP_FILES["DSP"][:2]: self.put(self.bios, f)
         self.assertIsNotNone(self.choose(MESEN_S, self.dsp)[0])
 
@@ -91,9 +91,9 @@ class Choice(unittest.TestCase):
         self.assertIsNone(core); self.assertEqual(chip, "DSP"); self.assertIn("--cores", note)
 
     def test_other_games_and_cores_unchanged(self):
-        self.put(self.own, "snes9x_libretro.so")
+        self.put(self.own, f"snes9x{support.SUFFIX}")
         self.assertEqual(self.choose(MESEN_S, self.plain), (None, None, ""))
-        self.assertEqual(self.choose("/ra/cores/mesen_libretro.so", self.dsp), (None, None, ""))
+        self.assertEqual(self.choose(f"/ra/cores/mesen{support.SUFFIX}", self.dsp), (None, None, ""))
         self.assertEqual(self.choose(MESEN_S, "/nowhere/Galaxy Run.sfc"), (None, None, ""))
 
 
@@ -126,16 +126,16 @@ class Launch(unittest.TestCase):
         return calls[0]
 
     def test_snes9x_given_to_the_engine(self):
-        args = self.run_launch(("/own/cores/snes9x_libretro.so", "DSP", "DSP chip: Snes9x runs it"))
+        args = self.run_launch((f"/own/cores/snes9x{support.SUFFIX}", "DSP", "DSP chip: Snes9x runs it"))
         self.assertTrue(args[1].endswith("engine.py"))
-        self.assertEqual(args[2], "/own/cores/snes9x_libretro.so")
+        self.assertEqual(args[2], f"/own/cores/snes9x{support.SUFFIX}")
 
     def test_mesen_s_otherwise(self):
         args = self.run_launch((None, "DSP", "files there"))
         self.assertEqual(args[2], MESEN_S)
 
     def test_retroarch_keeps_its_core(self):
-        args = self.run_launch(("/own/cores/snes9x_libretro.so", "DSP", ""), engine_on=False)
+        args = self.run_launch((f"/own/cores/snes9x{support.SUFFIX}", "DSP", ""), engine_on=False)
         self.assertEqual(args[0], "retroarch")
         self.assertIn(MESEN_S, args)
 

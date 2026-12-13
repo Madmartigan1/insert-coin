@@ -14,7 +14,8 @@ from paths import CORES_DIR, RA
 from insertcoin.cores import CORES, core_file
 from insertcoin.logs import log
 
-BUILDBOT = "https://buildbot.libretro.com/nightly/linux/{arch}/latest/{file}.zip"
+BUILDBOT = "https://buildbot.libretro.com/nightly/{os}/{arch}/latest/{file}.zip"
+SYSTEM = "windows" if sys.platform == "win32" else "linux"          # the buildbot's folder for this system
 ARCHES = {"x86_64": "x86_64", "AMD64": "x86_64"}                 # this machine's name -> the buildbot's folder
 MANIFEST = f"{CORES_DIR}/cores.json"                              # where each copy came from, its version and hash
 TIMEOUT = 120                                                     # seconds for one download
@@ -87,7 +88,7 @@ def install(checker=check, download=fetch, progress=None, ra_cores=None):
             if os.path.isfile(f"{ra_cores}/{file}"):
                 shutil.copy2(f"{ra_cores}/{file}", tmp); source, outcome = "RetroArch's copy", "copied"
             elif arch:
-                url = BUILDBOT.format(arch=arch, file=file)
+                url = BUILDBOT.format(os=SYSTEM, arch=arch, file=file)
                 with zipfile.ZipFile(io.BytesIO(download(url))) as z, open(tmp, "wb") as f: f.write(z.read(file))
                 source, outcome = url, "downloaded"
             else:

@@ -46,7 +46,7 @@ class Adding(unittest.TestCase):
         return {g["label"]: g for s in S.read(paths.LIBRARY)["systems"] if s["name"] == system for g in s["games"]}
 
     def test_adds_games_that_start_and_lists_the_rest(self):
-        S.core("mupen64plus_next_libretro.so")                                                  # N64 is test-started too
+        S.core(f"mupen64plus_next{S.SUFFIX}")                                                  # N64 is test-started too
         r = adding.add_found(report(), starter=FakeStarts(fails=["Dark Run"]), workers=1)
         nes = self.games(NES)
         self.assertIn("Comet Run (USA)", nes); self.assertIn("Comet Run (Hack)", nes)            # name from the file
@@ -72,9 +72,9 @@ class Adding(unittest.TestCase):
             return ("fbneo" in core and "galaxy" in rom) or "galaxy" not in rom, "black screen for 60 seconds"
         adding.add_found(report(), starter=starter, workers=1)
         g = self.games(MAME)["Galaxy Run"]
-        self.assertEqual(os.path.basename(g["core"]), "fbneo_libretro.so")                     # the core that started it
-        self.assertIn("mame2003_plus_libretro.so", calls)                                       # tried first
-        self.assertNotIn("mame2003_libretro.so", calls)                                         # not installed: skipped
+        self.assertEqual(os.path.basename(g["core"]), f"fbneo{S.SUFFIX}")                     # the core that started it
+        self.assertIn(f"mame2003_plus{S.SUFFIX}", calls)                                       # tried first
+        self.assertNotIn(f"mame2003{S.SUFFIX}", calls)                                         # not installed: skipped
 
     def test_the_reason_given_is_the_playlists_own_core(self):
         def starter(core, rom, env):
@@ -89,7 +89,7 @@ class Adding(unittest.TestCase):
         self.assertNotIn("can't fix", adding.summary(r))                                     # only for those reasons
 
     def test_mega_drive_games_get_a_second_core(self):
-        S.core("blastem_libretro.so"); S.core("picodrive_libretro.so")
+        S.core(f"blastem{S.SUFFIX}"); S.core(f"picodrive{S.SUFFIX}")
         rep = {"systems": {"Sega - Mega Drive - Genesis": {"listed": 0, "by_type": [], "copies": [], "not_games": [],
                "new": [{"path": S.rom("md/Turbo Tanks (USA).smd"), "name": "Turbo Tanks (USA)"},
                        {"path": S.rom("md/Byte Rally (USA).md"), "name": "Byte Rally (USA)"}]}}}
@@ -99,17 +99,17 @@ class Adding(unittest.TestCase):
             return "picodrive" in core or rom.endswith(".md"), "stopped with an error"
         adding.add_found(rep, starter=starter, workers=1)
         md = self.games("Sega - Mega Drive - Genesis")
-        self.assertEqual(os.path.basename(md["Turbo Tanks (USA)"]["core"]), "picodrive_libretro.so")
+        self.assertEqual(os.path.basename(md["Turbo Tanks (USA)"]["core"]), f"picodrive{S.SUFFIX}")
         self.assertIsNone(md["Byte Rally (USA)"]["core"])                                     # its usual core
-        self.assertEqual(calls, [("blastem_libretro.so", "Turbo Tanks (USA).smd"), ("picodrive_libretro.so", "Turbo Tanks (USA).smd"),
-                                 ("blastem_libretro.so", "Byte Rally (USA).md")])
+        self.assertEqual(calls, [(f"blastem{S.SUFFIX}", "Turbo Tanks (USA).smd"), (f"picodrive{S.SUFFIX}", "Turbo Tanks (USA).smd"),
+                                 (f"blastem{S.SUFFIX}", "Byte Rally (USA).md")])
 
     def test_tested_again_when_other_cores_would_be_tried(self):
         adding.add_found(report(), starter=FakeStarts(fails=["Dark Run"]), workers=1)
-        with mock.patch.dict(adding.SECOND_CORES, {NES: ("fbneo_libretro.so",)}):
+        with mock.patch.dict(adding.SECOND_CORES, {NES: (f"fbneo{S.SUFFIX}",)}):
             again = FakeStarts(fails=["Dark Run"])
             adding.add_found(report(), starter=again, workers=1)
-        self.assertEqual(again.calls, [("mesen_libretro.so", "Dark Run (USA).nes")] * 2 + [("fbneo_libretro.so", "Dark Run (USA).nes")] * 2)
+        self.assertEqual(again.calls, [(f"mesen{S.SUFFIX}", "Dark Run (USA).nes")] * 2 + [(f"fbneo{S.SUFFIX}", "Dark Run (USA).nes")] * 2)
 
     def test_a_black_screen_gets_a_second_start(self):
         calls = []
@@ -139,7 +139,7 @@ class Adding(unittest.TestCase):
         adding.add_found(report(), starter=FakeStarts(fails=["Dark Run"]), workers=1)
         again = FakeStarts(fails=["Dark Run"])
         r = adding.add_found(report(), starter=again, workers=1, retry=True)
-        self.assertEqual(again.calls, [("mesen_libretro.so", "Dark Run (USA).nes")] * adding.RETRY_STARTS)
+        self.assertEqual(again.calls, [(f"mesen{S.SUFFIX}", "Dark Run (USA).nes")] * adding.RETRY_STARTS)
         self.assertEqual((r["added"], r["backup"]), ({}, None))
         self.assertIn("Dark Run (USA)", [g["name"] for g in r["not_added"]])
         self.assertEqual(adding.add_found(report(), starter=again, workers=1)["started_now"], 0)   # no retry: cached
@@ -158,7 +158,7 @@ class Adding(unittest.TestCase):
         self.assertIn("Comet Run (USA)", [g["name"] for g in r["not_added"]])
         self.assertTrue(os.path.exists(r["backup"]))
         self.assertTrue(os.path.exists(S.rom("new/Comet Run (USA).zip")))                       # never deleted
-        self.assertIn(("mesen_libretro.so", "Comet Run (Hack).nes"), stricter.calls)            # all re-judged
+        self.assertIn((f"mesen{S.SUFFIX}", "Comet Run (Hack).nes"), stricter.calls)            # all re-judged
 
     def test_a_second_run_tests_nothing_and_adds_nothing_twice(self):
         adding.add_found(report(), starter=FakeStarts(fails=["Dark Run"]), workers=1)
@@ -170,7 +170,7 @@ class Adding(unittest.TestCase):
         self.assertEqual((r["added"], r["backup"], len(r["not_added"])), ({}, None, 2))
 
     def test_games_tried_before_are_told_apart(self):
-        S.core("mupen64plus_next_libretro.so"); rep = report()
+        S.core(f"mupen64plus_next{S.SUFFIX}"); rep = report()
         self.assertEqual((adding.tried_before(rep), adding.tried_note(rep)), ({}, ""))           # nothing tried yet
         adding.add_found(rep, starter=FakeStarts(fails=["Dark Run"]), workers=1)
         self.assertEqual((adding.tried_before(rep), adding.untested(rep)), ({NES: 1}, 0))
@@ -179,7 +179,7 @@ class Adding(unittest.TestCase):
         self.assertIn(adding.NOT_ADDED, note)
 
     def test_a_reason_from_before_1_0_1_is_tested_again(self):
-        S.core("mupen64plus_next_libretro.so"); rep = report()
+        S.core(f"mupen64plus_next{S.SUFFIX}"); rep = report()
         adding.add_found(rep, starter=FakeStarts(fails=["Dark Run"]), workers=1)
         cache = S.read(adding.RESULTS); p = S.rom("new/Dark Run (USA).nes")
         cache["games"][p]["why"] = "could not be loaded: [Core] %-12s NOT FOUND"           # the core's raw text
@@ -187,11 +187,11 @@ class Adding(unittest.TestCase):
         self.assertEqual((adding.untested(rep), adding.tried_before(rep)), (1, {}))
         again = FakeStarts(fails=["Dark Run"])
         adding.add_found(rep, starter=again, workers=1)
-        self.assertEqual(set(again.calls), {("mesen_libretro.so", "Dark Run (USA).nes")})    # (black: 2 starts)
+        self.assertEqual(set(again.calls), {(f"mesen{S.SUFFIX}", "Dark Run (USA).nes")})    # (black: 2 starts)
         self.assertEqual(adding.tried_before(rep), {NES: 1})                                # a readable reason now
 
     def test_the_summary_counts_right(self):
-        S.core("mupen64plus_next_libretro.so"); rep = report()
+        S.core(f"mupen64plus_next{S.SUFFIX}"); rep = report()
         first = adding.summary(adding.add_found(rep, starter=FakeStarts(fails=["Dark Run"]), workers=1))
         self.assertIn("Test-started 5 games.", first)                                       # all of them now
         again = adding.summary(adding.add_found(rep, starter=FakeStarts(), workers=1))
@@ -203,7 +203,7 @@ class Adding(unittest.TestCase):
         with open(p, "wb") as f: f.write(b"fixed dump")
         again = FakeStarts()
         r = adding.add_found(report(), starter=again, workers=1)
-        self.assertEqual(again.calls, [("mesen_libretro.so", "Dark Run (USA).nes")])
+        self.assertEqual(again.calls, [(f"mesen{S.SUFFIX}", "Dark Run (USA).nes")])
         self.assertEqual(r["added"], {NES: 1})
         self.assertIn("Dark Run (USA)", self.games(NES))
 

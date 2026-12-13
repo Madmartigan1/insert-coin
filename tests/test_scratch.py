@@ -74,37 +74,37 @@ class EmptyLibrary(unittest.TestCase):
         self.assertFalse(os.path.exists(paths.RA))                                  # nothing made for RetroArch
 
     def test_favorites_and_history_never_create_retroarch_files(self):
-        no_retroarch(); own_cores("mesen_libretro.so")
-        S.write(paths.LIBRARY, {"version": 1, "systems": [{"name": NES, "default_core": f"{paths.CORES_DIR}/mesen_libretro.so",
+        no_retroarch(); own_cores(f"mesen{S.SUFFIX}")
+        S.write(paths.LIBRARY, {"version": 1, "systems": [{"name": NES, "default_core": f"{paths.CORES_DIR}/mesen{S.SUFFIX}",
                 "games": [{"label": "Star Pilot (USA)", "path": S.rom("nes/Star Pilot (USA).nes"), "core": None, "db": f"{NES}.lpl"}]}]})
         src = ownlib.OwnLibrary()
-        g = Game("Star Pilot (USA)", S.rom("nes/Star Pilot (USA).nes"), f"{paths.CORES_DIR}/mesen_libretro.so", f"{NES}.lpl")
+        g = Game("Star Pilot (USA)", S.rom("nes/Star Pilot (USA).nes"), f"{paths.CORES_DIR}/mesen{S.SUFFIX}", f"{NES}.lpl")
         with self.assertNoLogs(level="WARNING"):
             src.set_favorite(g, True); src.add_history(g)
         self.assertEqual([e.label for e in src.favorites()], ["Star Pilot (USA)"])
         self.assertFalse(os.path.exists(paths.RA))
 
     def test_a_missing_core_path_falls_back_to_insert_coins_copy(self):
-        no_retroarch(); own_cores("mesen_libretro.so", "fbneo_libretro.so")
-        S.write(paths.LIBRARY, {"version": 1, "systems": [{"name": NES, "default_core": "/gone/retroarch/cores/mesen_libretro.so",
+        no_retroarch(); own_cores(f"mesen{S.SUFFIX}", f"fbneo{S.SUFFIX}")
+        S.write(paths.LIBRARY, {"version": 1, "systems": [{"name": NES, "default_core": f"/gone/retroarch/cores/mesen{S.SUFFIX}",
                 "games": [{"label": "Star Pilot (USA)", "path": S.rom("nes/Star Pilot (USA).nes"), "core": None, "db": f"{NES}.lpl"},
-                          {"label": "Odd One", "path": S.rom("nes/Odd One.nes"), "core": "/gone/fbneo_libretro.so", "db": f"{NES}.lpl"},
-                          {"label": "No Core", "path": S.rom("nes/No Core.nes"), "core": "/gone/nothing_libretro.so", "db": f"{NES}.lpl"}]}]})
+                          {"label": "Odd One", "path": S.rom("nes/Odd One.nes"), "core": f"/gone/fbneo{S.SUFFIX}", "db": f"{NES}.lpl"},
+                          {"label": "No Core", "path": S.rom("nes/No Core.nes"), "core": f"/gone/nothing{S.SUFFIX}", "db": f"{NES}.lpl"}]}]})
         (_, entries), = ownlib.OwnLibrary().playlists()
         cores = {e.label: e.core for e in entries}
-        self.assertEqual(cores["Star Pilot (USA)"], f"{paths.CORES_DIR}/mesen_libretro.so")
-        self.assertEqual(cores["Odd One"], f"{paths.CORES_DIR}/fbneo_libretro.so")
-        self.assertEqual(cores["No Core"], f"{paths.CORES_DIR}/mesen_libretro.so")    # unknown: the playlist's
+        self.assertEqual(cores["Star Pilot (USA)"], f"{paths.CORES_DIR}/mesen{S.SUFFIX}")
+        self.assertEqual(cores["Odd One"], f"{paths.CORES_DIR}/fbneo{S.SUFFIX}")
+        self.assertEqual(cores["No Core"], f"{paths.CORES_DIR}/mesen{S.SUFFIX}")    # unknown: the playlist's
 
     def test_with_retroarch_the_core_paths_stay_as_they_were(self):
         S.sample_library()
-        ra_core = S.core("mesen_libretro.so"); own_cores("mesen_libretro.so")
+        ra_core = S.core(f"mesen{S.SUFFIX}"); own_cores(f"mesen{S.SUFFIX}")
         self.assertEqual(ownlib.installed_core(ra_core), ra_core)
 
 
 class FromScratch(unittest.TestCase):
     def setUp(self):
-        no_retroarch(); own_cores("mesen_libretro.so", "mame2003_plus_libretro.so", "mame2003_libretro.so", "fbneo_libretro.so")
+        no_retroarch(); own_cores(f"mesen{S.SUFFIX}", f"mame2003_plus{S.SUFFIX}", f"mame2003{S.SUFFIX}", f"fbneo{S.SUFFIX}")
 
     def games(self, system):
         return {g["label"]: g for s in S.read(paths.LIBRARY)["systems"] if s["name"] == system for g in s["games"]}
@@ -122,7 +122,7 @@ class FromScratch(unittest.TestCase):
         self.assertEqual({g["name"] for g in r["not_added"]}, {"Broken Run (Hack)", "Broken Run"})
         self.assertEqual(r["recognised"], 2)
         sy = next(s for s in S.read(paths.LIBRARY)["systems"] if s["name"] == NES)
-        self.assertEqual(sy["default_core"], f"{paths.CORES_DIR}/mesen_libretro.so")    # Insert Coin's own core
+        self.assertEqual(sy["default_core"], f"{paths.CORES_DIR}/mesen{S.SUFFIX}")    # Insert Coin's own core
         text = adding.summary(r)
         self.assertIn("2 console games recognised by their checksum went straight in", text)
         self.assertNotIn("RetroArch's playlists", text)                                  # there are none
@@ -134,7 +134,7 @@ class FromScratch(unittest.TestCase):
                                  "by_type": [], "copies": [], "not_games": []}}}
         starts = FakeStarts()
         r = adding.add_found(rep, starter=starts, workers=1)
-        self.assertIn(("mesen_libretro.so", "Moon Raiders (USA).nes"), starts.calls)
+        self.assertIn((f"mesen{S.SUFFIX}", "Moon Raiders (USA).nes"), starts.calls)
         self.assertEqual(r.get("recognised"), 0)
 
     def test_the_games_open_with_insert_coins_cores(self):
@@ -152,15 +152,15 @@ class UnknownSets(unittest.TestCase):
 
     def test_older_cps3_sets_get_the_cps3_core_last(self):
         for pl in ("MAME 2003-Plus", "FBNeo - Arcade Games"):
-            self.assertEqual(adding.ARCADE_CORES[pl][-1], "fbalpha2012_cps3_libretro.so")
+            self.assertEqual(adding.ARCADE_CORES[pl][-1], f"fbalpha2012_cps3{S.SUFFIX}")
 
 
 class SecondCores(unittest.TestCase):
     def test_super_nintendo_games_get_snes9x_from_insert_coins_folder(self):
         """RetroArch has Mesen-S; Snes9x is only in Insert Coin's folder (--cores downloads it)."""
-        S.sample_library(); mesen_s = S.core("mesen-s_libretro.so"); own_cores("snes9x_libretro.so")
+        S.sample_library(); mesen_s = S.core(f"mesen-s{S.SUFFIX}"); own_cores(f"snes9x{S.SUFFIX}")
         snes = "Nintendo - Super Nintendo Entertainment System"
-        self.assertEqual(adding.cores_to_try(snes, {snes: mesen_s}), [mesen_s, f"{paths.CORES_DIR}/snes9x_libretro.so"])
+        self.assertEqual(adding.cores_to_try(snes, {snes: mesen_s}), [mesen_s, f"{paths.CORES_DIR}/snes9x{S.SUFFIX}"])
 
 
 def fbneo_database(*sets):
@@ -175,8 +175,8 @@ def fbneo_database(*sets):
 class FBNeoErrorScreen(unittest.TestCase):
     """FBNeo 'starts' a set whose name it doesn't know, showing its own 'Romset is unknown' screen."""
     def setUp(self):
-        no_retroarch(); own_cores("mame2003_plus_libretro.so", "mame2003_libretro.so", "fbneo_libretro.so",
-                                  "fbalpha2012_cps3_libretro.so")
+        no_retroarch(); own_cores(f"mame2003_plus{S.SUFFIX}", f"mame2003{S.SUFFIX}", f"fbneo{S.SUFFIX}",
+                                  f"fbalpha2012_cps3{S.SUFFIX}")
         fbneo_database("galaxy")
         self.addCleanup(setattr, adding, "_fbneo_sets", None)
         self.rep = {"systems": {MAME: {"listed": 0, "new": [], "copies": [], "not_games": [],
@@ -189,7 +189,7 @@ class FBNeoErrorScreen(unittest.TestCase):
 
     def test_fbneo_is_not_asked_about_a_set_it_doesnt_know(self):
         r = adding.add_found(self.rep, starter=self.only_fbneo_starts, workers=1)
-        self.assertNotIn("fbneo_libretro.so", self.calls)
+        self.assertNotIn(f"fbneo{S.SUFFIX}", self.calls)
         self.assertEqual(r["added"], {})
         self.assertIn("also tried: mame2003, fbneo", r["not_added"][0]["why"])
         self.assertTrue(adding.fbneo_unknown(S.rom("arcade/oldset.zip")))
@@ -213,7 +213,7 @@ class FBNeoErrorScreen(unittest.TestCase):
 
 class CachedStarts(unittest.TestCase):
     def test_a_core_added_at_the_end_keeps_the_games_that_started(self):
-        a, b, c = "/c/mame2003_plus_libretro.so", "/c/fbneo_libretro.so", "/c/fbalpha2012_cps3_libretro.so"
+        a, b, c = f"/c/mame2003_plus{S.SUFFIX}", f"/c/fbneo{S.SUFFIX}", f"/c/fbalpha2012_cps3{S.SUFFIX}"
         self.assertTrue(adding.same_tries({"tries": [a, b], "passed": True, "core": b}, [a, b, c]))
         self.assertTrue(adding.same_tries({"tries": [a, b], "passed": False, "core": a}, [a, b]))
         self.assertFalse(adding.same_tries({"tries": [a, b], "passed": False, "core": a}, [a, b, c]))   # failed: try c

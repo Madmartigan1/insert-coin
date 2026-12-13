@@ -28,15 +28,15 @@ class Import(unittest.TestCase):
         nes = next(s for s in doc["systems"] if s["name"] == S.NES)
         self.assertEqual(nes["default_core"], self.mesen)
         wave = next(g for g in nes["games"] if g["label"] == "Wavebreaker (USA)")
-        self.assertEqual(wave["core"], f"{S.CORES}/missing_libretro.so")    # kept, though not installed
+        self.assertEqual(wave["core"], f"{S.CORES}/missing{S.SUFFIX}")    # kept, though not installed
         self.assertIsNone(nes["games"][0]["core"])                          # "DETECT": the playlist's default
 
     def test_cores_are_chosen_when_read(self):
         """A core installed after the import is used, as RetroArch's playlists would."""
         import_retroarch()
-        S.core("missing_libretro.so")
+        S.core(f"missing{S.SUFFIX}")
         wave = next(g for s in Library(source=OwnLibrary()).systems for g in s["games"] if g.label == "Wavebreaker (USA)")
-        self.assertEqual(wave.core, f"{S.CORES}/missing_libretro.so")
+        self.assertEqual(wave.core, f"{S.CORES}/missing{S.SUFFIX}")
 
 
 
@@ -128,7 +128,7 @@ class FavoritesAndHistory(unittest.TestCase):
         with open(paths.FAVORITES) as f: self.assertEqual(f.read(), "[broken")
 
     def mesen_core(self):
-        return f"{S.CORES}/mesen_libretro.so"
+        return f"{S.CORES}/mesen{S.SUFFIX}"
 
 
 class KeptInStepFromRetroArch(unittest.TestCase):

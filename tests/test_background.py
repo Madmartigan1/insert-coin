@@ -16,7 +16,7 @@ def library_labels():
 
 class SavedAsItGoes(unittest.TestCase):
     def setUp(self):
-        S.sample_library(); S.core("mupen64plus_next_libretro.so")              # N64 games are test-started too
+        S.sample_library(); S.core(f"mupen64plus_next{S.SUFFIX}")              # N64 games are test-started too
 
     def test_games_that_passed_are_in_the_library_while_the_run_goes_on(self):
         new = {"Comet Run (USA)", "Comet Run (Hack)", "Galaxy Run", "Byte Rally (USA)", "Dark Run (USA)"}
@@ -147,7 +147,7 @@ class OnThePad(unittest.TestCase):
         with mock.patch("shutil.which", return_value=None):
             self.app = ic.App(shot=f"{S.TMP}/shots")
         self.app._thread = lambda target: target()
-        S.write(paths.LIBRARY, {"version": 1, "systems": [{"name": NES, "default_core": S.core("mesen_libretro.so"),
+        S.write(paths.LIBRARY, {"version": 1, "systems": [{"name": NES, "default_core": S.core(f"mesen{S.SUFFIX}"),
                 "games": [{"label": "Star Pilot (USA)", "path": S.rom("nes/Star Pilot (USA).nes"), "core": None, "db": f"{NES}.lpl"}]}]})
         self.app.reload_library(); self.app.screen_mode = "systems"
 
@@ -156,7 +156,7 @@ class OnThePad(unittest.TestCase):
 
     def add_arcade(self):
         lib = S.read(paths.LIBRARY)
-        lib["systems"].append({"name": MAME, "default_core": S.core("mame2003_plus_libretro.so"),
+        lib["systems"].append({"name": MAME, "default_core": S.core(f"mame2003_plus{S.SUFFIX}"),
                                "games": [{"label": "Galaxy Run", "path": S.rom("arcade/galaxy.zip"), "core": None, "db": f"{MAME}.lpl"}]})
         S.write(paths.LIBRARY, lib)
 

@@ -15,7 +15,7 @@ import glob, json, os, re, subprocess, sys, textwrap
 
 import paths
 from paths import CORES_DIR, HERE, RA
-from insertcoin.cores import CORES
+from insertcoin.cores import CORES, core_short
 from insertcoin.coreopts import Options, read_catalogue, read_values, safe
 from insertcoin.systems import FRIENDLY
 
@@ -23,7 +23,7 @@ MARK = "@@insert-coin-options@@ "                             # engine.OPTIONS_M
 CHOICES_SHOWN = 12
 
 
-def short(file): return file.removesuffix("_libretro.so")
+def short(file): return core_short(file)
 def norm(text): return re.sub(r"[^a-z0-9]", "", text.lower())
 def folder(): return paths.OPTIONS
 

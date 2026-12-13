@@ -98,8 +98,8 @@ class AfterGame(unittest.TestCase):
     def setUp(self):
         S.reset()
         self.fds = Game("Moon Raiders", S.rom("fds/Moon Raiders (Japan).zip") + "#Moon Raiders (Japan).fds",
-                        f"{S.CORES}/mesen_libretro.so", "x.lpl")
-        self.nes = Game("Comet Run", S.rom("nes/Comet Run (USA).nes"), f"{S.CORES}/mesen_libretro.so", "x.lpl")
+                        f"{S.CORES}/mesen{S.SUFFIX}", "x.lpl")
+        self.nes = Game("Comet Run", S.rom("nes/Comet Run (USA).nes"), f"{S.CORES}/mesen{S.SUFFIX}", "x.lpl")
 
     def test_a_disk_system_game_without_its_bios(self):
         with mock.patch.object(bios, "SYSTEM", RA_SYS):

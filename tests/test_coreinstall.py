@@ -1,6 +1,6 @@
 """Insert Coin's own cores (0.6 step 1): copied from RetroArch when it has them, downloaded otherwise, test-loaded
 before use; RetroArch's folder is never changed, and the built-in player uses Insert Coin's copies."""
-import io, os, shutil, unittest, zipfile
+import io, os, shutil, sys, unittest, zipfile
 from unittest import mock
 import support as S
 import paths
@@ -58,14 +58,16 @@ class CoreInstall(unittest.TestCase):
             self.assertEqual(text(self.own(f)), self.ra[f])                       # the very same version
         self.assertEqual({f for f, how in out.items() if how == "downloaded"}, set(WANTED) - set(self.have))
         self.assertEqual(len(dl.urls), len(WANTED) - 3)
-        self.assertTrue(all(u.startswith("https://buildbot.libretro.com/nightly/linux/x86_64/latest/") for u in dl.urls))
+        system = "windows" if sys.platform == "win32" else "linux"                  # the buildbot's folder for this system
+        self.assertTrue(all(u.startswith(f"https://buildbot.libretro.com/nightly/{system}/x86_64/latest/") for u in dl.urls))
+        self.assertTrue(all(u.endswith(f"{S.SUFFIX}.zip") for u in dl.urls))
         m = S.read(coreinstall.MANIFEST)
         self.assertEqual(m[self.have[0]]["from"], "RetroArch's copy")
         self.assertEqual(m[self.have[0]]["version"], "tested")
         self.assertEqual({f: text(f"{S.CORES}/{f}") for f in self.have}, self.ra)   # RetroArch's: untouched
         self.assertEqual({f: os.stat(f"{S.CORES}/{f}").st_mtime for f in self.have}, self.ra_stat)
         self.assertEqual(sorted(os.listdir(S.CORES)), sorted(self.have))
-        self.assertIn("mupen64plus_next_libretro.so", os.listdir(paths.CORES_DIR))     # N64 too, since 0.8
+        self.assertIn(f"mupen64plus_next{S.SUFFIX}", os.listdir(paths.CORES_DIR))     # N64 too, since 0.8
 
     def test_a_core_that_doesnt_load_as_itself_is_not_installed(self):
         fake_core(f"{S.CORES}/{self.have[0]}", "Something Else")
@@ -124,13 +126,13 @@ class CoreInstall(unittest.TestCase):
     def test_test_starts_use_insert_coins_copy(self):
         S.sample_library()
         os.makedirs(paths.CORES_DIR, exist_ok=True)
-        shutil.copy(f"{S.CORES}/mesen_libretro.so", self.own("mesen_libretro.so"))
+        shutil.copy(f"{S.CORES}/mesen{S.SUFFIX}", self.own(f"mesen{S.SUFFIX}"))
         used = []
         def starter(core, rom, env): used.append(core); return True, "started"
         rep = {"systems": {S.NES: {"new": [{"path": S.rom("new/Comet Run (USA).nes"), "name": "Comet Run (USA)"}],
                                    "by_type": []}}}
         adding.add_found(rep, starter=starter, workers=1)
-        self.assertEqual(used, [self.own("mesen_libretro.so")])
+        self.assertEqual(used, [self.own(f"mesen{S.SUFFIX}")])
         lib = {g["label"]: g for s in S.read(paths.LIBRARY)["systems"] for g in s["games"]}
         self.assertIsNone(lib["Comet Run (USA)"]["core"])                                # the library keeps the usual core
 

@@ -91,7 +91,7 @@ class Steps(unittest.TestCase):
 
     def test_recognised_games_go_in_without_a_start(self):
         shutil.rmtree(paths.RA, ignore_errors=True)
-        os.makedirs(paths.CORES_DIR, exist_ok=True); open(f"{paths.CORES_DIR}/mesen_libretro.so", "a").close()
+        os.makedirs(paths.CORES_DIR, exist_ok=True); open(f"{paths.CORES_DIR}/mesen{S.SUFFIX}", "a").close()
         starts = []
         real = adding.add_found
         def add_found(report, **kw):                     # what add_found would test-start goes to a counting starter
@@ -244,7 +244,7 @@ class PadScreens(unittest.TestCase):
         found = [(f"{S.TMP}/a", 70, True), (f"{S.TMP}/b", 7, False)]
         started = []
         def add(report, p=None, fresh=False):
-            S.write(paths.LIBRARY, {"version": 1, "systems": [{"name": NES, "default_core": S.core("mesen_libretro.so"),
+            S.write(paths.LIBRARY, {"version": 1, "systems": [{"name": NES, "default_core": S.core(f"mesen{S.SUFFIX}"),
                     "games": [{"label": "Star Pilot (USA)", "path": S.rom("nes/Star Pilot (USA).nes"), "core": None,
                                "db": f"{NES}.lpl"}]}]})
             return 1
@@ -365,7 +365,7 @@ class PadScreens(unittest.TestCase):
 
     def test_the_background_run_shows_and_its_games_appear(self):
         app = self.app
-        S.write(paths.LIBRARY, {"version": 1, "systems": [{"name": NES, "default_core": S.core("mesen_libretro.so"),
+        S.write(paths.LIBRARY, {"version": 1, "systems": [{"name": NES, "default_core": S.core(f"mesen{S.SUFFIX}"),
                 "games": [{"label": "Star Pilot (USA)", "path": S.rom("nes/Star Pilot (USA).nes"), "core": None, "db": f"{NES}.lpl"}]}]})
         app.reload_library(); app.screen_mode = "systems"
         setup.write_status(pid=os.getpid(), phase="tests", n=5, total=25)
@@ -381,7 +381,7 @@ class PadScreens(unittest.TestCase):
 
     def test_the_menu_opens_it_again(self):
         app = self.app
-        S.write(paths.LIBRARY, {"version": 1, "systems": [{"name": NES, "default_core": S.core("mesen_libretro.so"),
+        S.write(paths.LIBRARY, {"version": 1, "systems": [{"name": NES, "default_core": S.core(f"mesen{S.SUFFIX}"),
                 "games": [{"label": "Star Pilot (USA)", "path": S.rom("nes/Star Pilot (USA).nes"), "core": None, "db": f"{NES}.lpl"}]}]})
         app.reload_library(); app.screen_mode = "quit"
         app.quit_sel = app.POWER_MENU.index("Find games"); self.press("a")
@@ -391,7 +391,7 @@ class PadScreens(unittest.TestCase):
 
     def test_the_menu_downloads_box_art(self):
         app = self.app; started = []
-        S.write(paths.LIBRARY, {"version": 1, "systems": [{"name": NES, "default_core": S.core("mesen_libretro.so"),
+        S.write(paths.LIBRARY, {"version": 1, "systems": [{"name": NES, "default_core": S.core(f"mesen{S.SUFFIX}"),
                 "games": [{"label": "Star Pilot (USA)", "path": S.rom("nes/Star Pilot (USA).nes"), "core": None, "db": f"{NES}.lpl"}]}]})
         app.reload_library()
         def menu():

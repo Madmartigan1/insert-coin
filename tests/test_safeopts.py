@@ -7,8 +7,8 @@ import paths
 from insertcoin import launch
 from insertcoin.games import Game
 
-N64 = "/ra/cores/mupen64plus_next_libretro.so"
-NES_CORE = "/ra/cores/mesen_libretro.so"
+N64 = f"/ra/cores/mupen64plus_next{support.SUFFIX}"
+NES_CORE = f"/ra/cores/mesen{support.SUFFIX}"
 GAME_FILE = f"{paths.OPTIONS}/Mupen64Plus-Next/games/Comet Dash (USA).json"
 
 

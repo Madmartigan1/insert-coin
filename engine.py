@@ -5,7 +5,7 @@ libretro is the small, MIT-licensed interface that emulator cores (Mesen, FBNeo,
 speak. This file is the "frontend" side of it: it loads a core, gives it the game, shows its picture,
 plays its sound, feeds it the controllers and keeps its save files.
 
-    engine.py CORE.so ROM [--title NAME] [--system PLAYLIST] [--windowed] [--frames N --shot FILE.png]
+    engine.py CORE ROM [--title NAME] [--system PLAYLIST] [--windowed] [--frames N --shot FILE.png]
 
 ROM may be a plain file, a zip, or RetroArch-style "archive.zip#file.nes".
 In a game: Select + Start (or Esc) pauses and opens a small menu: Resume / Save state / Load state /

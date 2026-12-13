@@ -13,11 +13,11 @@ https://snes.nesdev.org/wiki/ROM_header, and nocash's fullsnes); the chip file n
 the libretro core info files list. No code was copied."""
 import os, subprocess, zipfile
 from paths import CORES_DIR, RA
-from insertcoin.cores import core_file
+from insertcoin.cores import core_file, file as core_named
 from insertcoin.names import split_archive
 from insertcoin import sevenzip
 
-MESEN_S, SNES9X = "mesen-s_libretro.so", "snes9x_libretro.so"
+MESEN_S, SNES9X = core_named("mesen-s"), core_named("snes9x")
 CHIP_FILES = {"DSP": [f"{c}.{p}.rom" for c in ("dsp1", "dsp1b", "dsp2", "dsp3", "dsp4") for p in ("data", "program")],
               "ST01x": [f"{c}.{p}.rom" for c in ("st010", "st011") for p in ("data", "program")]}
 ROM_TYPES = (".sfc", ".smc", ".swc", ".fig", ".bs")

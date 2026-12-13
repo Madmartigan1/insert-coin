@@ -60,7 +60,7 @@ class OnePerGame(unittest.TestCase):
         self.assertEqual(find(self.lib, "Wavebreaker (USA)").core, self.mesen)         # its own core isn't installed
         raiders = find(self.lib, "Moon Raiders", S.ARCADE)
         self.assertEqual([os.path.basename(v.core) for v in raiders.versions],
-                         ["fbneo_libretro.so", "mame2003_plus_libretro.so"])          # an entry's own core wins
+                         [f"fbneo{S.SUFFIX}", f"mame2003_plus{S.SUFFIX}"])          # an entry's own core wins
         self.assertIsNone(find(self.lib, "Byte Runner", "Homebrew - Console").core)    # no core set anywhere
 
     def test_thumbnail_paths(self):
@@ -142,7 +142,7 @@ class ListsWithoutPlaylist(unittest.TestCase):
         S.sample_library()
         path = f"{S.ROMS}/nes/Turbo Tanks II (USA).nes"
         S.write(RetroArch.HISTORY, {"version": "1.5", "items": [{"path": path, "label": "", "db_name": "",
-                                                                 "core_path": f"{S.CORES}/mesen_libretro.so"}]})
+                                                                 "core_path": f"{S.CORES}/mesen{S.SUFFIX}"}]})
         lib = Library(one_per_game=True)
         g = system(lib, "recent")["games"][0]
         self.assertEqual((g.label, g.db), ("Turbo Tanks II (USA)", S.NES + ".lpl"))

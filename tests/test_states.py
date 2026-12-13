@@ -8,7 +8,7 @@ import engine
 from engine import Player
 from insertcoin.cores import has_states, state_warmup
 
-CORE = "/cores/{}_libretro.so".format
+CORE = ("/cores/{}" + support.SUFFIX).format
 engine.log = lambda level, msg: None                          # keep the test output quiet
 
 
@@ -232,7 +232,7 @@ class ContinuePoint(unittest.TestCase):
 
     def test_n64_continue_runs_a_few_frames_first(self):
         """Mupen64Plus-Next refuses a state before its first frame (the Continue question comes before any)."""
-        self.assertEqual(state_warmup("/x/mupen64plus_next_libretro.so"), 10)
+        self.assertEqual(state_warmup(f"/x/mupen64plus_next{support.SUFFIX}"), 10)
         p = player("mupen64plus_next", takes_from=1); p.lib.frames = 3000; p.keep_continue(3000)
         p = player("mupen64plus_next", takes_from=1); p.paused, p.mode = True, "ask"
         p.menu_key("ok")

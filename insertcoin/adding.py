@@ -24,7 +24,7 @@ import copy, os, re, shutil, subprocess, sys, tempfile, time
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from paths import APPDIR, CACHE, CORES_DIR, HERE, LIBRARY, RA, SYSTEM
 from insertcoin.coreinstall import own_core
-from insertcoin.cores import DEFAULT_CORE, core_file, is_builtin
+from insertcoin.cores import DEFAULT_CORE, core_file, core_short, is_builtin, file as core_named
 from insertcoin.logs import log
 from insertcoin.names import split_archive
 from insertcoin.ownlib import import_retroarch, new_library, save
@@ -40,14 +40,14 @@ TIMEOUT = 180                                                           # second
 RETRY_STARTS = 6                                                        # starts per core for a black-screen game, with retry
 CHECKPOINT = 120                                                        # seconds: games that passed so far are saved this often
 # arcade sets: the playlist's own core first, then the other arcade cores (a set may only run in one of them)
-ARCADE_CORES = {"MAME 2003-Plus": ("mame2003_plus_libretro.so", "mame2003_libretro.so", "fbneo_libretro.so",
-                                   "fbalpha2012_cps3_libretro.so"),
-                "FBNeo - Arcade Games": ("fbneo_libretro.so", "mame2003_plus_libretro.so", "mame2003_libretro.so",
-                                         "fbalpha2012_cps3_libretro.so")}   # CPS-3: older CPS-3 sets FBNeo can't load
+ARCADE_CORES = {"MAME 2003-Plus": (core_named("mame2003_plus"), core_named("mame2003"), core_named("fbneo"),
+                                   core_named("fbalpha2012_cps3")),
+                "FBNeo - Arcade Games": (core_named("fbneo"), core_named("mame2003_plus"), core_named("mame2003"),
+                                         core_named("fbalpha2012_cps3"))}   # CPS-3: older CPS-3 sets FBNeo can't load
 # consoles: a second core tried when the playlist's own can't start a game (BlastEm can't read interleaved .smd
 # files; PicoDrive can, and plays Mega Drive games too; some Super Nintendo betas start only in Snes9x)
-SECOND_CORES = {"Sega - Mega Drive - Genesis": ("picodrive_libretro.so",),
-                "Nintendo - Super Nintendo Entertainment System": ("snes9x_libretro.so",)}
+SECOND_CORES = {"Sega - Mega Drive - Genesis": (core_named("picodrive"),),
+                "Nintendo - Super Nintendo Entertainment System": (core_named("snes9x"),)}
 
 
 UNFIXABLE = ("could not be loaded", "missing ROM files")   # reasons only better copies of the files can change
@@ -89,7 +89,7 @@ def same_tries(result, now):
     return before[:i + 1] == now[:i + 1]
 
 
-FBNEO = "fbneo_libretro.so"
+FBNEO = core_named("fbneo")
 _fbneo_sets = None
 
 
@@ -268,7 +268,7 @@ def add_found(report, starter=test_start, workers=None, progress=None, retry=Fal
                 ok, why = starter(own_core(core), path, env)
             if ok: return path, {"file": stamp(path), "tries": tries, "rules": RULES, "passed": True, "core": core}
             black = black or why.startswith("black")
-            tried.append(core_file(core).replace("_libretro.so", ""))
+            tried.append(core_short(core))
             first = first or why                              # the reason its own core gave is the one that matters
         if first and len(tried) > 1: why = f"{first} (also tried: {', '.join(tried[1:])})"
         return path, {"file": stamp(path), "tries": tries, "rules": RULES, "passed": False, "core": tries[0], "why": why,

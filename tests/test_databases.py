@@ -110,7 +110,7 @@ class GameInfo(unittest.TestCase):
         for d in (paths.DATABASES, paths.RA_DATABASES, f"{paths.CACHE}/meta"): shutil.rmtree(d, ignore_errors=True)
         os.makedirs(paths.RA_DATABASES)
         with open(f"{paths.RA_DATABASES}/{NES}.rdb", "wb") as f: f.write(rdb(("Star Pilot", 1985, "Old Co")))
-        self.game = Game("Star Pilot", S.rom("nes/Star Pilot (USA).nes"), "/x/mesen_libretro.so", f"{NES}.lpl")
+        self.game = Game("Star Pilot", S.rom("nes/Star Pilot (USA).nes"), f"/x/mesen{S.SUFFIX}", f"{NES}.lpl")
 
     def info(self):
         m = meta.Meta([NES])
@@ -125,10 +125,10 @@ class GameInfo(unittest.TestCase):
         files = full_set(1991); files[f"{NES}.rdb"] = rdb(("Star Pilot", 1991, "Pixel Co"), ("Comet Dash", 1987, "Dash Co"))
         databases.install(download=download_of(files))
         self.assertEqual(self.info()[:2], [1985, "Old Co"])                               # nothing known changes
-        self.game = Game("Comet Dash", S.rom("nes/Comet Dash (USA).nes"), "/x/mesen_libretro.so", f"{NES}.lpl")
+        self.game = Game("Comet Dash", S.rom("nes/Comet Dash (USA).nes"), f"/x/mesen{S.SUFFIX}", f"{NES}.lpl")
         self.assertEqual(self.info()[:2], [1987, "Dash Co"])                              # a gap filled, at once
         shutil.rmtree(paths.RA_DATABASES)
-        self.game = Game("Star Pilot", S.rom("nes/Star Pilot (USA).nes"), "/x/mesen_libretro.so", f"{NES}.lpl")
+        self.game = Game("Star Pilot", S.rom("nes/Star Pilot (USA).nes"), f"/x/mesen{S.SUFFIX}", f"{NES}.lpl")
         self.assertEqual(self.info()[:2], [1991, "Pixel Co"])                             # no RetroArch: ours
 
 

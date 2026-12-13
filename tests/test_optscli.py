@@ -9,7 +9,7 @@ from insertcoin import optscli
 from insertcoin.app import check_options
 from insertcoin.coreopts import Option, Options, read_catalogue
 
-MESEN = "mesen_libretro.so"
+MESEN = f"mesen{support.SUFFIX}"
 OPTS = [Option("mesen_region", "Region", "Which console to be", "system",
                [("Auto", "Auto"), ("NTSC", "NTSC"), ("PAL", "PAL")], "Auto"),
         Option("mesen_palette", "Palette", "", "video", [("Default", "Default"), ("Nes Classic", "NES Classic")], "Default")]

@@ -3,8 +3,11 @@ built-in player runs it, and whether it is an arcade core.
 
 Every other module asks this table instead of keeping its own list of file names or matching core names.
 RetroArch's playlists still choose which core a game uses; `systems` records the core each playlist normally
-starts with, for the day Insert Coin keeps its own library."""
-import os
+starts with, for the day Insert Coin keeps its own library.
+
+A core's file name ends in SUFFIX: _libretro.so on Linux, _libretro.dll on Windows (the libretro buildbot's names).
+The table and the other modules name cores by their short name (file("mesen")), so the same table works on both."""
+import os, re, sys
 from typing import NamedTuple
 from insertcoin.systems import FRIENDLY
 
@@ -25,28 +28,37 @@ class Core(NamedTuple):
                                 # (N64: angrylion, the slower software graphics, for games the usual GLideN64 crashes on)
 
 
+SUFFIX = "_libretro.dll" if sys.platform == "win32" else "_libretro.so"
+ENDING = re.compile(r"_libretro\.(so|dll)$", re.I)                          # either system's file name
+
+
+def file(short):
+    """A core's file name on this computer, from its short name ("mesen" -> "mesen_libretro.so")."""
+    return short + SUFFIX
+
+
 # file name -> Core. Mupen64Plus-Next (N64) draws with the graphics card: the built-in player gives it an OpenGL
 # context (insertcoin/glvideo.py).
 CORES = {
-    "mesen_libretro.so": Core("Mesen", ("Nintendo - Nintendo Entertainment System",), builtin=True, turbo=True),
-    "mesen-s_libretro.so": Core("Mesen-S", ("Nintendo - Super Nintendo Entertainment System",), builtin=True),
-    "vbam_libretro.so": Core("VBA-M", ("Nintendo - Game Boy", "Nintendo - Game Boy Color",
+    file("mesen"): Core("Mesen", ("Nintendo - Nintendo Entertainment System",), builtin=True, turbo=True),
+    file("mesen-s"): Core("Mesen-S", ("Nintendo - Super Nintendo Entertainment System",), builtin=True),
+    file("vbam"): Core("VBA-M", ("Nintendo - Game Boy", "Nintendo - Game Boy Color",
                                        "Nintendo - Game Boy Advance"), builtin=True, turbo=True),
-    "mupen64plus_next_libretro.so": Core("Mupen64Plus-Next", ("Nintendo - Nintendo 64",), builtin=True, stick_dpad=False,
+    file("mupen64plus_next"): Core("Mupen64Plus-Next", ("Nintendo - Nintendo 64",), builtin=True, stick_dpad=False,
                                          warmup=10, safe_options=(("mupen64plus-rdp-plugin", "angrylion"),)),
-    "blastem_libretro.so": Core("BlastEm", ("Sega - Mega Drive - Genesis",), builtin=True),
-    "picodrive_libretro.so": Core("PicoDrive", ("Sega - 32X",), builtin=True),
-    "mednafen_supergrafx_libretro.so": Core("Beetle SuperGrafx", ("NEC - PC Engine - TurboGrafx 16",), builtin=True, turbo=True,
+    file("blastem"): Core("BlastEm", ("Sega - Mega Drive - Genesis",), builtin=True),
+    file("picodrive"): Core("PicoDrive", ("Sega - 32X",), builtin=True),
+    file("mednafen_supergrafx"): Core("Beetle SuperGrafx", ("NEC - PC Engine - TurboGrafx 16",), builtin=True, turbo=True,
                                             turbo_face=True),
-    "mednafen_ngp_libretro.so": Core("Beetle NeoPop", ("SNK - Neo Geo Pocket", "SNK - Neo Geo Pocket Color"),
+    file("mednafen_ngp"): Core("Beetle NeoPop", ("SNK - Neo Geo Pocket", "SNK - Neo Geo Pocket Color"),
                                      builtin=True, turbo=True),
-    "pcsx_rearmed_libretro.so": Core("PCSX-ReARMed", ("Sony - PlayStation",), builtin=True),
-    "stella_libretro.so": Core("Stella", ("Atari - 2600",), builtin=True),
-    "fbneo_libretro.so": Core("FinalBurn Neo", ("FBNeo - Arcade Games",), builtin=True, arcade=True),
-    "mame2003_plus_libretro.so": Core("MAME 2003-Plus", ("MAME 2003-Plus",), builtin=True, arcade=True, warmup=1800),
-    "mame2003_libretro.so": Core("MAME 2003 (0.78)", builtin=True, arcade=True),
-    "fbalpha2012_cps3_libretro.so": Core("FB Alpha 2012 CPS-3", builtin=True, arcade=True, states=False),
-    "snes9x_libretro.so": Core("Snes9x", builtin=True),     # Super Nintendo games with a DSP / ST01x chip (insertcoin/snes.py)
+    file("pcsx_rearmed"): Core("PCSX-ReARMed", ("Sony - PlayStation",), builtin=True),
+    file("stella"): Core("Stella", ("Atari - 2600",), builtin=True),
+    file("fbneo"): Core("FinalBurn Neo", ("FBNeo - Arcade Games",), builtin=True, arcade=True),
+    file("mame2003_plus"): Core("MAME 2003-Plus", ("MAME 2003-Plus",), builtin=True, arcade=True, warmup=1800),
+    file("mame2003"): Core("MAME 2003 (0.78)", builtin=True, arcade=True),
+    file("fbalpha2012_cps3"): Core("FB Alpha 2012 CPS-3", builtin=True, arcade=True, states=False),
+    file("snes9x"): Core("Snes9x", builtin=True),     # Super Nintendo games with a DSP / ST01x chip (insertcoin/snes.py)
 }
 
 ENGINE_CORES = {f for f, c in CORES.items() if c.builtin}                  # the built-in player's cores
@@ -64,8 +76,8 @@ def core_file(path):
 
 
 def core_short(path):
-    """The short name RetroArch's playlists use for a core ("mesen"), from its path."""
-    return core_file(path).replace("_libretro.so", "")
+    """The short name RetroArch's playlists use for a core ("mesen"), from its path (either system's file name)."""
+    return ENDING.sub("", core_file(path))
 
 
 def not_builtin_systems():

@@ -6,7 +6,7 @@ import engine
 from engine import A_, B_, L_, R_, START, X_, Y_, turbo_bits
 from insertcoin.cores import has_face_turbo, has_turbo
 
-CORE = "/cores/{}_libretro.so".format
+CORE = ("/cores/{}" + support.SUFFIX).format
 bit = lambda *ids: sum(1 << i for i in ids)
 
 

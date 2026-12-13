@@ -6,7 +6,7 @@ from insertcoin.bios import needs_missing, neogeo_bios_missing
 from insertcoin.coreinstall import own_core
 from insertcoin.snes import chip_core
 from insertcoin.logs import log
-from insertcoin.cores import CORES, core_file, is_builtin, safe_options
+from insertcoin.cores import CORES, core_file, core_short, is_builtin, safe_options
 from insertcoin.coreopts import use_safe_options
 from insertcoin.settings import retroarch_installed
 from insertcoin.controllers import controller_style, sdl_controller_update
@@ -152,7 +152,7 @@ class Launcher:
             undo(); log.warning("It crashed with %s too: back to the usual settings", what)
             return rc, t0, False
         log.info("Kept for this game: %s (undo: insert-coin --options %s %s --game \"%s\")", what,
-                 core_file(run_core).removesuffix("_libretro.so"), " ".join(f"{k}=" for k, _ in pairs), game)
+                 core_short(run_core), " ".join(f"{k}=" for k, _ in pairs), game)
         return rc, t0, True
 
     def back_from_game(self):

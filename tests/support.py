@@ -17,6 +17,7 @@ if "paths" in sys.modules and sys.modules["paths"].HOME != TMP:
 if ROOT not in sys.path: sys.path.insert(0, ROOT)
 
 import paths                                                        # noqa: E402  (after HOME is set)
+from insertcoin.cores import SUFFIX                                 # noqa: E402  (a core's file ending: _libretro.so, or .dll on Windows)
 
 if os.path.normcase(os.path.expanduser("~")) != os.path.normcase(TMP) or paths.HOME != TMP:   # Windows reads USERPROFILE
     raise RuntimeError(f"the tests' home folder isn't the temporary one ({paths.HOME}): they would use the real one")
@@ -90,8 +91,8 @@ def reset():
 def sample_library():
     """A small library: an NES playlist with copies and versions, an arcade playlist, an empty one."""
     reset()
-    mesen, fbneo = core("mesen_libretro.so"), core("fbneo_libretro.so")
-    core("mame2003_plus_libretro.so")
+    mesen, fbneo = core(f"mesen{SUFFIX}"), core(f"fbneo{SUFFIX}")
+    core(f"mame2003_plus{SUFFIX}")
     playlist(NES, [
         ("Star Pilot (USA)", rom("nes/Star Pilot (USA).zip") + "#Star Pilot (USA).nes"),
         ("Star Pilot (USA)", rom("nes/best-of/Star Pilot (USA).zip") + "#Star Pilot (USA).nes"),   # a copy
@@ -102,11 +103,11 @@ def sample_library():
         ("Pixel Knights (Japan)", rom("nes/Pixel Knights (Japan).nes")),
         ("Turbo Tanks II (USA)", rom("nes/Turbo Tanks II (USA).nes")),
         ("Turbo-Tanks 2 (Japan)", rom("nes/Turbo-Tanks 2 (Japan).nes")),
-        ("Wavebreaker (USA)", rom("nes/Wavebreaker (USA).nes"), f"{CORES}/missing_libretro.so"),
+        ("Wavebreaker (USA)", rom("nes/Wavebreaker (USA).nes"), f"{CORES}/missing{SUFFIX}"),
     ], default_core=mesen)
     playlist(ARCADE, [
         ("Moon Raiders", rom("arcade/moonraid.zip")),
-        ("Moon Raiders (set 2)", rom("arcade/moonraid2.zip"), f"{CORES}/mame2003_plus_libretro.so"),
+        ("Moon Raiders (set 2)", rom("arcade/moonraid2.zip"), f"{CORES}/mame2003_plus{SUFFIX}"),
     ], default_core=fbneo)
     playlist("Sega - 32X", [])                                      # empty: not shown
     playlist("Homebrew - Console", [("Byte Runner", rom("home/byte-runner.bin"))])   # unknown system
