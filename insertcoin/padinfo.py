@@ -24,7 +24,8 @@ def sdl():
             import pygame
             here = os.path.dirname(pygame.__file__)
             libs = sorted(glob.glob(os.path.join(here, "..", "pygame_ce.libs", "libSDL2-2*.so*")))
-            lib = C.CDLL(libs[0] if libs else "libSDL2-2.0.so.0")
+            dll = os.path.join(here, "SDL2.dll")                    # Windows: pygame-ce keeps SDL beside itself
+            lib = C.CDLL(dll if os.name == "nt" else libs[0] if libs else "libSDL2-2.0.so.0")
             lib.SDL_JoystickPath.restype = C.c_char_p
             lib.SDL_JoystickPath.argtypes = [C.c_void_p]
             lib.SDL_JoystickFromInstanceID.restype = C.c_void_p

@@ -24,7 +24,7 @@ Cores that draw in software (NES, SNES, Mega Drive, Game Boy, arcade, Neo Geo...
 memory. Cores that draw with OpenGL on the graphics card (Mupen64Plus-Next for the N64) get a window-less
 OpenGL context; their frames are copied back and then shown the same way (see insertcoin/glvideo.py).
 """
-import contextlib, ctypes as C, os, re, sys, time, json, shutil, struct, tempfile, threading, zipfile
+import contextlib, ctypes as C, hashlib, os, re, sys, time, json, shutil, struct, tempfile, threading, unicodedata, zipfile
 
 os.environ.setdefault("PYGAME_HIDE_SUPPORT_PROMPT", "1")
 import pygame
@@ -33,8 +33,8 @@ from pygame._sdl2 import audio as sdla
 
 if os.path.dirname(os.path.abspath(__file__)) not in sys.path:     # also when loaded with runpy (docs/make_screenshots.py)
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from paths import RA, APPDIR, SAVES, STATES, SYSTEM, CONFDIR, PICTURE
-from insertcoin.cores import has_face_turbo, has_states, has_turbo, is_arcade, state_warmup, stick_is_dpad
+from paths import RA, APPDIR, SAVES, STATES, SYSTEM, CONFDIR, PICTURE, native
+from insertcoin.cores import has_face_turbo, has_states, has_turbo, is_arcade, needs_ascii_path, state_warmup, stick_is_dpad
 from insertcoin import raremap
 from insertcoin.systems import FRIENDLY
 from insertcoin import glvideo
@@ -450,7 +450,7 @@ class Player:
             if cmd in (9, 30, 31):                           # SYSTEM / CORE_ASSETS / SAVE directory
                 d = SYSTEM if cmd != 31 else f"{SAVES}/{self.name}"
                 os.makedirs(d, exist_ok=True)
-                return self.give_string(data, d)
+                return self.give_string(data, native(d))  # (Windows cores want backslashes)
             if cmd == 10:                                    # SET_PIXEL_FORMAT
                 f = C.cast(data, C.POINTER(C.c_int))[0]
                 if f in PIXFMT: self.pixfmt = f; self.surf = None; return True
@@ -497,7 +497,7 @@ class Player:
                 if not v.key or not v.value: return False
                 self.opts.core_sets(_s(v.key), _s(v.value)); return True
             if cmd == 18: return True                        # SET_SUPPORT_NO_GAME
-            if cmd == 19: return self.give_string(data, self.core_path)                 # GET_LIBRETRO_PATH
+            if cmd == 19: return self.give_string(data, native(self.core_path))         # GET_LIBRETRO_PATH
             if cmd == 24: C.cast(data, C.POINTER(C.c_uint64))[0] = (1 << DEVICE_JOYPAD) | (1 << DEVICE_KEYBOARD) | (1 << DEVICE_ANALOG); return True
             if cmd == 27:                                    # GET_LOG_INTERFACE
                 C.cast(data, C.POINTER(C.c_void_p))[0] = C.cast(self.log_cb, C.c_void_p).value; return True
@@ -608,13 +608,29 @@ class Player:
         self.turbo_face = self.turbo and has_face_turbo(self.core_path)
         if self.turbo: log("INFO", "Turbo: hold LB / RB" + (" or the left / top buttons" if self.turbo_face else "")
                            + " to fire the bottom / right button rapidly")
-        gi = GameInfo(path.encode(), None, 0, None)
+        if wants_ascii_copy(self.core_path, path): path = self.ascii_copy(path)
+        gi = GameInfo(native(path).encode(), None, 0, None)
         if data is not None and not self.info.need_fullpath:
             self.romdata = C.create_string_buffer(data, len(data))
             gi.data, gi.size = C.cast(self.romdata, C.c_void_p), len(data)
         log("INFO", f"Loading {self.game_name}")
         if not self.lib.retro_load_game(C.byref(gi)):
             raise SystemExit("[ERROR] Failed to load content: the core could not start this game")
+
+    def ascii_copy(self, path):
+        """Windows, for a core that can't open a path with accents (see cores.Core.ascii_path): the game under an
+        ASCII name in the player's temp folder. The name comes from the game's own (accents dropped, plus a short
+        hash of it), so each game always gets the same, different name; saves and states use the real name."""
+        base, ext = os.path.splitext(os.path.basename(path))
+        plain = unicodedata.normalize("NFKD", base).encode("ascii", "ignore").decode()
+        plain = re.sub(r"[^A-Za-z0-9 .,()&!+'-]", "", plain).strip() or "game"
+        tag = hashlib.sha1(os.path.basename(path).encode()).hexdigest()[:8]
+        if not self.tmpdir: self.tmpdir = tempfile.mkdtemp(prefix="insert-coin-")
+        new = os.path.join(self.tmpdir, f"{plain} {tag}{ext if ext.isascii() else ''}")
+        if os.path.dirname(os.path.abspath(path)) == os.path.abspath(self.tmpdir): os.replace(path, new)   # unpacked
+        else: shutil.copyfile(path, new)
+        if not new.isascii(): log("WARN", f"The temp folder's path isn't plain ASCII either: {self.tmpdir}")
+        return new
 
     # -- battery saves (.srm): ours, starting from RetroArch's copy the first time
     def sram_path(self): return f"{SAVES}/{self.name}/{self.game_name}.srm"
@@ -1490,6 +1506,12 @@ class Player:
             wd.cancel()
             if self.tmpdir: shutil.rmtree(self.tmpdir, ignore_errors=True)
             log("INFO", f"Content ran for {frames} frames ({frames / (self.av.timing.fps or 60):.1f} s of game){snd}")
+
+
+def wants_ascii_copy(core_path, path, platform=sys.platform):
+    """Windows only: whether a core that opens files with the old code-page functions (cores.Core.ascii_path) needs
+    an ASCII copy of this game, because its path has other letters. Never on Linux."""
+    return platform == "win32" and needs_ascii_path(core_path) and not path.isascii()
 
 
 try:                                                         # reuse Insert Coin's controller-family detection

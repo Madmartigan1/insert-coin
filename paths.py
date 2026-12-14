@@ -21,6 +21,12 @@ def slash(p):
     return p.replace("\\", "/") if os.sep == "\\" and isinstance(p, str) else p
 
 
+def native(p):
+    """A path in the system's own form, for handing to an emulator core: Windows cores such as FBNeo look for files
+    by splitting a path at backslashes only (with / they find no game). On Linux it returns the path unchanged."""
+    return p.replace("/", "\\") if os.sep == "\\" and isinstance(p, str) else p
+
+
 def utf8_mode():
     """Windows: run the program again in Python's UTF-8 mode, so files, names and other programs' output are read
     as UTF-8, as on Linux (Windows would read them in its own code page). Programs it starts inherit the mode.

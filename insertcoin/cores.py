@@ -26,6 +26,8 @@ class Core(NamedTuple):
     stick_dpad: bool = True     # the left stick also works as the d-pad (not where games read the stick itself: N64)
     safe_options: tuple = ()    # ((key, value), ...): settings for a game that makes the core crash as it starts
                                 # (N64: angrylion, the slower software graphics, for games the usual GLideN64 crashes on)
+    ascii_path: bool = False    # Windows: the core opens files with the old code-page functions, so a path with
+                                # letters beyond ASCII (accents) can't be opened: it gets an ASCII copy (Mesen)
 
 
 SUFFIX = "_libretro.dll" if sys.platform == "win32" else "_libretro.so"
@@ -40,7 +42,8 @@ def file(short):
 # file name -> Core. Mupen64Plus-Next (N64) draws with the graphics card: the built-in player gives it an OpenGL
 # context (insertcoin/glvideo.py).
 CORES = {
-    file("mesen"): Core("Mesen", ("Nintendo - Nintendo Entertainment System",), builtin=True, turbo=True),
+    file("mesen"): Core("Mesen", ("Nintendo - Nintendo Entertainment System",), builtin=True, turbo=True,
+                        ascii_path=True),
     file("mesen-s"): Core("Mesen-S", ("Nintendo - Super Nintendo Entertainment System",), builtin=True),
     file("vbam"): Core("VBA-M", ("Nintendo - Game Boy", "Nintendo - Game Boy Color",
                                        "Nintendo - Game Boy Advance"), builtin=True, turbo=True),
@@ -130,3 +133,9 @@ def state_warmup(path):
     """How many frames a game must have run before a saved state is loaded into it (0 = straight away)."""
     c = CORES.get(core_file(path))
     return c.warmup if c else 0
+
+
+def needs_ascii_path(path):
+    """Whether this core is given an ASCII copy of a game whose path has other letters (on Windows; see Core)."""
+    c = CORES.get(core_file(path))
+    return bool(c and c.ascii_path)

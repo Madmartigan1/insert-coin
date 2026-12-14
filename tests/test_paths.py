@@ -35,6 +35,13 @@ class Folders(unittest.TestCase):
         self.assertEqual(paths.slash(windows), "C:/Games/nes" if sys.platform == "win32" else windows)
         self.assertEqual(paths.slash("/home/a/b"), "/home/a/b")
 
+    def test_native(self):
+        """Paths handed to a core: backslashes on Windows (FBNeo finds no game with /), unchanged on Linux."""
+        stored = "C:/Games/arcade/set.zip"
+        self.assertEqual(paths.native(stored), r"C:\Games\arcade\set.zip" if sys.platform == "win32" else stored)
+        self.assertEqual(paths.native("/home/a/b.zip"), r"\home\a\b.zip" if sys.platform == "win32" else "/home/a/b.zip")
+        self.assertEqual(paths.slash(paths.native(stored)), stored)
+
 
 if __name__ == "__main__":
     unittest.main()
