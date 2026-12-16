@@ -61,7 +61,8 @@ class TestStartsStepAside(unittest.TestCase):
     def test_a_probe_runs_below_normal_on_windows(self):
         import subprocess
         code = ("import os,runpy,sys; sys.path.insert(0, os.path.dirname(sys.argv[1])); "
-                "E=runpy.run_path(sys.argv[1], run_name='x'); from insertcoin import procs; before=procs.priority_class(); "
+                "E=runpy.run_path(sys.argv[1], run_name='x'); from insertcoin import procs; k=procs._k32(); "
+                "k.SetPriorityClass(k.GetCurrentProcess(), 0x20); before=procs.priority_class(); "   # (CI runs below normal)
                 "E['background_priority'](); print(before, procs.priority_class())")
         out = subprocess.run([sys.executable, "-c", code, os.path.join(S.ROOT, "engine.py")],
                              capture_output=True, text=True, env=dict(os.environ, SDL_VIDEODRIVER="dummy")).stdout.split()
