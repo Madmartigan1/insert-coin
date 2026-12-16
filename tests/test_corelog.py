@@ -1,7 +1,7 @@
 """Emulator log lines: a core's printf-style message with its arguments filled in (newer FinalBurn Neo builds send
 every line as "%s" + the text, which used to show as "…"), and a broken one never stopping the game."""
 import support  # noqa: F401  (must come first: points HOME etc. at a temp dir)
-import ctypes as C, os, runpy, unittest
+import ctypes as C, os, runpy, sys, unittest
 import support as S
 
 E = runpy.run_path(os.path.join(S.ROOT, "engine.py"), run_name="engine_for_tests")
@@ -47,15 +47,26 @@ class FillIn(unittest.TestCase):
 
 class TestStartsStepAside(unittest.TestCase):
     """A test start (engine.py --probe) lowers its own priority, so a game being played comes first."""
-    @S.LINUX_PROCESSES
+    @unittest.skipIf(sys.platform == "win32", "Linux: nice")
     def test_a_probe_runs_at_a_lower_priority(self):
-        import subprocess, sys
+        import subprocess
         code = ("import os,runpy,sys; E=runpy.run_path(sys.argv[1], run_name='x'); before=os.nice(0); "
                 "E['background_priority'](); print(before, os.nice(0))")
         out = subprocess.run([sys.executable, "-c", code, os.path.join(S.ROOT, "engine.py")],
                              capture_output=True, text=True, env=dict(os.environ, SDL_VIDEODRIVER="dummy")).stdout.split()
         before, after = map(int, out[-2:])
         self.assertEqual(after, min(19, before + E["PROBE_NICE"]))
+
+    @unittest.skipUnless(sys.platform == "win32", "Windows: priority class")
+    def test_a_probe_runs_below_normal_on_windows(self):
+        import subprocess
+        code = ("import os,runpy,sys; sys.path.insert(0, os.path.dirname(sys.argv[1])); "
+                "E=runpy.run_path(sys.argv[1], run_name='x'); from insertcoin import procs; before=procs.priority_class(); "
+                "E['background_priority'](); print(before, procs.priority_class())")
+        out = subprocess.run([sys.executable, "-c", code, os.path.join(S.ROOT, "engine.py")],
+                             capture_output=True, text=True, env=dict(os.environ, SDL_VIDEODRIVER="dummy")).stdout.split()
+        before, after = map(int, out[-2:])
+        self.assertEqual((before, after), (0x20, 0x4000))            # NORMAL_PRIORITY_CLASS -> BELOW_NORMAL
 
     def test_the_probe_option_asks_for_it(self):
         src = open(os.path.join(S.ROOT, "engine.py")).read()

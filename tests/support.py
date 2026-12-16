@@ -55,10 +55,6 @@ def symlink(target, link, test):
         raise
 
 
-# Checks of process handling Windows doesn't have yet (alive check, restarts, priority): the Windows port's step 8
-LINUX_PROCESSES = unittest.skipIf(sys.platform == "win32", "Windows process handling comes in a later step")
-
-
 def rom(rel):
     """An empty stand-in ROM under the roms folder; returns its full path."""
     p = f"{ROMS}/{rel}"

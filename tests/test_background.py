@@ -1,6 +1,6 @@
 """The setup's background run over time: games saved as it goes, only one run at a time, a run cut short carried
 on at the next start, and games that failed before not counted as still to test."""
-import os, shutil, unittest
+import os, shutil, time, unittest
 from unittest import mock
 import support as S
 import paths
@@ -65,7 +65,6 @@ class OneAtATime(unittest.TestCase):
         S.reset()
         if os.path.exists(setup.STATUS): os.remove(setup.STATUS)
 
-    @S.LINUX_PROCESSES
     def test_busy_only_while_one_runs_in_this_boot(self):
         self.assertIsNone(setup.busy())
         setup.write_status(pid=os.getpid(), phase="tests", n=12, total=2124, boot=setup.boot_id())
@@ -100,19 +99,16 @@ class CarriedOn(unittest.TestCase):
     def cut_short(self, **st):
         setup.write_status(**dict(dict(pid=os.getpid(), boot=OTHER_BOOT, art=True), **st))
 
-    @S.LINUX_PROCESSES
     def test_test_starts_cut_short(self):
         self.cut_short(phase="tests", folders=[S.TMP], n=40, total=2000)
         self.assertIn("getting your games ready", setup.resume())
         self.assertEqual(self.started, [([S.TMP], True, 1)])
 
-    @S.LINUX_PROCESSES
     def test_box_art_cut_short(self):
         self.cut_short(phase="art", folders=[S.TMP])
         self.assertIn("box art", setup.resume())
         self.assertEqual(self.started, [([], True, 1)])                         # the test starts were done
 
-    @S.LINUX_PROCESSES
     def test_a_status_from_rc2(self):
         self.cut_short(phase="art")                                             # no folders kept: the art only
         setup.resume(); self.assertEqual(self.started, [([], True, 1)])
@@ -234,15 +230,15 @@ class OnThePad(unittest.TestCase):
 
     def test_pictures_show_as_they_arrive(self):
         from insertcoin import firstrun
-        app = self.app
-        setup.write_status(pid=os.getpid(), phase="tests", n=5, total=50, art=True, started=5.0, boot=setup.boot_id())
+        app = self.app; now = time.time()                                       # (a real start: Windows checks it)
+        setup.write_status(pid=os.getpid(), phase="tests", n=5, total=50, art=True, started=now, boot=setup.boot_id())
         app.img.cache["(not there yet)"] = None                                  # a picture looked for before it came
         self.poll(); self.assertNotIn("(not there yet)", app.img.cache)          # looked for again
         app.img.cache["(not there yet)"] = None; self.poll()
         self.assertIn("(not there yet)", app.img.cache)                         # not every 2 s: once a minute
         app._art_next = 0; self.poll(); self.assertNotIn("(not there yet)", app.img.cache)
         self.assertEqual(firstrun.ART_REFRESH, 60)
-        setup.write_status(pid=os.getpid(), phase="tests", n=5, total=50, art=False, started=6.0, boot=setup.boot_id())
+        setup.write_status(pid=os.getpid(), phase="tests", n=5, total=50, art=False, started=now + 1, boot=setup.boot_id())
         app.img.cache["(not there yet)"] = None; app._art_next = 0; self.poll()
         self.assertIn("(not there yet)", app.img.cache)                         # no box art in this run: nothing to look for
 
@@ -285,7 +281,6 @@ class OnThePad(unittest.TestCase):
             app.finish_firstrun()
         self.assertEqual(started, [])
 
-    @S.LINUX_PROCESSES
     def test_carried_on_when_insert_coin_starts(self):
         setup.write_status(pid=os.getpid(), phase="art", art=True, boot=OTHER_BOOT)
         started = []

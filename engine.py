@@ -1527,7 +1527,12 @@ def background_priority():
     """A test start (--probe) runs at a lower priority, so a game being played and the desktop always come first;
     with nothing else to do it still gets the whole processor. Where that isn't possible, it runs as it is."""
     try: os.nice(PROBE_NICE)
-    except (AttributeError, OSError): pass
+    except AttributeError:                               # Windows: below normal, its nearest
+        try:
+            from insertcoin.procs import lower_priority
+            lower_priority()
+        except Exception: pass
+    except OSError: pass
 
 
 OPTIONS_MARK = "@@insert-coin-options@@ "

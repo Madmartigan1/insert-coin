@@ -10,6 +10,10 @@ Each version is also a [GitHub Release](https://github.com/Madmartigan1/insert-c
 ### Fixed
 - A PS3 controller on its USB cable showed "Battery 100%, charging" even when its battery was flat: on the cable it
   never reports its real level. The Controllers screen now just says "Charging" for it.
+- Some Mega Drive games in the `.smd` format stayed on a black screen: a first setup added them without a test
+  start because their checksum was known, but the usual emulator (BlastEm) can't read some of these files. They
+  are now always test-started, which picks the emulator that shows them (PicoDrive). A library set up before
+  is checked once at the next `insert-coin --scan --add` or B menu > Find games, and such games move to PicoDrive.
 
 ## [1.1.9] — 2026-12-05
 

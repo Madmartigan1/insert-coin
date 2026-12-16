@@ -14,6 +14,7 @@
 Every step can be run again: what is already there is kept."""
 import json, os, shutil, subprocess, sys, threading, time
 from paths import APPDIR, HERE, HOME, LIBRARY, LOGDIR, slash
+from insertcoin import procs
 from insertcoin.logs import log
 
 STATUS = f"{LOGDIR}/setup-status.json"          # the background run: phase, progress, result
@@ -297,15 +298,14 @@ def read_status():
 
 def boot_id():
     """This boot of the computer (after a restart, a process number from before means nothing)."""
-    try:
-        with open("/proc/sys/kernel/random/boot_id") as f: return f.read().strip()
-    except OSError: return None
+    return procs.boot_id()
 
 
 def running(st):
     """Is the background run this status describes still going?"""
     if not st or st.get("phase") == "done": return False
     if st.get("boot") and boot_id() and st["boot"] != boot_id(): return False      # written before a restart
+    if procs.WINDOWS: return procs.alive(st.get("pid"), st.get("started"))     # (os.kill(pid, 0) is a Ctrl+C there)
     try: os.kill(int(st.get("pid", 0)), 0); return True
     except (OSError, ValueError, TypeError): return False
 
@@ -352,7 +352,7 @@ def start_background(folders, art=False, resumes=0):
     # from the AppImage: start it again (its files are only there while an AppImage process runs, and this one may close)
     me = [appimage()] if appimage() else [sys.executable, f"{HERE}/insert_coin.py"]
     p = subprocess.Popen([*me, "--finish-setup", *folders], stdout=out,
-                         stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, env=env, start_new_session=True)
+                         stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, env=env, **procs.on_its_own())
     write_status(pid=p.pid, phase="starting", n=0, total=0, art=art, started=time.time(), folders=list(folders),
                  boot=boot_id(), resumes=resumes)
     if folders: log.info("Setup: background run started (pid %d): %s%s", p.pid, ", ".join(folders), ", with box art" if art else "")

@@ -31,7 +31,7 @@ jobs:
 
   # The Windows version (1.2) is being built: the same tests on Windows. Parts that are Linux only by nature skip
   # themselves with a reason (AppImage, /sys controllers, bluetoothctl), and so do the ones a later step brings to
-  # Windows (process handling, N64 graphics). Run in Python's UTF-8 mode, as Insert Coin runs on Windows.
+  # Windows (N64 graphics). Run in Python's UTF-8 mode, as Insert Coin runs on Windows.
   windows:
     runs-on: windows-2025
     timeout-minutes: 15

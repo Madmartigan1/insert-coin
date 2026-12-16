@@ -1,7 +1,7 @@
 """The app: state, navigation, input and the main loop."""
-import os, platform, pygame, shutil, subprocess, sys, time
+import os, platform, pygame, shutil, sys, time
 from pygame._sdl2 import controller as sdlc
-from insertcoin import __version__
+from insertcoin import __version__, procs
 from insertcoin.logs import log, start_log
 from insertcoin.web import WebGame
 from insertcoin.library import Library
@@ -317,7 +317,7 @@ class App(Pads, Launcher, Screens, FirstRun, PadScreen, PairScreen):
         """Star or unstar a game: the one given (search results beside the keyboard), else the chosen one."""
         g = g or (self.cur_game() if self.screen_mode == "games" else None)
         if not g: return
-        if not isinstance(g, WebGame) and subprocess.run(["pgrep", "-x", "retroarch"], capture_output=True).returncode == 0:
+        if not isinstance(g, WebGame) and procs.program_running("retroarch"):
             self.err("Close RetroArch first to change favorites"); return
         added = self.lib.toggle_favorite(g)
         self.sfx.play("fav_on" if added else "fav_off")
