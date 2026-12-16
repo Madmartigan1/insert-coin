@@ -11,7 +11,7 @@ restore. Restore never replaces a file that is newer here without asking, and ke
 import hashlib, json, os, shutil, sys, time, zipfile
 
 import paths
-from insertcoin import __version__
+from insertcoin import __version__, procs
 
 VERSION = 1
 MANIFEST = "backup.json"
@@ -141,12 +141,7 @@ def moved(data, arc, old_home):
 
 def running_elsewhere():
     """Is Insert Coin open (or the setup's background run going)? Its settings in memory would be written back."""
-    me = os.getpid()
-    for d in os.listdir("/proc"):
-        if not d.isdigit() or int(d) in (me, os.getppid()): continue
-        try:
-            with open(f"/proc/{d}/cmdline", "rb") as f: args = f.read().decode(errors="replace").split("\0")
-        except OSError: continue
+    for _, args in procs.command_lines(skip=(os.getpid(), os.getppid())):    # (the parent: a launcher of this one)
         if any(a.endswith("insert_coin.py") for a in args):
             opts = [a for a in args if a.startswith("--")]
             if all(o in ("--windowed", "--finish-setup") for o in opts): return True

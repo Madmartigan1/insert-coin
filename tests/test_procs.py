@@ -2,12 +2,15 @@
 process since) isn't taken for one still going, the boot is known, a program can be looked for without pgrep,
 and the background run is started so that it carries on by itself."""
 import support  # noqa: F401  (must come first: points HOME etc. at a temp dir)
-import os, subprocess, sys, time, unittest
+import io, os, subprocess, sys, time, unittest
 from unittest import mock
 import support as S
-from insertcoin import procs, setup
+from insertcoin import backup, idlepads, procs, setup
 
 SLEEPER = [sys.executable, "-c", "import time; time.sleep(30)"]
+
+
+def stop(p): p.kill(); p.wait()
 
 
 class StillGoing(unittest.TestCase):
@@ -24,7 +27,7 @@ class StillGoing(unittest.TestCase):
         self.assertIsNone(setup.busy())                         # (Windows: os.kill(pid, 0) said yes, and is a Ctrl+C)
 
     def test_a_run_that_is_going_is_busy(self):
-        p = subprocess.Popen(SLEEPER); self.addCleanup(p.kill)
+        p = subprocess.Popen(SLEEPER); self.addCleanup(stop, p)
         self.status(p.pid, started=time.time())
         self.assertEqual(setup.busy(), "Test-starting new games: 1 of 9")
 
@@ -50,7 +53,7 @@ class LookingForAProgram(unittest.TestCase):
 
     @unittest.skipUnless(procs.WINDOWS, "Windows: by the .exe name, without pgrep")
     def test_one_that_is(self):
-        p = subprocess.Popen(SLEEPER); self.addCleanup(p.kill)
+        p = subprocess.Popen(SLEEPER); self.addCleanup(stop, p)
         name = os.path.splitext(os.path.basename(sys.executable))[0]
         self.assertTrue(procs.program_running(name.upper()))      # Windows names ignore case
 
@@ -73,6 +76,49 @@ class OnItsOwn(unittest.TestCase):
         p = subprocess.Popen([sys.executable, "-c", "print('hello')"], stdout=subprocess.PIPE, text=True,
                              **procs.on_its_own())
         self.assertEqual((p.communicate()[0].strip(), p.returncode), ("hello", 0))
+
+
+class InsertCoinOpen(unittest.TestCase):
+    """--restore and --controller-timeout ask whether Insert Coin is open (it would write its settings back): by
+    the processes' own arguments, on Linux and Windows alike."""
+    def setUp(self):
+        self.fake = os.path.join(S.TMP, "fake app", "insert_coin.py")            # a space, as in a real path
+        os.makedirs(os.path.dirname(self.fake), exist_ok=True)
+        with open(self.fake, "w") as f: f.write("import time; time.sleep(30)\n")
+        if backup.running_elsewhere(): self.skipTest("an Insert Coin is open on this computer")
+
+    def start(self, *opts):
+        p = subprocess.Popen([sys.executable, self.fake, *opts]); self.addCleanup(stop, p)
+        for _ in range(100):                                                     # until its arguments can be read
+            if any(pid == p.pid for pid, _ in procs.command_lines()): break
+            time.sleep(0.05)
+        return p
+
+    def test_the_arguments_are_read_as_given(self):
+        p = subprocess.Popen(SLEEPER + ["two words", "Été", 'a "quoted" one']); self.addCleanup(stop, p)
+        for _ in range(100):
+            args = dict(procs.command_lines()).get(p.pid)
+            if args: break
+            time.sleep(0.05)
+        self.assertEqual([a for a in args if a][-3:], ["two words", "Été", 'a "quoted" one'])   # (Linux: a last "")
+
+    def test_open(self):
+        self.start("--windowed"); self.assertTrue(backup.running_elsewhere())
+
+    def test_a_terminal_command_isnt_insert_coin_open(self):
+        self.start("--scan"); self.assertFalse(backup.running_elsewhere())
+
+    def test_the_timeout_waits_for_it_to_close(self):
+        self.start()
+        said = []
+        self.assertEqual(idlepads.command("5", out=said.append), 1)
+        self.assertIn("Close Insert Coin first", said[0])
+
+    def test_restore_waits_too(self):
+        self.start("--finish-setup", S.TMP)                                      # the setup's background run
+        said = io.StringIO()
+        self.assertEqual(backup.restore(__file__, out=said), 1)
+        self.assertIn("Close Insert Coin first", said.getvalue())
 
 
 if __name__ == "__main__":

@@ -72,6 +72,12 @@ def program_running(name):
     if not WINDOWS:
         try: return subprocess.run(["pgrep", "-x", name], capture_output=True).returncode == 0
         except OSError: return False
+    want = name.lower() + ".exe"
+    return any(exe.lower() == want for _, exe in _processes())
+
+
+def _processes():
+    """Windows: (process number, .exe name) of every process (a Toolhelp32 snapshot)."""
     import ctypes
     from ctypes import wintypes as W
 
@@ -83,16 +89,62 @@ def program_running(name):
     k = _k32()
     k.Process32FirstW.argtypes = k.Process32NextW.argtypes = [W.HANDLE, ctypes.POINTER(Entry)]
     snap = k.CreateToolhelp32Snapshot(2, 0)                  # TH32CS_SNAPPROCESS
-    if not snap or snap == W.HANDLE(-1).value: return False
-    want = name.lower() + ".exe"
+    if not snap or snap == W.HANDLE(-1).value: return []
+    found = []
     try:
         e = Entry(); e.dwSize = ctypes.sizeof(Entry)
         ok = k.Process32FirstW(snap, ctypes.byref(e))
         while ok:
-            if e.szExeFile.lower() == want: return True
+            found.append((e.th32ProcessID, e.szExeFile))
             ok = k.Process32NextW(snap, ctypes.byref(e))
-        return False
     finally: k.CloseHandle(snap)
+    return found
+
+
+def command_lines(skip=()):
+    """(process number, its arguments) of every process this user may read, except those in skip.
+    Linux: /proc/N/cmdline. Windows: each process's command line (NtQueryInformationProcess, class 60,
+    ProcessCommandLineInformation, from Windows 8.1), split the way programs themselves do (CommandLineToArgvW)."""
+    if not WINDOWS:
+        for d in os.listdir("/proc"):
+            if not d.isdigit() or int(d) in skip: continue
+            try:
+                with open(f"/proc/{d}/cmdline", "rb") as f: args = f.read().decode(errors="replace").split("\0")
+            except OSError: continue
+            yield int(d), args
+        return
+    import ctypes
+    from ctypes import wintypes as W
+    k = _k32()
+    nt = ctypes.WinDLL("ntdll")
+    nt.NtQueryInformationProcess.restype = ctypes.c_long
+    nt.NtQueryInformationProcess.argtypes = [W.HANDLE, ctypes.c_int, ctypes.c_void_p, W.ULONG, ctypes.POINTER(W.ULONG)]
+    sh = ctypes.WinDLL("shell32")
+    sh.CommandLineToArgvW.restype = ctypes.POINTER(W.LPWSTR)
+    sh.CommandLineToArgvW.argtypes = [W.LPCWSTR, ctypes.POINTER(ctypes.c_int)]
+    k.LocalFree.argtypes = [ctypes.c_void_p]
+
+    class Text(ctypes.Structure):                            # UNICODE_STRING
+        _fields_ = [("Length", W.USHORT), ("MaximumLength", W.USHORT), ("Buffer", ctypes.c_void_p)]
+    for pid, _ in _processes():
+        if pid in skip or pid == 0: continue
+        h = k.OpenProcess(QUERY_LIMITED, False, pid)
+        if not h: continue                                   # another user's or the system's
+        try:
+            need = W.ULONG(0)
+            nt.NtQueryInformationProcess(h, 60, None, 0, ctypes.byref(need))
+            if not need.value: continue
+            buf = ctypes.create_string_buffer(need.value)
+            if nt.NtQueryInformationProcess(h, 60, buf, need, ctypes.byref(need)) != 0: continue
+            t = Text.from_buffer(buf)
+            if not t.Buffer or not t.Length: continue
+            line = ctypes.wstring_at(t.Buffer, t.Length // 2)
+        finally: k.CloseHandle(h)
+        n = ctypes.c_int(0)
+        argv = sh.CommandLineToArgvW(line, ctypes.byref(n))
+        if not argv: continue
+        try: yield pid, [argv[i] for i in range(n.value)]
+        finally: k.LocalFree(argv)
 
 
 def lower_priority():
