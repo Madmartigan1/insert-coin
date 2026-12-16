@@ -45,7 +45,8 @@ def wanted():
 def check(path):
     """Load a core in a separate process. Returns (name, version), or None if it can't be loaded."""
     try:
-        r = subprocess.run([sys.executable, "-I", "-c", _PROBE, path], capture_output=True, text=True, timeout=60)
+        r = subprocess.run([sys.executable, "-I", "-X", "utf8", "-c", _PROBE, path], capture_output=True, timeout=60,
+                           encoding="utf-8", errors="replace")       # (a core may print other text)
     except (OSError, subprocess.TimeoutExpired): return None
     out = r.stdout.splitlines()
     return (out[0], out[1] if len(out) > 1 else "") if r.returncode == 0 and out else None

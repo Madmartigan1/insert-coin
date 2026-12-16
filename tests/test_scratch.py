@@ -143,6 +143,59 @@ class FromScratch(unittest.TestCase):
         self.assertTrue(all(e.core and e.core.startswith(paths.CORES_DIR + "/") for es in playlists.values() for e in es))
 
 
+class SmdFiles(unittest.TestCase):
+    """Interleaved .smd Mega Drive files are always test-started, even when the databases know them: BlastEm shows
+    some only as a black screen (then stops with an error), and PicoDrive plays them."""
+    MD = "Sega - Mega Drive - Genesis"
+
+    def setUp(self):
+        no_retroarch(); own_cores(f"blastem{S.SUFFIX}", f"picodrive{S.SUFFIX}")
+        self.calls = []
+
+    def report(self):
+        return {"systems": {self.MD: {"listed": 0, "by_type": [], "copies": [], "not_games": [], "new": [
+            {"path": S.rom("md/Turbo Tanks.zip") + "#Turbo Tanks.smd", "name": "Turbo Tanks (USA)"},
+            {"path": S.rom("md/Wavebreaker.smd"), "name": "Wavebreaker (USA)"},
+            {"path": S.rom("md/Byte Rally (USA).md"), "name": "Byte Rally (USA)"}]}}}
+
+    def starter(self, core, rom, env):              # BlastEm can't show Turbo Tanks; everything else starts
+        self.calls.append((os.path.basename(core).split("_")[0], os.path.basename(rom)))
+        return ("picodrive" in core or "Turbo" not in rom), "black screen for 60 seconds"
+
+    def games(self):
+        return {g["label"]: g for s in S.read(paths.LIBRARY)["systems"] if s["name"] == self.MD for g in s["games"]}
+
+    def test_recognised_smd_files_are_not_trusted(self):
+        self.assertEqual(adding.recognised(self.report()), {S.rom("md/Byte Rally (USA).md")})
+
+    def test_a_new_library_test_starts_them_and_picks_the_core_that_works(self):
+        r = adding.add_found(self.report(), starter=self.starter, workers=1)
+        md = self.games()
+        self.assertEqual(os.path.basename(md["Turbo Tanks (USA)"]["core"]), f"picodrive{S.SUFFIX}")
+        self.assertIsNone(md["Wavebreaker (USA)"]["core"])                               # BlastEm shows it: kept
+        self.assertIsNone(md["Byte Rally (USA)"]["core"])
+        self.assertNotIn(("blastem", "Byte Rally (USA).md"), self.calls)                  # a plain .md: straight in
+        self.assertEqual(r["recognised"], 1)
+
+    def test_one_that_went_in_untested_before_is_checked_once(self):
+        with mock.patch.object(adding, "needs_testing", lambda p: False):               # as setup did before
+            adding.add_found(self.report(), starter=self.starter, workers=1)
+        self.assertEqual(self.calls, [])
+        self.assertIsNone(self.games()["Turbo Tanks (USA)"]["core"])                    # BlastEm: a black screen
+        r = adding.add_found(self.report(), starter=self.starter, workers=1)            # the next --scan --add
+        md = self.games()
+        self.assertEqual(os.path.basename(md["Turbo Tanks (USA)"]["core"]), f"picodrive{S.SUFFIX}")   # moved, kept
+        self.assertIsNone(md["Wavebreaker (USA)"]["core"])
+        self.assertEqual(set(md), {"Turbo Tanks (USA)", "Wavebreaker (USA)", "Byte Rally (USA)"})
+        self.assertEqual(r["taken_out"], {})
+        self.assertEqual(r["moved"], {self.MD: 1})
+        self.assertIn("Now open with another emulator", adding.summary(r))
+        self.assertNotIn(("blastem", "Byte Rally (USA).md"), self.calls)
+        self.calls.clear()
+        adding.add_found(self.report(), starter=self.starter, workers=1)                # judged now: not again
+        self.assertEqual(self.calls, [])
+
+
 class UnknownSets(unittest.TestCase):
     def test_a_set_no_database_names_is_tried_under_its_set_name(self):
         rep = {"systems": {MAME: {"listed": 0, "new": [], "by_type": [{"path": S.rom("arcade/oldset.zip"), "name": None}],

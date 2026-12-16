@@ -44,8 +44,8 @@ ARCADE_CORES = {"MAME 2003-Plus": (core_named("mame2003_plus"), core_named("mame
                                    core_named("fbalpha2012_cps3")),
                 "FBNeo - Arcade Games": (core_named("fbneo"), core_named("mame2003_plus"), core_named("mame2003"),
                                          core_named("fbalpha2012_cps3"))}   # CPS-3: older CPS-3 sets FBNeo can't load
-# consoles: a second core tried when the playlist's own can't start a game (BlastEm can't read interleaved .smd
-# files; PicoDrive can, and plays Mega Drive games too; some Super Nintendo betas start only in Snes9x)
+# consoles: a second core tried when the playlist's own can't start a game (BlastEm can't read some interleaved
+# .smd files; PicoDrive can, and plays Mega Drive games too; some Super Nintendo betas start only in Snes9x)
 SECOND_CORES = {"Sega - Mega Drive - Genesis": (core_named("picodrive"),),
                 "Nintendo - Super Nintendo Entertainment System": (core_named("snes9x"),)}
 
@@ -119,15 +119,25 @@ def false_pass(result, path):
 
 
 def recognised(report):
-    """Console games the databases know by their checksum (not arcade sets): paths."""
-    return {x["path"] for sy, s in report["systems"].items() if sy not in ARCADE_CORES for x in s["new"] if x.get("name")}
+    """Console games the databases know by their checksum (not arcade sets): paths. Interleaved .smd files are left
+    out: a good checksum doesn't say the usual core can read the file (BlastEm shows some only as a black screen,
+    then stops with an error), so they are test-started like any other game, and PicoDrive tried when needed."""
+    return {x["path"] for sy, s in report["systems"].items() if sy not in ARCADE_CORES for x in s["new"]
+            if x.get("name") and not needs_testing(x["path"])}
+
+
+def needs_testing(path):
+    """A file that always gets a test start, even when the databases know it: an interleaved .smd file."""
+    outer, inner = split_archive(path)
+    return (inner or outer).lower().endswith(".smd")
 
 
 def test_start(core, rom, env):
     """Start one game in the built-in player's test mode. Returns (passed, why)."""
     cmd = [sys.executable, f"{HERE}/engine.py", core, rom, "--probe", "--frames", str(FRAMES)]
     for p in PRESSES: cmd += ["--press", p]
-    try: r = subprocess.run(cmd, env=env, capture_output=True, text=True, timeout=TIMEOUT)
+    try: r = subprocess.run(cmd, env=env, capture_output=True, text=True, timeout=TIMEOUT,
+                            encoding="utf-8", errors="replace")    # cores may print in Windows' own code page
     except subprocess.TimeoutExpired: return False, f"did not finish within {TIMEOUT} s"
     out = r.stdout + r.stderr
     lit = next((ln for ln in out.splitlines() if "Probe: " in ln), "")
@@ -240,8 +250,9 @@ def add_found(report, starter=test_start, workers=None, progress=None, retry=Fal
             jobs.append((sy, path, label))
             if retry and still_good(known.get(path), sy, path, defaults): retried.add(path)
     def judged_now(path):                            # added by an earlier run: tested again only if the file or rules changed
-        k = known.get(path)
-        return k and k.get("file") == stamp(path) and k.get("rules") == RULES and not false_pass(k, path)
+        k = known.get(path)                          # (or if it went in untested, but is a file that needs a test start)
+        return (k and k.get("file") == stamp(path) and k.get("rules") == RULES and not false_pass(k, path)
+                and not (k.get("trusted") and needs_testing(path)))
     recheck = [g for g in earlier if not judged_now(g[1])]
     jobs += recheck
 
@@ -277,12 +288,19 @@ def add_found(report, starter=test_start, workers=None, progress=None, retry=Fal
         """The library with the results so far: (library, added, taken_out, not_added). Always built from the
         library as it was read, so it can be built again when more results are in."""
         new = copy.deepcopy(doc)
-        added, not_added, taken_out = {}, [], {}
+        added, not_added, taken_out, moved = {}, [], {}, {}
         by_name = {s["name"]: s for s in new["systems"]}
         for sy, path, label in recheck:              # added earlier, but don't pass now: out of the library again
             res = done.get(path)
-            if not res or res["passed"]: continue
-            s = by_name[sy]; s["games"] = [g for g in s["games"] if not (g["path"] == path and g.get("added"))]
+            if not res: continue
+            s = by_name[sy]
+            if res["passed"]:                        # still in, with the core that started it (it may have changed)
+                for g in s["games"]:
+                    if g["path"] == path and g.get("added"):
+                        core = None if res["core"] == s.get("default_core") else res["core"]
+                        if g.get("core") != core: g["core"] = core; moved[sy] = moved.get(sy, 0) + 1
+                continue
+            s["games"] = [g for g in s["games"] if not (g["path"] == path and g.get("added"))]
             not_added.append({"system": sy, "path": path, "name": label, "core": res.get("core"), "why": res["why"]})
             taken_out[sy] = taken_out.get(sy, 0) + 1
         for sy, path, label in todo:
@@ -300,21 +318,22 @@ def add_found(report, starter=test_start, workers=None, progress=None, retry=Fal
                                "core": None if core == s.get("default_core") else core, "db": f"{sy}.lpl",
                                "added": time.strftime("scan %Y-%m-%d")})
             added[sy] = added.get(sy, 0) + 1
-        return new, added, taken_out, not_added
+        return new, added, taken_out, not_added, moved
 
     backup = None
     def commit(done):
-        """Save the results so far: the cache, and the library if anything changed. -> (added, taken_out, not_added)"""
+        """Save the results so far: the cache, and the library if anything changed. -> (added, taken_out, not_added,
+        moved)"""
         nonlocal backup
         known.update(done)
         save(RESULTS, {"version": VERSION, "games": known})
-        new, added, taken_out, not_added = build(done)
-        if added or taken_out:
+        new, added, taken_out, not_added, moved = build(done)
+        if added or taken_out or moved:
             if not backup:                           # once, of the library as it was before this run
                 backup = f"{LIBRARY}.pre-scan-{time.strftime('%Y-%m-%d-%H%M%S')}"
                 shutil.copy2(LIBRARY, backup)
             save(LIBRARY, new)
-        return added, taken_out, not_added
+        return added, taken_out, not_added, moved
 
     last = time.time()
     try:
@@ -330,15 +349,16 @@ def add_found(report, starter=test_start, workers=None, progress=None, retry=Fal
                     if saved: saved(sum(so_far.values()))
     finally:
         if tmp: shutil.rmtree(tmp, ignore_errors=True)
-    added, taken_out, not_added = commit(results)
+    added, taken_out, not_added, moved = commit(results)
     save(NOT_ADDED, {"version": VERSION, "updated": round(time.time()),
                      "about": "Games the scanner found that were not added, and why. Nothing here was deleted.",
                      "games": not_added})
-    log.info("Scan: tested %d new games (%d now, %.0f s); added %d; taken out %d; not added %d%s", len(todo), len(jobs),
-             time.time() - t0, sum(added.values()), sum(taken_out.values()), len(not_added),
+    log.info("Scan: tested %d new games (%d now, %.0f s); added %d; taken out %d; another core %d; not added %d%s",
+             len(todo), len(jobs), time.time() - t0, sum(added.values()), sum(taken_out.values()), sum(moved.values()),
+             len(not_added),
              f"; backup {backup}" if backup else "")
     trusted_n = sum(1 for _, p, _ in todo if results[p].get("trusted"))
-    return {"added": added, "taken_out": taken_out, "not_added": not_added, "tested": len(todo) + len(recheck) - trusted_n,
+    return {"added": added, "taken_out": taken_out, "moved": moved, "not_added": not_added, "tested": len(todo) + len(recheck) - trusted_n,
             "started_now": len([j for j in jobs if j[1] not in trusted]), "retried": len(retried), "backup": backup,
             "recognised": trusted_n}
 
@@ -362,6 +382,9 @@ def summary(result):
     if result.get("taken_out"):
         lines += ["", "Taken out again (added by an earlier run, but they don't pass today's test start):"]
         lines += [f"  {name(sy)}: {n:,}" for sy, n in sorted(result["taken_out"].items(), key=lambda x: name(x[0]))]
+    if result.get("moved"):
+        lines += ["", "Now open with another emulator (theirs couldn't show them; the one that can was tested):"]
+        lines += [f"  {name(sy)}: {n:,}" for sy, n in sorted(result["moved"].items(), key=lambda x: name(x[0]))]
     if result["backup"]: lines.append(f"The library before this: {result['backup']}")
     why = {}
     for g in result["not_added"]:

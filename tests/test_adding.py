@@ -1,6 +1,6 @@
 """Adding found games (step 4b): only games that start are added, to Insert Coin's library only; the rest are
 listed with the reason, never deleted."""
-import os, subprocess, unittest
+import os, subprocess, sys, unittest
 from unittest import mock
 import support as S
 import paths
@@ -234,6 +234,15 @@ class TestStart(unittest.TestCase):
         ok, why = self.answer("[ERROR] [FBNeo] ROM at index 3 with name x and CRC 0x1234 is required\n"
                               "[INFO] Probe: 120 of 120 frames lit\n")                         # its error screen
         self.assertEqual((ok, why.split(":")[0]), (False, "missing ROM files"))
+
+    def test_text_in_another_code_page_is_read(self):
+        """Cores on Windows may print in Windows' own code page (here a 0x95 bullet): the answer is still read,
+        with the odd byte replaced (a strict UTF-8 read lost the whole output and stopped the scan)."""
+        real = subprocess.run
+        printer = "import sys; sys.stdout.buffer.write(b'\\x95 a core line\\n[INFO] Probe: 3 of 120 frames lit\\n')"
+        def run(cmd, **k): return real([sys.executable, "-c", printer], **k)          # the options test_start gives
+        with mock.patch.object(adding.subprocess, "run", run):
+            self.assertEqual(adding.test_start("core.so", "game.nes", dict(os.environ)), (True, "started"))
 
 
 if __name__ == "__main__":
