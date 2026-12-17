@@ -104,10 +104,13 @@ class Crashes(unittest.TestCase):
 class InsertCoinOpen(unittest.TestCase):
     """--restore and --controller-timeout ask whether Insert Coin is open (it would write its settings back): by
     the processes' own arguments, on Linux and Windows alike."""
+    @classmethod
+    def setUpClass(cls):        # written once: on Windows, rewriting a file a test just ran sometimes fails (in use)
+        cls.fake = os.path.join(S.TMP, "fake app", "insert_coin.py")             # a space, as in a real path
+        os.makedirs(os.path.dirname(cls.fake), exist_ok=True)
+        with open(cls.fake, "w") as f: f.write("import time; time.sleep(30)\n")
+
     def setUp(self):
-        self.fake = os.path.join(S.TMP, "fake app", "insert_coin.py")            # a space, as in a real path
-        os.makedirs(os.path.dirname(self.fake), exist_ok=True)
-        with open(self.fake, "w") as f: f.write("import time; time.sleep(30)\n")
         if backup.running_elsewhere(): self.skipTest("an Insert Coin is open on this computer")
 
     def start(self, *opts):

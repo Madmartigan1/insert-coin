@@ -1,6 +1,7 @@
 """Browser and Flash games: playlists, the Flash page, the local server and the browser."""
-import functools, http.server, json, os, shutil, signal, threading, time, urllib.parse
+import functools, http.server, json, os, shutil, signal, subprocess, threading, time, urllib.parse
 from paths import APPDIR, CONFDIR, slash
+from insertcoin import procs
 from insertcoin.logs import log
 from insertcoin.names import letter_of, sort_key
 from insertcoin.games import Game
@@ -191,19 +192,44 @@ def serve_folder(folder, flash=None):
     return srv
 
 
+# Windows: browsers are found where their installers register them (the "App Paths" registry keys), in this order;
+# Edge comes with Windows, so browser games work there without installing anything
+WINDOWS_BROWSERS = ("chrome.exe", "chromium.exe", "brave.exe", "msedge.exe", "firefox.exe")
+NEED_BROWSER = ("Browser games need Google Chrome, Microsoft Edge or Firefox" if procs.WINDOWS
+                else "Browser games need Google Chrome, Chromium or Firefox")
+
+
+def registered_program(exe):
+    """Windows: where an installed program is, from its App Paths registry key (this user's, then the computer's)."""
+    import winreg
+    for root in (winreg.HKEY_CURRENT_USER, winreg.HKEY_LOCAL_MACHINE):
+        try:
+            with winreg.OpenKey(root, rf"SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths\{exe}") as k:
+                p = winreg.QueryValue(k, None).strip('"')
+            if p and os.path.isfile(p): return p
+        except OSError: pass
+    return None
+
+
 def find_browser():
+    if procs.WINDOWS:
+        return next((p for p in map(registered_program, WINDOWS_BROWSERS) if p), None)
     for b in ("google-chrome", "google-chrome-stable", "chromium", "chromium-browser", "brave-browser", "firefox"):
         p = shutil.which(b)
         if p: return p
     return None
 
 
+def is_firefox(exe):
+    return "firefox" in os.path.basename(exe).lower()
+
+
 def browser_command(exe, url, windowed=False):
     """Full-screen (kiosk) browser in its own profile, so the user's normal browser and its windows are untouched;
     sound may start without a click first."""
-    prof = f"{APPDIR}/browser/" + ("firefox" if "firefox" in os.path.basename(exe) else "chrome")
+    prof = f"{APPDIR}/browser/" + ("firefox" if is_firefox(exe) else "chrome")
     os.makedirs(prof, exist_ok=True)
-    if "firefox" in os.path.basename(exe):
+    if is_firefox(exe):
         with open(f"{prof}/user.js", "w") as f:
             for k, v in (("media.autoplay.default", "0"), ("browser.shell.checkDefaultBrowser", "false"),
                          ("browser.sessionstore.resume_from_crash", "false"), ("datareporting.policy.dataSubmissionEnabled", "false"),
@@ -225,20 +251,33 @@ def stale_browsers():
     """Main processes of browsers running with Insert Coin's own profile. Chrome rewrites its command line into one
     space-separated string, so match on the text rather than on separate arguments."""
     prof = f"{APPDIR}/browser/"; pids = []
-    for d in os.listdir("/proc"):
-        if not d.isdigit() or int(d) == os.getpid(): continue
-        try:
-            with open(f"/proc/{d}/cmdline", "rb") as f: cmd = f.read().replace(b"\0", b" ").decode(errors="replace")
-        except OSError: continue
+    for pid, args in procs.command_lines(skip=(os.getpid(),)):
+        cmd = " ".join(args)
         if (f"--user-data-dir={prof}" in cmd or f"--profile {prof}" in cmd) and "--type=" not in cmd:
-            pids.append(int(d))                                      # not its helper processes (--type=renderer, ...)
+            pids.append(pid)                                         # not its helper processes (--type=renderer, ...)
     return pids
+
+
+def close_browser(pid, wait=4):
+    """Windows: close a browser and everything it started (Linux signals its process group instead). taskkill
+    first asks its windows to close, so the browser shuts down properly; if it lingers, it is forced.
+    True once it has gone."""
+    for force, t in (((), wait), (("/F",), 2)):
+        subprocess.run(["taskkill", "/PID", str(pid), "/T", *force], capture_output=True, **procs.on_its_own())
+        start = time.time()
+        while time.time() - start < t:
+            if not any(p == pid for p, _ in procs._processes()): return True
+            time.sleep(0.1)
+    return False
 
 
 def close_stale_browsers():
     """Close any browser still running with Insert Coin's own profile (left open, or from a copy of Insert Coin that
     was stopped): a new game would otherwise be handed to it, and the new browser would exit straight away."""
     pids = stale_browsers()
+    if procs.WINDOWS:
+        for pid in pids: log.info("Closing a browser left open (pid %d)", pid); close_browser(pid, 3)
+        return
     for pid in pids:
         log.info("Closing a browser left open (pid %d)", pid)
         try: os.kill(pid, signal.SIGTERM)

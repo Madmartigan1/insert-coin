@@ -12,7 +12,8 @@ from insertcoin.coreopts import use_safe_options
 from insertcoin.settings import retroarch_installed
 from insertcoin.controllers import controller_style, sdl_controller_update
 from insertcoin.names import split_archive
-from insertcoin.web import FLASH_PAGE, RUFFLE, WebGame, browser_command, close_stale_browsers, find_browser, serve_folder
+from insertcoin.web import (FLASH_PAGE, NEED_BROWSER, RUFFLE, WebGame, browser_command, close_browser, close_stale_browsers,
+                             find_browser, is_firefox, serve_folder)
 from insertcoin.flashinput import FLASH_DEVTOOLS_INPUT, FlashPad, PageInput
 
 LAUNCH_CFG = """# Written by Insert Coin: controller shortcuts while a game runs
@@ -171,7 +172,7 @@ class Launcher:
         closes the browser and comes back here. The page itself reads the pad through the Gamepad API."""
         if not os.path.isfile(g.path): self.err("Game file not found"); return
         br = find_browser()
-        if not br: self.err("Browser games need Google Chrome, Chromium or Firefox"); return
+        if not br: self.err(NEED_BROWSER); return
         if g.flash and not os.path.isfile(f"{RUFFLE}/ruffle.js"):
             self.err("Flash games need Ruffle - see the README (Browser and Flash games)"); return
         self.sfx.play("coin"); self.draw(); self.splash(g, web=True)
@@ -182,23 +183,26 @@ class Launcher:
         server = rc = None; quit_by_user = False; t0 = time.time()
         try:
             flashpad = None                                         # Chrome-family browsers: genuine input via DevTools
-            if FLASH_DEVTOOLS_INPUT and g.flash and "firefox" not in os.path.basename(br):
+            if FLASH_DEVTOOLS_INPUT and g.flash and not is_firefox(br) and not procs.WINDOWS:   # (fds 3/4: Linux)
                 flashpad = FlashPad(PageInput(), g.buttons)
             server = serve_folder(g.folder, (g.start, g.title, g.buttons, flashpad is not None) if g.flash else None)
             url = f"http://127.0.0.1:{server.server_address[1]}/" + (FLASH_PAGE if g.flash else urllib.parse.quote(g.start))
             close_stale_browsers()
             cmd = browser_command(br, url, self.windowed) + (["--remote-debugging-pipe"] if flashpad else [])
             log.info("Launch (browser, %s): %s | %s", os.path.basename(br), g.label, g.path)
-            pygame.display.quit()
+            self.leave_screen_to_browser()
             with open(ralog, "w") as out:
                 if flashpad:                                        # the pipe goes to the browser as fds 3 and 4
                     proc = subprocess.Popen(cmd, stdout=out, stderr=subprocess.STDOUT, start_new_session=True,
                                             close_fds=False, preexec_fn=flashpad.xin.child_fds)
                     flashpad.xin.connected()
                 else:
-                    proc = subprocess.Popen(cmd, stdout=out, stderr=subprocess.STDOUT, start_new_session=True)
+                    proc = subprocess.Popen(cmd, stdout=out, stderr=subprocess.STDOUT, **procs.on_its_own())
                 quit_by_user = self.watch_quit_combo(proc, flashpad)
-                if quit_by_user:
+                if quit_by_user and procs.WINDOWS:
+                    log.info("Select + Start: closing the browser")
+                    close_browser(proc.pid)
+                elif quit_by_user:
                     log.info("Select + Start: closing the browser")
                     for sig, wait in ((signal.SIGTERM, 4), (signal.SIGKILL, 2)):
                         try: os.killpg(proc.pid, sig)
@@ -219,15 +223,35 @@ class Launcher:
         if rc is not None and took >= 3:
             try: self.lib.note_launch(g, t0)
             except Exception as e: log.warning("Could not update Recently Played: %s", e)
-        if not pygame.display.get_init(): self.back_from_game()
+        if self.screen_hidden: self.screen_back_from_browser()
+        elif not pygame.display.get_init(): self.back_from_game()
         else: self.sfx.open()
         if rc is not None and took < 3 and not quit_by_user: self.err("The browser closed straight away - see browser-last.log")
+
+    screen_hidden = False
+
+    def leave_screen_to_browser(self):
+        """The browser takes the screen. Linux: Insert Coin closes its window, and reads the controllers through SDL
+        directly meanwhile. Windows: SDL there only sees the controllers through a window's messages, so the window
+        is hidden instead and its messages kept flowing (watch_quit_combo); closed, Select + Start was never seen,
+        and every press made in the browser cost a window object that was never given back."""
+        if not procs.WINDOWS: pygame.display.quit(); return
+        from pygame._sdl2.video import Window
+        background_pads(True)
+        Window.from_display_module().hide(); self.screen_hidden = True
+
+    def screen_back_from_browser(self):
+        from pygame._sdl2.video import Window
+        background_pads(False)
+        w = Window.from_display_module(); w.show(); w.focus()
+        self.screen_hidden = False
+        self.rescan_pads(); self.sfx.open(); pygame.event.clear(); self.hold.clear()
 
     def watch_quit_combo(self, proc, flash=None):
         """While the browser runs (Insert Coin has no window then, so no events): read the controllers directly,
         and return True when Select + Start (Back + Start, Share + Options...) is held on any of them.
         flash: a FlashPad that turns the pad into keys and a mouse, used only while the game's window is active."""
-        update = sdl_controller_update()
+        update = pygame.event.clear if self.screen_hidden else sdl_controller_update()   # hidden window: its messages
         pads = [(c, self.pad_style.get(c.as_joystick().get_instance_id(), "xbox")) for c in self.pads.values()]
         n = sdlc.get_count(); last_check = time.time(); ready = False; ready_at = 0
         BACK, START = pygame.CONTROLLER_BUTTON_BACK, pygame.CONTROLLER_BUTTON_START
@@ -261,3 +285,13 @@ class Launcher:
             return False
         finally:
             if flash: flash.release()
+
+
+def background_pads(on):
+    """Windows: let SDL read the controllers while another program's window is in front (the browser's)."""
+    try:
+        from insertcoin import padinfo
+        import ctypes as C
+        lib = padinfo.sdl(); lib.SDL_SetHint.argtypes = [C.c_char_p, C.c_char_p]
+        lib.SDL_SetHint(b"SDL_JOYSTICK_ALLOW_BACKGROUND_EVENTS", b"1" if on else b"0")
+    except Exception as e: log.warning("Could not set the controllers to background reading: %s", e)

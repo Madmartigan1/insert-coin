@@ -331,7 +331,7 @@ play one of their games first. Clearing a setting (`KEY=`) always works. The cho
 
 Games that run in a web browser — your own HTML5 games, or old Flash (`.swf`) games — can have
 their own playlists in Insert Coin, next to the consoles. Pick one and it opens full-screen in
-Google Chrome (or Chromium, Brave, Firefox), served from a small web server that only your own
+Google Chrome (or Chromium, Brave, Firefox; on Windows Microsoft Edge too), served from a small web server that only your own
 computer can reach. The browser uses its own profile in `~/.local/share/insert-coin/browser/`,
 so your normal browsing, tabs and windows are untouched.
 
