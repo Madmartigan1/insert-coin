@@ -112,6 +112,7 @@ class Launch(unittest.TestCase):
             def splash(self, *a, **k): pass
             def err(self, msg, *a): pass
             def back_from_game(self): pass
+            def release_pads(self): pass
 
         def fake_run(args, **k):
             calls.append(args); return mock.Mock(returncode=0)

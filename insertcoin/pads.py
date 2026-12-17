@@ -2,6 +2,7 @@
 import json, os, pygame
 from pygame._sdl2 import controller as sdlc
 from paths import CONFDIR
+from insertcoin import procs
 from insertcoin.logs import log
 from insertcoin.controllers import QUIT_COMBO, SETUP_STEPS, controller_style, quit_combo
 class Pads:
@@ -25,9 +26,20 @@ class Pads:
                 except Exception: pass
         self.remember_players()
 
+    def release_pads(self):
+        """Before a game (Windows only): let go of the controllers until it ends. The game reads them itself; SDL kept
+        watching them in this waiting process too, and there every press made in the game's window cost a Windows
+        window object that was never given back, so a few minutes of play used up the 10,000 Windows allows and
+        Insert Coin couldn't open its window again. rescan_pads takes them back after the game."""
+        if not procs.WINDOWS: return
+        self.pads = {}; self.raw = {}
+        sdlc.quit(); pygame.joystick.quit()
+
     def rescan_pads(self):
         """After a game: controllers may have been unplugged or swapped while it ran, and those events were missed,
         so rebuild the list from what is connected now. Hints follow the pad last used if it is still there."""
+        if not pygame.joystick.get_init(): pygame.joystick.init()      # let go of during the game (release_pads)
+        if not sdlc.get_init(): sdlc.init()
         pygame.event.pump()
         last = self.cur_pad
         self.pads = {}; self.pad_style = {}; self.pad_quit = {}; self.raw = {}; self.raw_map = {}

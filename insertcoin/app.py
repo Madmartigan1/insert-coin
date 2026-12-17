@@ -1,7 +1,7 @@
 """The app: state, navigation, input and the main loop."""
 import os, platform, pygame, shutil, sys, time
 from pygame._sdl2 import controller as sdlc
-from insertcoin import __version__, procs
+from insertcoin import __version__, procs, window
 from insertcoin.logs import log, start_log
 from insertcoin.web import WebGame
 from insertcoin.library import Library
@@ -76,7 +76,9 @@ class App(Pads, Launcher, Screens, FirstRun, PadScreen, PairScreen):
     # -- display / input
     def open_display(self):
         flags = 0 if self.shot else pygame.SCALED | (0 if self.windowed else pygame.FULLSCREEN)
+        if self.windowed and not self.shot: window.prepare((W, H))
         self.screen = pygame.display.set_mode((W, H), flags, vsync=0 if self.shot else 1)
+        if self.windowed and not self.shot: window.fit((W, H))     # not bigger than most of the screen
         pygame.display.set_caption("Insert Coin")
         pygame.mouse.set_visible(bool(self.windowed))
 

@@ -38,7 +38,7 @@ from insertcoin.cores import has_face_turbo, has_states, has_turbo, is_arcade, n
 from insertcoin import raremap
 from insertcoin.systems import FRIENDLY
 from insertcoin import glvideo
-from insertcoin import idlepads, padinfo, players
+from insertcoin import idlepads, padinfo, players, window
 from insertcoin import coreopts
 from insertcoin import sevenzip as seven_zip
 W, H = 1920, 1080
@@ -371,7 +371,9 @@ class Player:
         self.disk = None; self.disc_pick = 0                  # games on several discs: the core's disc control, if any
 
         flags = 0 if shot or probe else pygame.SCALED | (0 if windowed else pygame.FULLSCREEN)
+        if windowed and not (shot or probe): window.prepare((W, H))
         self.screen = pygame.display.set_mode((W, H), flags, vsync=0 if shot or probe else 1)
+        if windowed and not (shot or probe): window.fit((W, H))    # not bigger than most of the screen
         pygame.display.set_caption("Insert Coin"); pygame.mouse.set_visible(False)
         self.pads = []; self.lost = []; self.back = []; self.seated = False; self.open_pads()
         self.seated = True                                    # from now on players keep their seats (reseat)

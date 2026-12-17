@@ -295,3 +295,42 @@ class Screen(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class LetGoDuringAGame(unittest.TestCase):
+    """Windows: while a game runs, Insert Coin lets go of the controllers and takes them back afterwards. Watching
+    them from the waiting process cost a Windows window object per press in the game's window, never given back:
+    a few minutes of play used up the 10,000 Windows allows and Insert Coin couldn't open its window again."""
+    class Menu:                                              # just the controller part of the app
+        cur_pad = None; style = "keyboard"
+        def __init__(self): self.pads = {0: "pad"}; self.raw = {1: "stick"}; self.opened = 0
+        def open_pads(self): self.opened += 1
+
+    def setUp(self):
+        import pygame
+        from pygame._sdl2 import controller as sdlc
+        from insertcoin import pads
+        self.pygame, self.sdlc, self.pads = pygame, sdlc, pads
+        pygame.display.init(); pygame.joystick.init(); sdlc.init()
+        for name in ("release_pads", "rescan_pads"): setattr(self.Menu, name, getattr(pads.Pads, name))
+
+    def test_windows_lets_go_and_takes_them_back(self):
+        m = self.Menu()
+        with mock.patch.object(self.pads.procs, "WINDOWS", True):
+            m.release_pads()
+            self.assertEqual((m.pads, m.raw), ({}, {}))
+            self.assertFalse(self.sdlc.get_init()); self.assertFalse(self.pygame.joystick.get_init())
+            m.rescan_pads()                                  # after the game
+        self.assertTrue(self.sdlc.get_init()); self.assertTrue(self.pygame.joystick.get_init())
+        self.assertEqual(m.opened, 1)
+
+    def test_linux_keeps_them(self):
+        m = self.Menu()
+        with mock.patch.object(self.pads.procs, "WINDOWS", False): m.release_pads()
+        self.assertEqual(m.pads, {0: "pad"}); self.assertTrue(self.sdlc.get_init())
+
+    def test_a_launch_lets_go(self):
+        import inspect
+        from insertcoin import launch
+        src = inspect.getsource(launch.Launcher.launch)
+        self.assertIn("pygame.display.quit(); self.release_pads()", src)

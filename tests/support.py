@@ -55,6 +55,10 @@ def symlink(target, link, test):
         raise
 
 
+# A crashed program's exit code on this system: a signal on Linux (-11), an exception code on Windows (access violation)
+CRASH = 0xC0000005 if sys.platform == "win32" else -11
+
+
 def rom(rel):
     """An empty stand-in ROM under the roms folder; returns its full path."""
     p = f"{ROMS}/{rel}"

@@ -159,6 +159,28 @@ def priority_class():
     return k.GetPriorityClass(k.GetCurrentProcess())
 
 
+CONTROL_C_EXIT = 0xC000013A                    # Windows: closed with Ctrl+C or the console's close button, not a crash
+WINDOWS_CRASHES = {0xC0000005: "access violation", 0xC000001D: "illegal instruction", 0xC0000094: "divided by zero",
+                   0xC00000FD: "stack overflow", 0xC0000374: "heap corruption", 0xC0000409: "stopped itself",
+                   0x80000003: "breakpoint"}
+
+
+def crashed(rc):
+    """Did a program that ended with exit code rc crash? Linux: a signal ended it (a negative code, e.g. -11).
+    Windows: an exception code (0xC0000005 an access violation...); Windows has no signals."""
+    if rc is None: return False
+    if not WINDOWS: return rc < 0
+    rc &= 0xFFFFFFFF
+    return rc != CONTROL_C_EXIT and (rc >= 0xC0000000 or rc == 0x80000003)
+
+
+def crash_text(rc):
+    """How it crashed, for logs and reasons: "signal 11" (Linux), "0xC0000005, access violation" (Windows)."""
+    if not WINDOWS: return f"signal {-rc}"
+    rc &= 0xFFFFFFFF
+    return f"{rc:#010X}".replace("0X", "0x") + (f", {WINDOWS_CRASHES[rc]}" if rc in WINDOWS_CRASHES else "")
+
+
 def on_its_own():
     """Popen arguments for a process that carries on by itself: after Insert Coin closes, and untouched by Ctrl+C
     or closing the terminal it was started from. Linux: a new session. Windows: a new process group with its own

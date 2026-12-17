@@ -23,6 +23,7 @@ shows something."""
 import copy, os, re, shutil, subprocess, sys, tempfile, time
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from paths import APPDIR, CACHE, CORES_DIR, HERE, LIBRARY, RA, SYSTEM
+from insertcoin import procs
 from insertcoin.coreinstall import own_core
 from insertcoin.cores import DEFAULT_CORE, core_file, core_short, is_builtin, file as core_named
 from insertcoin.logs import log
@@ -141,7 +142,7 @@ def test_start(core, rom, env):
     except subprocess.TimeoutExpired: return False, f"did not finish within {TIMEOUT} s"
     out = r.stdout + r.stderr
     lit = next((ln for ln in out.splitlines() if "Probe: " in ln), "")
-    if r.returncode < 0: return False, f"crashed (signal {-r.returncode})"
+    if procs.crashed(r.returncode): return False, f"crashed ({procs.crash_text(r.returncode)})"
     # FBNeo still "starts" a set with files missing: it shows its own error screen, and logs "... is required"
     if any("[FBNeo]" in ln and "is required" in ln for ln in out.splitlines()):
         return False, "missing ROM files: FBNeo says some of the set's files are required"

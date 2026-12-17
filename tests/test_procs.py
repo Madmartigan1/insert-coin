@@ -78,6 +78,29 @@ class OnItsOwn(unittest.TestCase):
         self.assertEqual((p.communicate()[0].strip(), p.returncode), ("hello", 0))
 
 
+class Crashes(unittest.TestCase):
+    """A crash is told apart from an ordinary exit: by a signal on Linux, by an exception code on Windows (it has no
+    signals, so before, an N64 game crashing as it started never got its retry with the safe graphics there)."""
+    def test_linux(self):
+        with mock.patch.object(procs, "WINDOWS", False):
+            self.assertEqual([procs.crashed(rc) for rc in (-11, -8, 0, 1, None)], [True, True, False, False, False])
+            self.assertEqual(procs.crash_text(-8), "signal 8")
+
+    def test_windows(self):
+        with mock.patch.object(procs, "WINDOWS", True):
+            self.assertEqual([procs.crashed(rc) for rc in (0xC0000005, 0xC0000094, 0xC0000409, 0x80000003)], [True] * 4)
+            self.assertEqual([procs.crashed(rc) for rc in (0, 1, 2, 0xC000013A, None)], [False] * 5)   # 0xC000013A: Ctrl+C
+            self.assertEqual(procs.crash_text(0xC0000094), "0xC0000094, divided by zero")
+            self.assertEqual(procs.crash_text(0xC0000135), "0xC0000135")                # one without a name
+
+    @unittest.skipUnless(procs.WINDOWS, "a real crash on Windows")
+    def test_a_real_one(self):
+        r = subprocess.run([sys.executable, "-c", "import faulthandler; faulthandler._read_null()"],   # reads address 0
+                           capture_output=True)
+        self.assertTrue(procs.crashed(r.returncode), r.returncode)
+        self.assertIn("access violation", procs.crash_text(r.returncode))
+
+
 class InsertCoinOpen(unittest.TestCase):
     """--restore and --controller-timeout ask whether Insert Coin is open (it would write its settings back): by
     the processes' own arguments, on Linux and Windows alike."""

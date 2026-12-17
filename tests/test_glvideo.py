@@ -106,26 +106,58 @@ class GraphicsCard(unittest.TestCase):
         """pygame's window may have its own context in use: set aside for each frame, then given back."""
         other = glvideo.GLContext(); self.addCleanup(other.close)
         p, _ = self.gl_player()
-        egl = other.egl
-        egl.eglMakeCurrent(other.dpy, None, None, other.ctx)
+        other._use()                                                       # (as pygame's own would be)
         p.step()                                                           # draws in its own context...
         self.assertEqual(p.frame.get_at((10, 10))[:3], RED)
-        self.assertEqual(egl.eglGetCurrentContext(), other.ctx)            # ...and the other one is back
+        self.assertEqual(other.current(), other.ctx)                       # ...and the other one is back
         with p.gl.active():
-            self.assertEqual(egl.eglGetCurrentContext(), p.gl.ctx)
+            self.assertEqual(other.current(), p.gl.ctx)
             with p.gl.active(): pass                                       # nested (the core asks to grow mid-frame)
-            self.assertEqual(egl.eglGetCurrentContext(), p.gl.ctx)
-        self.assertEqual(egl.eglGetCurrentContext(), other.ctx)
-        egl.eglMakeCurrent(other.dpy, None, None, None)
+            self.assertEqual(other.current(), p.gl.ctx)
+        self.assertEqual(other.current(), other.ctx)
+        other._release()
 
     def test_states_and_closing_run_in_the_core_context(self):
         p, _ = self.gl_player(); seen = []
         class Core(GLCore):
             def retro_serialize_size(self): return 4
-            def retro_serialize(self, buf, size): seen.append(p.gl.egl.eglGetCurrentContext()); return True
+            def retro_serialize(self, buf, size): seen.append(p.gl.current()); return True
         p.lib = Core(p); p.step()
         self.assertTrue(p.save_state(1))
         self.assertEqual(seen, [p.gl.ctx])
+
+
+@unittest.skipUnless(glvideo.WINDOWS, "Windows: WGL")
+class WindowsFunctions(unittest.TestCase):
+    def test_old_functions_come_from_opengl32(self):
+        """Runs on any Windows (CI too, which has no graphics card): with no context in use wglGetProcAddress finds
+        nothing, so every address here comes from the opengl32.dll fallback the old (1.1) functions need anyway."""
+        win = glvideo._win()
+        for name in (b"glClear", b"glReadPixels", b"glGetString", b"glTexImage2D", b"glBindTexture"):
+            self.assertTrue(win.proc(name), name)
+        self.assertIsNone(win.proc(b"glNoSuchFunction"))
+
+
+@unittest.skipUnless(HAVE_GL and glvideo.WINDOWS, "Windows: WGL")
+class OnWindows(unittest.TestCase):
+    def test_old_and_new_functions_are_found(self):
+        """wglGetProcAddress knows only functions newer than OpenGL 1.1; the core asks for old ones too (glClear,
+        glReadPixels...), which are opengl32.dll's own exports."""
+        ctx = glvideo.GLContext(); self.addCleanup(ctx.close)
+        with ctx.active():
+            for name in (b"glClear", b"glReadPixels", b"glGetString", b"glGenFramebuffers", b"glBindFramebuffer"):
+                self.assertTrue(ctx.proc(name), name)
+            self.assertIsNone(ctx.proc(b"glNoSuchFunction"))
+
+    def test_the_versions_cores_ask_for(self):
+        for major, minor, core in ((3, 3, True), (0, 0, False), (2, 1, False)):    # N64 on Windows asks for "0.0"
+            ctx = glvideo.GLContext(major, minor, core)
+            self.assertTrue(ctx.version[0].isdigit(), ctx.version); ctx.close()
+            self.assertIsNone(ctx.ctx)
+
+    def test_no_window_is_left_behind(self):
+        ctx = glvideo.GLContext(); ctx.close()
+        self.assertIsNone(ctx.hwnd)
 
 
 class SoftwareCoresUnchanged(unittest.TestCase):

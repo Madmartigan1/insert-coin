@@ -4,7 +4,7 @@ import os, subprocess, sys, unittest
 from unittest import mock
 import support as S
 import paths
-from insertcoin import adding
+from insertcoin import adding, procs
 from insertcoin.retroarch import RetroArch
 
 NES, MAME, N64 = S.NES, "MAME 2003-Plus", "Nintendo - Nintendo 64"
@@ -227,7 +227,11 @@ class TestStart(unittest.TestCase):
         self.assertEqual(self.answer("[INFO] Probe: 0 of 120 frames lit\n"), (False, "black screen for 60 seconds"))
         ok, why = self.answer("[ERROR] Failed to load content: the core could not start this game\n", rc=1)
         self.assertFalse(ok); self.assertTrue(why.startswith("could not be loaded"), why)
-        self.assertEqual(self.answer(rc=-11), (False, "crashed (signal 11)"))
+        with mock.patch.object(procs, "WINDOWS", False):
+            self.assertEqual(self.answer(rc=-11), (False, "crashed (signal 11)"))
+        with mock.patch.object(procs, "WINDOWS", True):                             # Windows has no signals
+            self.assertEqual(self.answer(rc=0xC0000005), (False, "crashed (0xC0000005, access violation)"))
+            self.assertEqual(self.answer(rc=0xC000013A)[1][:7], "stopped")             # Ctrl+C: no crash
         ok, why = self.answer("[ERROR] The player stopped with an error: ValueError()\n", rc=1)
         self.assertTrue(why.startswith("stopped with an error"), why)
         self.assertFalse(self.answer(timeout=True)[0])

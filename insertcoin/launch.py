@@ -3,6 +3,7 @@ import os, pygame, signal, subprocess, sys, time, urllib.parse
 from pygame._sdl2 import controller as sdlc
 from paths import APPDIR, CORES_DIR, HERE, LOGDIR
 from insertcoin.bios import needs_missing, neogeo_bios_missing
+from insertcoin import procs
 from insertcoin.coreinstall import own_core
 from insertcoin.snes import chip_core
 from insertcoin.logs import log
@@ -68,7 +69,7 @@ class Launcher:
         os.makedirs(APPDIR, exist_ok=True); os.makedirs(LOGDIR, exist_ok=True)
         with open(f"{APPDIR}/launch.cfg", "w") as f:
             f.write(LAUNCH_CFG.replace('video_fullscreen = "true"\n', "") + LAUNCH_CFG_WINDOWED if self.windowed else LAUNCH_CFG)
-        pygame.display.quit()
+        pygame.display.quit(); self.release_pads()
         kind = "engine" if engine else "retroarch"
         t0 = time.time(); ralog = f"{LOGDIR}/{kind}-last.log"; rc = None; safe_kept = False
         run_core, chip_note = own_core(g.core), ""
@@ -82,7 +83,7 @@ class Launcher:
             if os.path.exists(ralog): os.replace(ralog, f"{LOGDIR}/{kind}-previous.log")
             if engine:
                 rc = self.run_engine(run_core, g, ralog)
-                if rc and rc < 0 and time.time() - t0 < SAFE_WAIT and safe_options(run_core):
+                if procs.crashed(rc) and time.time() - t0 < SAFE_WAIT and safe_options(run_core):
                     rc, t0, safe_kept = self.retry_safe(run_core, g, ralog, rc, t0)
                 if rc and time.time() - t0 < 10 and not retroarch_installed():
                     log.warning("Built-in player could not start it (exit %s); RetroArch isn't installed to try instead", rc)
@@ -102,7 +103,7 @@ class Launcher:
         except Exception as e:
             self.err(f"Could not start {who}: {e}")
         took = time.time() - t0
-        how = ("ended normally" if rc == 0 else f"was killed by signal {-rc} (crash)" if rc is not None and rc < 0
+        how = ("ended normally" if rc == 0 else f"was killed by {procs.crash_text(rc)} (crash)" if procs.crashed(rc)
                else f"exited with code {rc}" if rc is not None else "did not start")
         (log.info if rc == 0 else log.warning)("%s %s after %d min %02d s (log: %s)", who, how, took // 60, took % 60, ralog)
         if rc:                                                       # keep the clues next to the event
@@ -145,10 +146,10 @@ class Launcher:
         undo = use_safe_options(CORES[core_file(run_core)].name, game, pairs)
         if not undo: return rc, t0, False                           # it had them already: they don't help
         what = ", ".join(f"{k} = {v}" for k, v in pairs)
-        log.warning("Built-in player crashed as the game started (signal %d); trying again with %s", -rc, what)
+        log.warning("Built-in player crashed as the game started (%s); trying again with %s", procs.crash_text(rc), what)
         os.replace(ralog, ralog.replace("-last.log", "-previous.log"))
         t0 = time.time(); rc = self.run_engine(run_core, g, ralog)
-        if rc and rc < 0 and time.time() - t0 < SAFE_WAIT:
+        if procs.crashed(rc) and time.time() - t0 < SAFE_WAIT:
             undo(); log.warning("It crashed with %s too: back to the usual settings", what)
             return rc, t0, False
         log.info("Kept for this game: %s (undo: insert-coin --options %s %s --game \"%s\")", what,

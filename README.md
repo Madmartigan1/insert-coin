@@ -250,7 +250,9 @@ buildbot (or copies RetroArch's, if you have it), and each keeps its own license
   and battery drivers publish under `/sys` (see `insertcoin/padinfo.py`).
 - [Khronos EGL and OpenGL](https://registry.khronos.org) function names and values, used to give N64 games a
   window-less OpenGL context through your system's graphics driver (on Linux usually
-  [Mesa](https://mesa3d.org), whose `EGL_MESA_platform_surfaceless` extension makes this possible).
+  [Mesa](https://mesa3d.org), whose `EGL_MESA_platform_surfaceless` extension makes this possible). On Windows
+  the context comes from Microsoft's [WGL](https://learn.microsoft.com/windows/win32/opengl/wgl-and-windows-reference)
+  on a window that is never shown, with the Khronos `WGL_ARB_create_context` extension.
 - [Ruffle](https://ruffle.rs) (MIT / Apache 2.0): plays Flash games.
 - [7-Zip](https://www.7-zip.org) (© Igor Pavlov; LGPL 2.1 with the unRAR restriction) / p7zip: reads `.7z` archives.
   The AppImage carries 7-Zip's own Linux program, `7zz`, with its license.
