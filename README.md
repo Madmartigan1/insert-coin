@@ -58,6 +58,9 @@ It adds **Insert Coin** to your applications menu and an `insert-coin` command f
 3. Start **Insert Coin** from the Start menu. Prefer the terminal? Open a new one: `insert-coin --setup` runs
    the whole setup there.
 
+On a computer with two graphics chips, Insert Coin asks Windows once to run it on the stronger one; change it
+any time in *Settings → System → Display → Graphics*, and your choice there stays.
+
 Keep your games on the computer's own disk, outside OneDrive (for example `C:\Games`): Insert Coin doesn't
 look in OneDrive, whose files may not even be on the computer.
 
@@ -273,7 +276,9 @@ buildbot (or copies RetroArch's, if you have it), and each keeps its own license
   window-less OpenGL context through your system's graphics driver (on Linux usually
   [Mesa](https://mesa3d.org), whose `EGL_MESA_platform_surfaceless` extension makes this possible). On Windows
   the context comes from Microsoft's [WGL](https://learn.microsoft.com/windows/win32/opengl/wgl-and-windows-reference)
-  on a window that is never shown, with the Khronos `WGL_ARB_create_context` extension.
+  on a window that is never shown, with the Khronos `WGL_ARB_create_context` extension. Microsoft's
+  [DXGI](https://learn.microsoft.com/windows/win32/direct3ddxgi/dx-graphics-dxgi) lists the graphics chips, and
+  Windows' own per-program graphics setting (`UserGpuPreferences`) picks the one Insert Coin runs on.
 - [Ruffle](https://ruffle.rs) (MIT / Apache 2.0): plays Flash games.
 - [7-Zip](https://www.7-zip.org) (© Igor Pavlov; LGPL 2.1 with the unRAR restriction) / p7zip: reads `.7z` archives.
   The AppImage carries 7-Zip's own Linux program, `7zz`, and the Windows installer its stand-alone `7za.exe`,

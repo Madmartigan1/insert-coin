@@ -73,6 +73,12 @@ Root: HKCU; Subkey: "Environment"; ValueType: expandsz; ValueName: "Path"; Value
 ; here at install, but an uninstall takes the value away, so Windows doesn't try to start a removed program
 Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: none; ValueName: "Insert Coin"; \
     Flags: uninsdeletevalue dontcreatekey
+; The graphics chip Insert Coin asked Windows for (insertcoin/gpu.py; two-chip computers only): its values name this
+; install's Python, so they go with it
+Root: HKCU; Subkey: "Software\Microsoft\DirectX\UserGpuPreferences"; ValueType: none; ValueName: "{app}\python\python.exe"; \
+    Flags: uninsdeletevalue dontcreatekey
+Root: HKCU; Subkey: "Software\Microsoft\DirectX\UserGpuPreferences"; ValueType: none; ValueName: "{app}\python\pythonw.exe"; \
+    Flags: uninsdeletevalue dontcreatekey
 
 [Run]
 Filename: "{app}\python\pythonw.exe"; Parameters: "-s -X utf8 ""{app}\insert-coin\insert_coin.py"""; \
@@ -82,6 +88,8 @@ Filename: "{app}\python\pythonw.exe"; Parameters: "-s -X utf8 ""{app}\insert-coi
 ; Anything Python wrote in the program's own folders (Insert Coin's files are elsewhere and stay)
 Type: filesandordirs; Name: "{app}\insert-coin"
 Type: filesandordirs; Name: "{app}\python"
+; Insert Coin's note that it asked Windows for a graphics chip (removed above), so a new install asks again
+Type: files; Name: "{localappdata}\Insert Coin\gpu.json"
 
 [Code]
 function NotOnPath(Dir: string): Boolean;

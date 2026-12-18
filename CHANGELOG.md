@@ -14,7 +14,9 @@ Each version is also a [GitHub Release](https://github.com/Madmartigan1/insert-c
   save states and the Continue point, arcade button layouts, browser and Flash games (in Chrome, Edge, Brave,
   Chromium or Firefox), backups, and start on login (Windows' own Startup apps switch is respected). Settings
   live in `%APPDATA%\Insert Coin`, everything else in `%LOCALAPPDATA%\Insert Coin`; uninstalling keeps them.
-  Controllers are paired in Windows' own Bluetooth settings, and the Linux-only options say so.
+  Controllers are paired in Windows' own Bluetooth settings, and the Linux-only options say so. On a computer
+  with two graphics chips (a laptop's built-in one and a separate card), Insert Coin asks Windows once for the
+  stronger one, so N64 games run on it; a choice you made in Windows' graphics settings is always kept.
 - Every release is now built, and tried on a fresh Linux and Windows machine, by GitHub itself before it is
   published.
 

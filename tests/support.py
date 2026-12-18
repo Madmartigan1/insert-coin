@@ -29,6 +29,9 @@ for _name in ("RA", "APPDIR", "CACHE", "LOGDIR", "CONFDIR", "SAVES", "STATES", "
 from insertcoin import desktop                                      # noqa: E402
 if not desktop.RUN_KEY.startswith("Software\\Insert Coin tests\\"):     # the registry isn't a folder: checked too
     raise RuntimeError(f"start on login would be written to the real registry key: {desktop.RUN_KEY}")
+from insertcoin import gpu                                          # noqa: E402
+if not gpu.KEY.startswith("Software\\Insert Coin tests\\"):          # (Windows' graphics-chip choices too)
+    raise RuntimeError(f"graphics choices would be written to the real registry key: {gpu.KEY}")
 
 
 def _drop_test_registry(keep_parent=False):

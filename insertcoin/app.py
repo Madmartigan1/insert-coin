@@ -619,6 +619,11 @@ def main():
             done = desktop.integrate()
             if done: log.info("On the desktop: %s", ", ".join(done))
         except Exception: log.exception("AppImage desktop entries")
+        from insertcoin import gpu       # Windows: two graphics chips -> the high-performance one (asked once)
+        try:
+            said = gpu.choose()
+            if said: log.info(said)
+        except Exception: log.exception("Graphics chips")
     folders = [os.path.abspath(os.path.expanduser(o)) for o in a if not o.startswith("-")]
     if "--setup" in a:                   # the whole setup in the terminal
         from insertcoin import setup
