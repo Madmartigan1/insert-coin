@@ -50,11 +50,11 @@ def drives():
 def windows_drives(kind=None, system_too=False):
     import ctypes
     kind = kind or ctypes.windll.kernel32.GetDriveTypeW
-    system = os.path.splitdrive(os.environ.get("SystemRoot", "C:\\Windows"))[0].upper()
+    system = os.environ.get("SystemRoot", "C:\\Windows")[:2].upper()                   # "C:"
     out = []
     for d in os.listdrives() if hasattr(os, "listdrives") else []:
-        if os.path.splitdrive(d)[0].upper() == system and not system_too: continue
-        if kind(d) in (2, 3) and os.path.isdir(d): out.append(slash(d))       # 2 removable, 3 fixed
+        if d[:2].upper() == system and not system_too: continue
+        if kind(d) in (2, 3) and os.path.isdir(d): out.append(d.replace("\\", "/"))   # 2 removable, 3 fixed
     return out
 
 
