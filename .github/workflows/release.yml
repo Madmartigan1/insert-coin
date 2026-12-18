@@ -6,12 +6,15 @@
 #
 # The tag must match insertcoin/__init__.py's __version__, and CHANGELOG.md needs a "## [X.Y.Z]" section: it becomes
 # the release notes. A version with a "-" (1.2.0-rc.1) is published as a pre-release, so it never becomes Latest.
-# Run by hand (Run workflow), it builds and tests both without publishing anything: the files are kept with the run.
+# Run by hand (Run workflow), or after a change to the packaging on next, it builds and tests both without
+# publishing anything: the files are kept with the run.
 name: Release
 
 on:
   push:
     tags: ["v*.*.*"]
+    branches: [next]
+    paths: ["packaging/**", ".github/workflows/release.yml"]
   workflow_dispatch:
 
 permissions:
