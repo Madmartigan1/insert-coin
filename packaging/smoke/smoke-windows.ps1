@@ -95,14 +95,16 @@ $r = IC @("--copy-art"); if ($r[0] -ne 2) { Fail "a Linux-only option didn't say
 
 Write-Host "== uninstall"
 if ($env:CI) {                                      # a CI machine: the real start-on-login value, to see it go
-    New-ItemProperty -Force -Path "HKCU:\Software\Microsoft\Windows\CurrentVersion\Run" -Name "Insert Coin" -Value "smoke test" | Out-Null
+    $runKey = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Run"
+    if (-not (Test-Path $runKey)) { New-Item -Force -Path $runKey | Out-Null }     # (a fresh machine may have none yet)
+    New-ItemProperty -Force -Path $runKey -Name "Insert Coin" -Value "smoke test" | Out-Null
 }
 Uninstall
 if (Test-Path (Join-Path $app "insert-coin")) { Fail "the program wasn't removed" }
 if (-not (Test-Path $lib)) { Fail "uninstalling removed the player's library" }; Ok "program removed, the player's files kept"
 if (((Get-ItemProperty HKCU:\Environment).Path -split ";") -contains $app) { Fail "the install folder is still on PATH" }; Ok "PATH put back"
 if ($env:CI) {
-    if ((Get-ItemProperty "HKCU:\Software\Microsoft\Windows\CurrentVersion\Run")."Insert Coin") { Fail "start on login was left behind" }
+    if ((Get-ItemProperty $runKey)."Insert Coin") { Fail "start on login was left behind" }
     Ok "start on login removed"
 }
 Remove-Item -Recurse -Force "HKCU:\$($env:INSERT_COIN_REGISTRY)" -ErrorAction SilentlyContinue

@@ -25,12 +25,12 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Build the AppImage
         run: |
           packaging/build-appimage.sh
           cd dist && f=$(ls Insert-Coin-*-x86_64.AppImage) && sha256sum "$f" > "$f.sha256" && cat "$f.sha256"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: linux
           path: dist/Insert-Coin-*
@@ -40,7 +40,7 @@ jobs:
     runs-on: windows-2025
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Inno Setup
         shell: pwsh
         run: |
@@ -48,7 +48,7 @@ jobs:
       - name: Build the installer
         shell: bash
         run: packaging/build-windows.sh && cat dist/*.sha256
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: windows
           path: dist/Insert-Coin-*
@@ -59,8 +59,8 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
         with: { name: linux, path: dl }
       - name: Smoke test
         run: |
@@ -72,8 +72,8 @@ jobs:
     runs-on: windows-2025
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
         with: { name: windows, path: dl }
       - name: Smoke test
         shell: pwsh
@@ -91,8 +91,8 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
         with: { path: dl, merge-multiple: true }
       - name: Publish the release
         env:
