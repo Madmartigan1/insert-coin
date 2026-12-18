@@ -53,7 +53,7 @@ def rom_data(path):
         if archive.lower().endswith(".7z"):
             cmd = sevenzip.command("e", "-so", archive, inner)
             if not cmd or not inner: return None
-            r = subprocess.run(cmd, capture_output=True, timeout=60)
+            r = subprocess.run(cmd, capture_output=True, timeout=60, **sevenzip.HIDDEN)
             return r.stdout if r.returncode == 0 else None
         with open(archive, "rb") as f: return f.read()
     except Exception:                                                 # damaged archives, missing files...

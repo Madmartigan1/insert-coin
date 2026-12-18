@@ -1,6 +1,6 @@
 """Command-line options: --help prints the usage, and a mistyped option never opens the full-screen app."""
 import support  # noqa: F401  (must come first: points HOME etc. at a temp dir)
-import unittest
+import sys, unittest
 from insertcoin import __version__
 from insertcoin.app import check_options, main
 from unittest import mock
@@ -126,3 +126,21 @@ class InUtf8(unittest.TestCase):
                              text=True, env=env, timeout=60)
         self.assertEqual(out.stdout.split(), ["utf8", "1" if sys.platform == "win32" else "0"])
         self.assertEqual(out.returncode, 3)
+
+    @unittest.skipUnless(sys.platform == "win32", "Windows: the shortcut starts pythonw.exe -s -X utf8")
+    def test_the_mode_carries_over_to_the_programs_it_starts(self):
+        """Started with -X utf8 (no relaunch), the games and test starts it runs get the mode too, and user
+        site-packages stay left out; without a console (pythonw) printing goes nowhere instead of failing."""
+        import os, subprocess
+        child = "import sys; print(sys.flags.utf8_mode, sys.flags.no_user_site)"
+        code = ("import sys, subprocess; sys.path.insert(0, sys.argv[1]); sys.stdout = sys.stderr = None; "
+                "import paths; paths.utf8_mode(); print('no console'); sys.stdout.flush(); "
+                "r = subprocess.run([sys.executable, '-c', sys.argv[2]], capture_output=True, text=True); "
+                "open(sys.argv[3], 'w').write(r.stdout)")
+        result = os.path.join(support.TMP, "carried.txt")
+        env = {k: v for k, v in os.environ.items() if k not in ("PYTHONUTF8", "PYTHONNOUSERSITE")}
+        out = subprocess.run([sys.executable, "-s", "-X", "utf8", "-c", code, support.ROOT, child, result],
+                             capture_output=True, text=True, env=env, timeout=60)
+        self.assertEqual(out.returncode, 0, out.stderr)
+        self.assertEqual(out.stdout, "")
+        with open(result) as f: self.assertEqual(f.read().split(), ["1", "1"])

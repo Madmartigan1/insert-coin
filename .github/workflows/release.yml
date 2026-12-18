@@ -1,0 +1,108 @@
+# Builds a release from a version tag: the Linux AppImage and the Windows installer, each tried on a fresh machine
+# the way a new player would (packaging/smoke/), then the GitHub Release with both (and their .sha256 files). GitHub
+# adds the source code (zip and tar.gz) to every release itself.
+#
+#   git tag -a vX.Y.Z -m "Insert Coin X.Y.Z" && git push origin vX.Y.Z
+#
+# The tag must match insertcoin/__init__.py's __version__, and CHANGELOG.md needs a "## [X.Y.Z]" section: it becomes
+# the release notes. A version with a "-" (1.2.0-rc.1) is published as a pre-release, so it never becomes Latest.
+# Run by hand (Run workflow), it builds and tests both without publishing anything: the files are kept with the run.
+name: Release
+
+on:
+  push:
+    tags: ["v*.*.*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  linux:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build the AppImage
+        run: |
+          packaging/build-appimage.sh
+          cd dist && f=$(ls Insert-Coin-*-x86_64.AppImage) && sha256sum "$f" > "$f.sha256" && cat "$f.sha256"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux
+          path: dist/Insert-Coin-*
+          if-no-files-found: error
+
+  windows:
+    runs-on: windows-2025
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Inno Setup
+        shell: pwsh
+        run: |
+          if (-not (Test-Path "C:\Program Files (x86)\Inno Setup 6\ISCC.exe")) { choco install innosetup --yes --no-progress }
+      - name: Build the installer
+        shell: bash
+        run: packaging/build-windows.sh && cat dist/*.sha256
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows
+          path: dist/Insert-Coin-*
+          if-no-files-found: error
+
+  linux-smoke:
+    needs: linux
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: linux, path: dl }
+      - name: Smoke test
+        run: |
+          cd dl && sha256sum -c *.sha256 && chmod +x *.AppImage && cd ..
+          packaging/smoke/smoke.sh dl/*.AppImage
+
+  windows-smoke:
+    needs: windows
+    runs-on: windows-2025
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: windows, path: dl }
+      - name: Smoke test
+        shell: pwsh
+        run: |
+          $setup = (Get-ChildItem dl\*-Setup.exe).FullName
+          $want = (Get-Content "$setup.sha256").Split(" ")[0]
+          if ((Get-FileHash -Algorithm SHA256 $setup).Hash -ne $want) { throw "checksum mismatch" }
+          powershell -NoProfile -ExecutionPolicy Bypass -File packaging\smoke\smoke-windows.ps1 $setup
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+  release:
+    needs: [linux-smoke, windows-smoke]
+    if: startsWith(github.ref, 'refs/tags/')
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { path: dl, merge-multiple: true }
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          VERSION="${TAG#v}"
+          CODE="$(sed -n 's/^__version__ = "\(.*\)"/\1/p' insertcoin/__init__.py)"
+          [ "$VERSION" = "$CODE" ] || { echo "The tag says $VERSION but the code says $CODE"; exit 1; }
+          awk -v v="$VERSION" 'index($0, "## [" v "]") == 1 {on=1; next} on && /^## \[/ {exit} on' CHANGELOG.md > notes.md
+          [ -s notes.md ] || { echo "CHANGELOG.md has no section for $VERSION"; exit 1; }
+          printf '\nWindows: `Insert-Coin-%s-Setup.exe`. Linux: `Insert-Coin-%s-x86_64.AppImage`. See the README for how to start.\n' "$VERSION" "$VERSION" >> notes.md
+          extra=(); case "$VERSION" in *-*) extra=(--prerelease --latest=false);; esac
+          title="Insert Coin $VERSION"; case "$VERSION" in *-rc.*) title="$title (release candidate)";; esac
+          ls -l dl
+          gh release create "$TAG" dl/Insert-Coin-* --verify-tag --title "$title" --notes-file notes.md "${extra[@]}"

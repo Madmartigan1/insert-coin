@@ -30,8 +30,17 @@ def native(p):
 def utf8_mode():
     """Windows: run the program again in Python's UTF-8 mode, so files, names and other programs' output are read
     as UTF-8, as on Linux (Windows would read them in its own code page). Programs it starts inherit the mode.
-    Does nothing on Linux, or when the mode is on already."""
-    if sys.platform != "win32" or sys.flags.utf8_mode or os.environ.get("PYTHONUTF8") == "1": return   # (no loop if refused)
+    Does nothing on Linux.
+    Started without a console (pythonw.exe: the Start menu shortcut, start on login), Python has no stdout or
+    stderr at all, and a print or flush would fail: they then go nowhere instead.
+    When the mode was switched on by -X utf8 (or user site-packages left out by -s), it is also put in the
+    environment, so the programs Insert Coin starts (games, test starts) run the same way."""
+    if sys.platform != "win32": return
+    for name in ("stdout", "stderr"):
+        if getattr(sys, name) is None: setattr(sys, name, open(os.devnull, "w", encoding="utf-8"))
+    if sys.flags.no_user_site: os.environ["PYTHONNOUSERSITE"] = "1"
+    if sys.flags.utf8_mode: os.environ["PYTHONUTF8"] = "1"
+    if sys.flags.utf8_mode or os.environ.get("PYTHONUTF8") == "1": return   # (no loop if refused)
     import subprocess
     os.environ["PYTHONUTF8"] = "1"
     sys.exit(subprocess.run([sys.executable, *sys.orig_argv[1:]]).returncode)

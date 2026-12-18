@@ -617,7 +617,7 @@ def main():
         from insertcoin import desktop
         try:
             done = desktop.integrate()
-            if done: log.info("AppImage on the desktop: %s", ", ".join(done))
+            if done: log.info("On the desktop: %s", ", ".join(done))
         except Exception: log.exception("AppImage desktop entries")
     folders = [os.path.abspath(os.path.expanduser(o)) for o in a if not o.startswith("-")]
     if "--setup" in a:                   # the whole setup in the terminal

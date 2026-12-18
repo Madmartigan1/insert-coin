@@ -108,10 +108,38 @@ mkdir -p /tmp/ic-home && HOME=/tmp/ic-home dist/Insert-Coin-*-x86_64.AppImage --
 
 The icon is drawn by `packaging/make_icon.py`.
 
+### Building the Windows installer
+
+In Git Bash on Windows, with [Inno Setup 6](https://jrsoftware.org/isdl.php) installed:
+
+```bash
+packaging/build-windows.sh
+```
+
+builds `dist/Insert-Coin-<version>-Setup.exe` (about 20 MB, in about a minute): a standalone Python (a real one,
+not a packed program, because Insert Coin starts its own Python again for games and test starts), pygame-ce,
+7-Zip's `7za.exe` and Insert Coin, made into a per-user installer by `packaging/insert-coin.iss`. Downloads are
+pinned and cached as for the AppImage. Try it with the smoke test below: it installs into a throwaway folder,
+uses a throwaway profile and uninstalls again.
+
+### Making a release
+
+Set `__version__` in `insertcoin/__init__.py`, give `CHANGELOG.md` a `## [X.Y.Z]` section, commit, then push an
+annotated tag `vX.Y.Z`. **Release** (`.github/workflows/release.yml`) builds the AppImage and the Windows
+installer, smoke-tests each on a fresh machine, and only then publishes the GitHub Release with both files and
+their `.sha256`, the CHANGELOG section as its notes (a version with `-`, like `1.2.0-rc.1`, becomes a
+pre-release). GitHub adds the source code to every release. *Actions → Release → Run workflow* builds and tests
+both without publishing.
+
 ### Automatic checks on GitHub
 
-- **Tests** (`.github/workflows/tests.yml`) run the whole test suite on every push and pull request.
-- **Release smoke test** (`.github/workflows/release-smoke-test.yml`) runs when a release is published: a fresh
+- **Tests** (`.github/workflows/tests.yml`) run the whole test suite on every push and pull request, on Linux and
+  on Windows.
+- **Release** (above): both smoke tests before anything is published. `packaging/smoke/smoke-windows.ps1` is the
+  Windows one: silent install, `--version`, `--help`, `--setup` in a throwaway profile, the test game added,
+  `--scan`, `--options`, `--log`, start on login, then a silent uninstall that must keep the player's files and
+  take its folder off PATH again.
+- **Release smoke test** (`.github/workflows/release-smoke-test.yml`) runs when a release is published by hand: a fresh
   Ubuntu machine downloads the release's AppImage, checks its SHA-256, and runs `packaging/smoke/smoke.sh`,
   which does what a new player does in a throwaway home folder: `--version`, `--help`, `--setup` (game
   databases and all 15 emulators from the libretro buildbot), then checks that the test game was test-started

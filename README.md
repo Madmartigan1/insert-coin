@@ -1,6 +1,6 @@
 # Insert Coin
 
-**A console-style game player for Linux, made for the controller: point it at your game folders and it sets
+**A console-style game player for Linux and Windows, made for the controller: point it at your game folders and it sets
 itself up, then plays your games.**
 
 Pick a system, scroll through the box art, press **A** to play. No keyboard, no settings menus: just your
@@ -34,10 +34,12 @@ games, the way a console shows them.
 | **Arcade** | Neo Geo, Capcom CPS1 / CPS2 / CPS3, and thousands of classic arcade games |
 
 Insert Coin includes **no games, BIOS files or box art**: you bring your own games. It runs on 64-bit
-(x86_64) Linux. The emulation is done by libretro *cores*, open-source emulators that the setup downloads
+(x86_64) Linux and on Windows 10 and 11 (64-bit). The emulation is done by libretro *cores*, open-source emulators that the setup downloads
 for you and Insert Coin runs itself.
 
 ## Get started
+
+**On Linux:**
 
 1. Download `Insert-Coin-<version>-x86_64.AppImage` from the
    [releases page](https://github.com/Madmartigan1/insert-coin/releases).
@@ -45,8 +47,21 @@ for you and Insert Coin runs itself.
 3. Double-click it (or run `./Insert-Coin-*.AppImage`). Prefer the terminal? `./Insert-Coin-*.AppImage --setup`
    runs the whole setup there.
 
-It adds **Insert Coin** to your applications menu and an `insert-coin` command for the terminal. With no
-games yet, the **setup** opens, all on the controller:
+It adds **Insert Coin** to your applications menu and an `insert-coin` command for the terminal.
+
+**On Windows:**
+
+1. Download `Insert-Coin-<version>-Setup.exe` from the
+   [releases page](https://github.com/Madmartigan1/insert-coin/releases).
+2. Run it. The installer isn't signed, so Windows may say *Windows protected your PC*: choose **More info →
+   Run anyway**. It installs for you only, with no administrator rights needed.
+3. Start **Insert Coin** from the Start menu. Prefer the terminal? Open a new one: `insert-coin --setup` runs
+   the whole setup there.
+
+Keep your games on the computer's own disk, outside OneDrive (for example `C:\Games`): Insert Coin doesn't
+look in OneDrive, whose files may not even be on the computer.
+
+With no games yet, the **setup** opens, all on the controller:
 
 | | |
 |---|---|
@@ -183,8 +198,8 @@ More answers in the [full guide](docs/GUIDE.md#troubleshooting).
 
 ## Updating and uninstalling
 
-**To update**, download the new AppImage, delete the old one and start the new one once. Your library,
-box art, saves and settings stay.
+**To update**, download the new AppImage, delete the old one and start the new one once. On Windows, run the
+new installer. Your library, box art, saves and settings stay.
 
 **To remove Insert Coin** completely, close it, then:
 
@@ -197,6 +212,11 @@ rm -rf ~/.local/share/insert-coin ~/.config/insert-coin ~/.local/state/insert-co
 and delete the AppImage. This deletes your saves and save states too: run `insert-coin --backup` first to keep
 them. Your games are never touched.
 
+**On Windows**, uninstall it in *Settings → Apps → Installed apps*. That removes the program but keeps your
+saves, settings, library and box art, so installing it again carries on where you left off. To remove those
+too, delete the `Insert Coin` folders in `%LOCALAPPDATA%` and `%APPDATA%` (run `insert-coin --backup` first to
+keep your saves).
+
 **To move to another computer**, run `insert-coin --backup`, set Insert Coin up on the new one, then
 `insert-coin --restore` the file there. Box art, emulators and game databases aren't in the backup: the setup
 gets them again.
@@ -206,7 +226,8 @@ gets them again.
 - **[The full guide](docs/GUIDE.md)**: every option and file, the built-in player in detail, browser and Flash
   games, using Insert Coin together with RetroArch, and running it from the source code.
 - **[What's new](CHANGELOG.md)** in each version.
-- **[Contributing](CONTRIBUTING.md)**: reporting problems, the tests, building the AppImage.
+- **[Contributing](CONTRIBUTING.md)**: reporting problems, the tests, building the AppImage and the Windows
+  installer.
 - **Earlier versions:** each release has the README of its time, for example
   [1.0.3](https://github.com/Madmartigan1/insert-coin/blob/v1.0.3/README.md) or
   [0.8.2](https://github.com/Madmartigan1/insert-coin/blob/v0.8.2/README.md)
@@ -255,10 +276,14 @@ buildbot (or copies RetroArch's, if you have it), and each keeps its own license
   on a window that is never shown, with the Khronos `WGL_ARB_create_context` extension.
 - [Ruffle](https://ruffle.rs) (MIT / Apache 2.0): plays Flash games.
 - [7-Zip](https://www.7-zip.org) (© Igor Pavlov; LGPL 2.1 with the unRAR restriction) / p7zip: reads `.7z` archives.
-  The AppImage carries 7-Zip's own Linux program, `7zz`, with its license.
+  The AppImage carries 7-Zip's own Linux program, `7zz`, and the Windows installer its stand-alone `7za.exe`,
+  each with its license.
 - [python-build-standalone](https://github.com/astral-sh/python-build-standalone) (© Gregory Szorc and Astral;
   MPL 2.0 for the build scripts, Python under the PSF license and each bundled library under its own): the
-  AppImage's Python. The licenses are inside the AppImage under `usr/share/licenses` and `usr/python`.
+  Python of the AppImage and of the Windows version. The licenses are inside the AppImage under
+  `usr/share/licenses` and `usr/python`, and in the `licenses` folder where Windows installs Insert Coin.
+- [Inno Setup](https://jrsoftware.org/isinfo.php) (© Jordan Russell and Martijn Laan; Inno Setup License):
+  makes the Windows installer.
 - [appimagetool](https://github.com/AppImage/appimagetool) and its type 2 runtime (MIT, © the AppImage project):
   packs and starts the AppImage.
 

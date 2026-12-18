@@ -24,6 +24,21 @@ class Finding(unittest.TestCase):
              mock.patch.dict(os.environ, {"ProgramFiles": PROGRAMS}):
             self.assertEqual(sevenzip.find(), f"{PROGRAMS}/7-Zip/7z.exe")
 
+    def test_windows_finds_the_installers_own_copy(self):
+        """Installed with Insert Coin's installer: <install>/python/pythonw.exe and <install>/7-Zip/7za.exe. Started
+        from the Start menu nothing is on PATH, so it is found beside Python (before any other copy)."""
+        app = f"{S.TMP}/Programs/Insert Coin"
+        os.makedirs(f"{app}/7-Zip", exist_ok=True); os.makedirs(f"{app}/python", exist_ok=True)
+        with open(f"{app}/7-Zip/7za.exe", "wb"): pass
+        installed_in(PROGRAMS)
+        with mock.patch("shutil.which", return_value=None), mock.patch.object(sevenzip, "WINDOWS", True), \
+             mock.patch.object(sevenzip.sys, "executable", f"{app}/python/pythonw.exe"), \
+             mock.patch.dict(os.environ, {"ProgramFiles": PROGRAMS}):
+            self.assertEqual(os.path.normcase(sevenzip.find()), os.path.normcase(os.path.abspath(f"{app}/7-Zip/7za.exe")))
+
+    def test_no_console_window_on_windows(self):
+        self.assertEqual(sevenzip.HIDDEN, {"creationflags": 0x08000000} if sevenzip.WINDOWS else {})
+
     def test_linux_doesnt(self):
         installed_in(PROGRAMS)
         with mock.patch("shutil.which", return_value=None), mock.patch.object(sevenzip, "WINDOWS", False), \

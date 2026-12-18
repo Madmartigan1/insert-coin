@@ -1,5 +1,5 @@
 """Start on login, and the AppImage's menu entry and insert-coin command (insertcoin/desktop.py)."""
-import os, shutil, sys, unittest
+import os, shutil, subprocess, sys, unittest
 from unittest import mock
 import support as S
 from insertcoin import desktop, setup
@@ -106,6 +106,35 @@ class StartOnLoginOnWindows(unittest.TestCase):
         self.assertEqual(FirstRun.after_art(first), "done")
         self.approve(2); desktop.set_autostart(False)
         self.assertEqual(FirstRun.after_art(first), "login")
+
+    def test_the_installed_copy_takes_over_start_on_login(self):
+        """Start on login set up from an older place (another install folder, a copy run from source) is moved to
+        the installed copy when it starts; never switched on by it, and left alone by a copy that isn't installed."""
+        w = self.winreg
+        def old_value(cmd):
+            with w.CreateKey(w.HKEY_CURRENT_USER, desktop.RUN_KEY) as k: w.SetValueEx(k, "Insert Coin", 0, w.REG_SZ, cmd)
+        old_value(r'"C:\Old Place\python\pythonw.exe" "C:\Old Place\insert-coin\insert_coin.py"')
+        with mock.patch.object(desktop, "installed_copy", return_value=False):
+            self.assertEqual(desktop.integrate(), [])
+        self.assertIn("Old Place", desktop.run_value())
+        with mock.patch.object(desktop, "installed_copy", return_value=True):
+            self.assertEqual(desktop.integrate(), ["start on login (moved)"])
+            self.assertEqual(desktop.run_value(), subprocess.list2cmdline(desktop.launcher()))
+            self.assertEqual(desktop.integrate(), [])                   # once
+            desktop.set_autostart(False)
+            self.assertEqual(desktop.integrate(), []); self.assertEqual(desktop.run_value(), "")
+
+    def test_it_starts_in_utf8_without_a_console(self):
+        cmd = desktop.launcher()
+        self.assertTrue(cmd[0].lower().endswith("pythonw.exe")); self.assertEqual(cmd[1:4], ["-s", "-X", "utf8"])
+
+    def test_installed_means_beside_the_launcher_cmd(self):
+        app = f"{S.TMP}/Programs/Insert Coin"
+        os.makedirs(f"{app}/insert-coin", exist_ok=True)
+        with mock.patch.object(desktop, "HERE", f"{app}/insert-coin"):
+            self.assertFalse(desktop.installed_copy())
+            touch(f"{app}/insert-coin.cmd")
+            self.assertTrue(desktop.installed_copy())
 
 
 @unittest.skipUnless(sys.platform.startswith("linux"), "the AppImage and its menu entry are Linux only")

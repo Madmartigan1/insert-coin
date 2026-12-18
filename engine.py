@@ -71,7 +71,7 @@ def sevenzip(*args):
     cmd = seven_zip.command(*args)
     if not cmd: raise SystemExit(f"[ERROR] This game's archive needs 7-Zip to open: install it ({seven_zip.HOW})")
     import subprocess
-    r = subprocess.run(cmd, capture_output=True)
+    r = subprocess.run(cmd, capture_output=True, **seven_zip.HIDDEN)
     if r.returncode: raise SystemExit(f"[ERROR] 7-Zip could not read {os.path.basename(args[-2] if args[0] == 'e' else args[-1])}")
     return r.stdout
 

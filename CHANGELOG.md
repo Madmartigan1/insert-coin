@@ -7,6 +7,17 @@ Each version is also a [GitHub Release](https://github.com/Madmartigan1/insert-c
 
 ## [Unreleased]
 
+### Added
+- **Insert Coin for Windows** (10 and 11, 64-bit): `Insert-Coin-<version>-Setup.exe` installs it for your user
+  only (no administrator needed), with a Start menu entry and the `insert-coin` command for new terminals. It
+  is the same Insert Coin: the setup on the controller, the built-in player for every system including N64,
+  save states and the Continue point, arcade button layouts, browser and Flash games (in Chrome, Edge, Brave,
+  Chromium or Firefox), backups, and start on login (Windows' own Startup apps switch is respected). Settings
+  live in `%APPDATA%\Insert Coin`, everything else in `%LOCALAPPDATA%\Insert Coin`; uninstalling keeps them.
+  Controllers are paired in Windows' own Bluetooth settings, and the Linux-only options say so.
+- Every release is now built, and tried on a fresh Linux and Windows machine, by GitHub itself before it is
+  published.
+
 ### Fixed
 - A PS3 controller on its USB cable showed "Battery 100%, charging" even when its battery was flat: on the cable it
   never reports its real level. The Controllers screen now just says "Charging" for it.

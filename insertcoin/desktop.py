@@ -11,7 +11,8 @@ in StartupApproved, which Insert Coin reads but never changes: that choice stays
 When Insert Coin runs as an AppImage ($APPIMAGE is the AppImage's own path, set by its runtime), integrate() adds
 it to the app menu and puts `insert-coin` in ~/.local/bin, pointing at the AppImage; if the AppImage is moved, the
 next start points them at the new place. Entries that something else made (another way of installing it) are left
-alone."""
+alone. On Windows the installer makes the Start menu entry and the `insert-coin` command; integrate() only moves an
+existing start-on-login value to the installed copy (from an older install place, or from a copy run from source)."""
 import os, shutil, subprocess, sys
 from paths import HERE, HOME
 
@@ -36,12 +37,18 @@ def appimage():
     return p if p and os.path.isfile(p) else None
 
 
+def installed_copy():
+    """Windows: is this the copy Insert Coin's installer put in place? (<install>/insert-coin.cmd beside its folder)"""
+    return WINDOWS and os.path.isfile(os.path.join(os.path.dirname(os.path.abspath(HERE)), "insert-coin.cmd"))
+
+
 def launcher():
     """The command that starts Insert Coin: the AppImage, the installed launcher, or this Python and script."""
     if appimage(): return [appimage()]
     if WINDOWS:                                    # pythonw: no console window (Insert Coin draws its own screen)
-        quiet = os.path.join(os.path.dirname(sys.executable), "pythonw.exe")
-        return [quiet if os.path.isfile(quiet) else sys.executable, os.path.normpath(f"{HERE}/insert_coin.py")]
+        quiet = os.path.join(os.path.dirname(sys.executable), "pythonw.exe")     # -s -X utf8: as the Start menu's
+        return [quiet if os.path.isfile(quiet) else sys.executable, "-s", "-X", "utf8",
+                os.path.normpath(f"{HERE}/insert_coin.py")]
     installed = f"{HOME}/.local/share/insert-coin/insert-coin"
     if os.path.isfile(installed): return [installed]
     return [sys.executable, f"{HERE}/insert_coin.py"]
@@ -147,6 +154,12 @@ def ours_or_stale(path, kind):
 def integrate():
     """AppImage only: the app-menu entry, icon and `insert-coin` command, pointing at this AppImage.
     Returns what changed (for the log)."""
+    if installed_copy():
+        want = subprocess.list2cmdline(launcher())
+        if run_value() and run_value() != want:
+            try: set_autostart(True); return ["start on login (moved)"]
+            except OSError: pass
+        return []
     me = appimage()
     if not me: return []
     done = []

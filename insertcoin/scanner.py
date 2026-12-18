@@ -169,7 +169,7 @@ def read_file(path):
     if ext in (".zip", ".7z"):
         listing = sevenzip.command("l", "-slt", "-ba", path)
         if not listing: raise OSError(f"needs 7-Zip to read it ({sevenzip.HOW})")
-        out = subprocess.run(listing, capture_output=True, encoding="utf-8", timeout=120)
+        out = subprocess.run(listing, capture_output=True, encoding="utf-8", timeout=120, **sevenzip.HIDDEN)
         if out.returncode: raise OSError(f"7z could not list it (exit {out.returncode})")
         members, name = [], None
         for line in out.stdout.splitlines():
@@ -178,7 +178,8 @@ def read_file(path):
         for m in members:                                               # (rare: .nes / .smd inside a 7z)
             e = os.path.splitext(m[0])[1].lower()
             if e in NEEDS_DATA or e in SNES_EXTS:
-                data = subprocess.run(sevenzip.command("e", "-so", path, m[0]), capture_output=True, timeout=120).stdout
+                data = subprocess.run(sevenzip.command("e", "-so", path, m[0]), capture_output=True, timeout=120,
+                                      **sevenzip.HIDDEN).stdout
                 m[2] = second_checksum(e, data)
         return {"members": members}
     if ext == ".cue": return discs.read_cue(path)
