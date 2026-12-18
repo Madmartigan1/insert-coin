@@ -17,7 +17,7 @@ def files(folder, names):
     for n in names: open(f"{folder}/{n}", "wb").close()
 
 
-def a_home(test):
+def a_home(test, links=True):
     shutil.rmtree(HOME, ignore_errors=True); shutil.rmtree(f"{S.TMP}/otherdrive", ignore_errors=True)
     files(f"{HOME}/Documents/Retro/nes", [f"Star Pilot {k}.nes" for k in range(10)])
     files(f"{HOME}/Documents/Retro/arcade", [f"set{k}.zip" for k in range(60)])
@@ -29,6 +29,7 @@ def a_home(test):
     files(f"{HOME}/Games/gb", [f"Pixel {k}.gb" for k in range(6)])
     files(f"{HOME}/Games/web", ["index.html"])
     files(f"{S.TMP}/otherdrive/Arcade", [f"set{k}.zip" for k in range(55)])
+    if not links: files(f"{HOME}/Arcade", [f"set{k}.zip" for k in range(55)]); return      # the same, without links
     S.symlink(f"{S.TMP}/otherdrive/Arcade", f"{HOME}/Arcade", test)                    # a linked folder on another drive
     S.symlink(HOME, f"{HOME}/Games/loop", test)                                        # a link loop
 
@@ -53,7 +54,8 @@ class ByHand(unittest.TestCase):
         S.reset()
         disk = f"{S.TMP}/mnt-here"; os.makedirs(f"{disk}/games-disk", exist_ok=True)
         real = os.scandir
-        with mock.patch("os.scandir", lambda p: real(disk if p == "/mnt" else p)):
+        with mock.patch("os.scandir", lambda p: real(disk if p == "/mnt" else p)), \
+             mock.patch.object(setup.procs, "WINDOWS", False):
             self.assertIn(f"{disk}/games-disk", setup.drives())
 
     def test_counting_a_folder(self):
@@ -61,6 +63,51 @@ class ByHand(unittest.TestCase):
         c = f"{S.TMP}/count"
         files(c, ["a.nes", "b.zip", "notes.txt"]); files(f"{c}/sub", ["c.sfc"]); files(f"{c}/.hidden", ["d.nes"])
         self.assertEqual(setup.count_game_files(f"{S.TMP}/count"), 3)
+
+
+class OnWindows(unittest.TestCase):
+    """Windows marks hidden folders (AppData) instead of naming them with a dot; OneDrive is left out (files there may
+    be in the cloud only, and reading one downloads it); other drive letters are looked through."""
+    def test_onedrive_is_left_out(self):
+        a_home(self, links=False)
+        files(f"{HOME}/OneDrive/Retro", [f"Moon Raiders {k}.nes" for k in range(30)])
+        with mock.patch.object(setup.procs, "WINDOWS", True), mock.patch.object(setup, "HOME", HOME), \
+             mock.patch.dict(os.environ, {"OneDrive": f"{HOME}/OneDrive"}):
+            got = setup.find_game_folders(roots=[HOME])
+            self.assertNotIn("OneDrive", setup.subfolders(HOME))
+        self.assertEqual([f for f, _, _ in got], [f"{HOME}/Documents/Retro", f"{HOME}/Arcade", f"{HOME}/Music/old",
+                                                  f"{HOME}/Games/gb"])
+        with mock.patch.object(setup.procs, "WINDOWS", False):                      # Linux: an ordinary folder
+            self.assertIn(f"{HOME}/OneDrive/Retro", [f for f, _, _ in setup.find_game_folders(roots=[HOME])])
+
+    @unittest.skipUnless(setup.procs.WINDOWS, "Windows file marks")
+    def test_hidden_folders_are_left_out(self):
+        import ctypes
+        a_home(self, links=False)
+        files(f"{HOME}/AppData/Local/stuff", [f"part{k}.zip" for k in range(40)])
+        self.assertTrue(ctypes.windll.kernel32.SetFileAttributesW(f"{HOME}/AppData", 0x2))
+        self.assertNotIn(f"{HOME}/AppData/Local/stuff", [f for f, _, _ in setup.find_game_folders(roots=[HOME])])
+        self.assertNotIn("AppData", setup.subfolders(HOME))
+        self.assertEqual(setup.count_game_files(HOME), 70 + 55 + 7 + 6 + 2)      # its 40 not counted
+
+    def test_a_onedrive_folder_typed_is_refused(self):
+        od = f"{S.TMP}/od"; files(f"{od}/Retro", ["a.nes"])
+        key = os.path.normcase(os.path.abspath(od))
+        with mock.patch.object(setup, "onedrive_folders", lambda: {key}):
+            folders, problem = setup.choose_folders([("/g/a", 70, True)], f"{od}/Retro")
+            self.assertEqual((folders, problem), ([], setup.ONEDRIVE_NOTE))
+            self.assertEqual(setup.choose_folders([("/g/a", 70, True)], "1")[0], ["/g/a"])
+            msg, code = check_options(["--scan", f"{od}/Retro"])
+            self.assertEqual(code, 2); self.assertIn("OneDrive", msg)
+            self.assertIsNone(check_options(["--scan", S.TMP]))
+        self.assertFalse(setup.in_onedrive(f"{od}x"))
+
+    def test_other_drives(self):
+        kinds = {"C:\\": 3, "D:\\": 3, "E:\\": 2, "F:\\": 4, "G:\\": 5}                # 4 network, 5 CD/DVD
+        with mock.patch.object(setup.os, "listdrives", lambda: list(kinds), create=True), \
+             mock.patch.object(setup.os.path, "isdir", lambda d: True), \
+             mock.patch.dict(os.environ, {"SystemRoot": "C:\\Windows"}):
+            self.assertEqual(setup.windows_drives(kinds.get), ["D:/", "E:/"])
 
 
 class Steps(unittest.TestCase):
@@ -362,6 +409,25 @@ class PadScreens(unittest.TestCase):
         self.press("a"); self.press("up")
         self.assertEqual(app.browse_rows()[0][0], "use")
         app.browse_to("/"); self.assertNotIn(("up", None), app.browse_rows())          # nothing above the top
+
+    def test_nothing_found_with_onedrive_says_why(self):
+        app = self.app
+        with mock.patch.object(setup, "find_game_folders", return_value=[]), \
+             mock.patch.object(setup, "has_onedrive", return_value=True):
+            self.press("a")
+        self.assertEqual((app.fr["page"], app.fr["onedrive"]), ("nofolders", True))
+
+    @unittest.skipUnless(setup.procs.WINDOWS, "drive letters")
+    def test_the_browser_reaches_the_other_drives(self):
+        app = self.app; d = os.path.splitdrive(S.TMP)[0] + "/"
+        with mock.patch.object(setup, "windows_drives", lambda **k: [d, "Q:/"]):
+            self.press("a") if app.fr["page"] == "welcome" else None
+            app.open_browser(); app.browse_to(d)
+            self.press("left")                                                          # above the drive: the drives
+            self.assertEqual((app.fr["bdir"], app.browse_rows()), ("", [("dir", d), ("dir", "Q:/")]))
+            self.assertEqual(app.fr["bsel"], 0)
+            self.press("left"); self.assertEqual(app.fr["bdir"], "")                    # nothing above that
+            self.press("down", "a"); self.assertEqual(app.fr["bdir"], "Q:/")
 
     def test_the_background_run_shows_and_its_games_appear(self):
         app = self.app

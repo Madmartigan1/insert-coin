@@ -651,7 +651,11 @@ When Insert Coin starts with no games, it sets itself up, all on the controller:
 
 1. **Where are your games?** It looks through your home folder, plugged-in drives and disks mounted under
    `/mnt` (linked folders too) for game files, and lists the folders that hold them, with how many game files
-   each has. The likely ones are ticked; **A** ticks or unticks a folder, **Continue** goes on. Games somewhere
+   each has. On Windows it looks through your user folder and your other drives (D:, a USB drive…); hidden
+   folders such as AppData and your OneDrive folder are left out. Games in OneDrive aren't used at all (a
+   folder there is refused in the terminal too): files there may be in the cloud only, and reading them would
+   download them, so move your games to a folder on the computer's own disk, such as `C:\Games`. On the
+   controller's folder browser, going up from `C:\` lists your other drives. The likely ones are ticked; **A** ticks or unticks a folder, **Continue** goes on. Games somewhere
    else? **Choose another folder…** opens a folder browser on the controller: open folders with **A**, go up
    with *Up one folder* (or left), and pick the one with *Use this folder*.
 2. **Getting everything ready:** the game databases, the emulator cores and the BIOS folder (BIOS files lying

@@ -12,7 +12,7 @@ that need a test start (and the box art, if wanted) carry on in the background; 
 that has got, and the library is read again when it is done."""
 import os, threading, time, pygame
 from paths import HOME, slash
-from insertcoin import desktop, setup
+from insertcoin import desktop, procs, setup
 from insertcoin.draw import H, W, rrect, text
 from insertcoin.logs import log
 from insertcoin.ownlib import library_mark
@@ -20,7 +20,9 @@ from insertcoin.ownlib import library_mark
 ROWS = 8                                             # folders shown at once
 
 
-def short(path): return path.replace(HOME, "~", 1)
+def short(path):
+    """A folder as the player knows it: ~/Games on Linux, C:\\Users\\Ann\\Games on Windows."""
+    return path.replace("/", "\\") if procs.WINDOWS else path.replace(HOME, "~", 1)
 
 
 ART_REFRESH = 60          # seconds: during a background run with box art, pictures missing so far are looked for again
@@ -39,6 +41,7 @@ class FirstRun:
         except Exception as e: log.exception("Setup: looking for game folders"); found = []
         fr["found"], fr["pick"], fr["sel"] = found, {k for k, (_, _, likely) in enumerate(found) if likely}, 0
         fr["page"] = "folders" if found else "nofolders"
+        fr["onedrive"] = not found and setup.has_onedrive()
         log.info("Setup: %d folder%s with game files found", len(found), "" if len(found) == 1 else "s")
 
     def _count(self):
@@ -92,19 +95,23 @@ class FirstRun:
         self.browse_to(fr.get("bdir") or HOME)
 
     def browse_to(self, folder, sel_name=None):
+        """folder "" = the list of drives (Windows: above C:\\, D:\\...)."""
         fr = self.fr; folder = slash(folder)
-        fr["bdir"], fr["blist"] = folder, setup.subfolders(folder)
+        fr["bdir"], fr["blist"] = folder, setup.windows_drives(system_too=True) if folder == "" else setup.subfolders(folder)
         rows = self.browse_rows()
         fr["bsel"] = next((k for k, (kind, name) in enumerate(rows) if name == sel_name), 0)
 
     def browse_rows(self):
         """[(kind, name)]: use this folder, up one folder (not at the top), then the folders in it."""
         fr = self.fr
+        if fr["bdir"] == "": return [("dir", d) for d in fr["blist"]]
         return [("use", None)] + ([("up", None)] if fr["bdir"] != "/" else []) + [("dir", d) for d in fr["blist"]]
 
     def browse_up(self):
         fr = self.fr
-        if fr["bdir"] == "/": return
+        if fr["bdir"] in ("/", ""): return
+        if procs.WINDOWS and os.path.dirname(fr["bdir"]) == fr["bdir"]:          # a drive's top: the drives
+            self.browse_to("", sel_name=fr["bdir"]); self.sfx.play("back"); return
         self.browse_to(os.path.dirname(fr["bdir"]), sel_name=os.path.basename(fr["bdir"])); self.sfx.play("back")
 
     def _work(self):
@@ -325,6 +332,7 @@ class FirstRun:
             mid("No game files were found in your home folder or on your drives.", 380, 44, (255, 255, 255), True)
             mid("Choose the folder your games are in, or copy them into your home folder", 470)
             mid("(for example into a folder called Games) and look again.", 524)
+            if fr.get("onedrive"): mid(setup.ONEDRIVE_NOTE, 600, 26, (190, 195, 210))
             self.draw_hints([("a", "Choose a folder"), ("y", "Look again"), ("b", back)])
         elif page == "folders":
             self.draw_header("Where are your games?", "Set up: tick the folders to use")
@@ -346,7 +354,7 @@ class FirstRun:
                 text(self.screen, self.fonts(26), f"{files:,} game files", (r.right - 30, r.y + 24), ink, anchor="topright", shadow=False)
             self.draw_hints([("a", "Continue" if fr["sel"] > n else "Choose" if fr["sel"] == n else "Tick"), ("b", "Back")])
         elif page == "browse":
-            self.draw_header("Choose the folder your games are in", f"In {short(fr['bdir'])}")
+            self.draw_header("Choose the folder your games are in", f"In {short(fr['bdir'])}" if fr["bdir"] else "Drives")
             rows = self.browse_rows(); sel = fr["bsel"]; top = max(0, min(sel - ROWS // 2, len(rows) - ROWS))
             for k in range(top, min(len(rows), top + ROWS)):
                 kind, name = rows[k]; on = sel == k
@@ -358,9 +366,10 @@ class FirstRun:
                 elif kind == "up":
                     text(self.screen, self.fonts(30), "‹  Up one folder", (r.x + 40, r.y + 20), ink, shadow=False)
                 else:
-                    text(self.screen, self.fonts(30, True), name, (r.x + 40, r.y + 20), ink, maxw=r.w - 120, shadow=False)
+                    text(self.screen, self.fonts(30, True), short(name) if fr["bdir"] == "" else name, (r.x + 40, r.y + 20), ink,
+                         maxw=r.w - 120, shadow=False)
                     text(self.screen, self.fonts(30), "›", (r.right - 40, r.y + 20), ink, anchor="topright", shadow=False)
-            if len(rows) == (1 if fr["bdir"] == "/" else 2):
+            if not fr["blist"]:
                 mid("No folders in here.", 200 + len(rows) * 92 + 40, 30, (190, 195, 210))
             kind = rows[sel][0]
             self.draw_hints([("a", {"use": "Use this folder", "up": "Up", "dir": "Open"}[kind]), ("b", "Back")])

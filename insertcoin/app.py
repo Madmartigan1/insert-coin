@@ -506,6 +506,9 @@ def check_options(a):
     folders = [o for o in rest if not o.startswith("-")] if {"--scan", "--setup", "--finish-setup"} & set(rest) else []
     missing = [f for f in folders if not os.path.isdir(os.path.expanduser(f))]
     if missing: return f"insert-coin: no such folder: {missing[0]}\nTry: insert-coin --help", 2
+    from insertcoin import setup
+    cloud = [f for f in folders if setup.in_onedrive(f)]
+    if cloud: return f"insert-coin: {cloud[0]} is in OneDrive. {setup.ONEDRIVE_NOTE}", 2
     if "--autostart" in rest:                                 # its value is a word, not an option or a folder
         k = rest.index("--autostart")
         if k + 1 < len(rest) and not rest[k + 1].startswith("-"):

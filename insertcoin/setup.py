@@ -1,7 +1,8 @@
 """First-run setup (1.0 step 3): everything a new computer needs, in one go. The pad screens (firstrun.py) and
 `insert-coin --setup` in a terminal both use these functions, so they always do the same thing.
 
-1. find the folders that hold game files (the home folder, plugged-in drives and disks under /mnt), for the player
+1. find the folders that hold game files (the home folder, plugged-in drives and disks under /mnt; on Windows the
+   other drive letters), for the player
    to choose from, or let them choose one by hand;
 2. get the game databases (--databases), the emulator cores (--cores) and the BIOS folder (--bios, plus any BIOS
    files found in the chosen folders);
@@ -23,6 +24,7 @@ MIN_FILES = 5                                   # fewer game files than this in 
 SKIP = {"snap", "node_modules", "__pycache__", "site-packages", "venv", "proc", "lost+found"}
 ART_MB_PER_PICTURE = 0.13                       # thumbnails.libretro.com pictures average ~130 KB
 RESUME_TIMES = 3                                # a run cut short is carried on at most this often in a row
+HIDDEN = 0x2 | 0x4                              # Windows: FILE_ATTRIBUTE_HIDDEN | SYSTEM (AppData, for one)
 
 
 # ---------------------------------------------------------------- 1. where the games are
@@ -33,7 +35,10 @@ def game_exts():
 
 
 def drives():
-    """Plugged-in drives (/media/<user>, /run/media/<user>) and disks mounted by hand under /mnt, if readable."""
+    """Plugged-in drives (/media/<user>, /run/media/<user>) and disks mounted by hand under /mnt, if readable.
+    Windows: the other drive letters on this computer's own disks and plugged-in drives (the system drive's games are
+    in the home folder; network drives and CD/DVD drives are left out)."""
+    if procs.WINDOWS: return windows_drives()
     user = os.path.basename(HOME)
     out = []
     for base in (f"/media/{user}", f"/run/media/{user}", "/mnt"):
@@ -42,21 +47,69 @@ def drives():
     return out
 
 
+def windows_drives(kind=None, system_too=False):
+    import ctypes
+    kind = kind or ctypes.windll.kernel32.GetDriveTypeW
+    system = os.path.splitdrive(os.environ.get("SystemRoot", "C:\\Windows"))[0].upper()
+    out = []
+    for d in os.listdrives() if hasattr(os, "listdrives") else []:
+        if os.path.splitdrive(d)[0].upper() == system and not system_too: continue
+        if kind(d) in (2, 3) and os.path.isdir(d): out.append(slash(d))       # 2 removable, 3 fixed
+    return out
+
+
+def onedrive_folders():
+    """Windows: the OneDrive folders. Left out of the search: files there may live only in the cloud, and reading one
+    to tell which game it is would download it (the player's choice: games stay on the computer's own disk)."""
+    if not procs.WINDOWS: return set()
+    out = {os.environ.get(v) for v in ("OneDrive", "OneDriveConsumer", "OneDriveCommercial")}
+    try: out |= {e.path for e in os.scandir(HOME) if e.name == "OneDrive" or e.name.startswith("OneDrive - ")}
+    except OSError: pass
+    return {os.path.normcase(os.path.abspath(p)) for p in out if p}
+
+
+ONEDRIVE_NOTE = ("Games in OneDrive aren't looked at: move them to a folder outside OneDrive "
+                 "(for example C:\\Games) and look again.")
+
+
+def in_onedrive(path):
+    """Windows: is this folder in OneDrive (or OneDrive itself)?"""
+    p = os.path.normcase(os.path.abspath(os.path.expanduser(path)))
+    return any(p == o or p.startswith(o.rstrip("\\/") + os.sep) for o in onedrive_folders())
+
+
+def has_onedrive():
+    return any(os.path.isdir(o) for o in onedrive_folders())
+
+
+def left_out(parent, name, onedrive=None):
+    """A folder the search skips: hidden (a leading dot; on Windows also the hidden and system marks), tool folders,
+    and on Windows OneDrive."""
+    if name.startswith(".") or name in SKIP: return True
+    if not procs.WINDOWS: return False
+    path = os.path.join(parent, name)
+    if os.path.normcase(os.path.abspath(path)) in (onedrive_folders() if onedrive is None else onedrive): return True
+    try: return bool(os.stat(path, follow_symlinks=False).st_file_attributes & HIDDEN)
+    except (OSError, AttributeError): return False
+
+
 def subfolders(path):
     """The folders in a folder, for choosing one by hand: hidden ones left out, sorted by name."""
-    try: return sorted((e.name for e in os.scandir(path) if not e.name.startswith(".") and e.is_dir()), key=str.lower)
+    try:
+        od = onedrive_folders()
+        return sorted((e.name for e in os.scandir(path) if e.is_dir() and not left_out(path, e.name, od)), key=str.lower)
     except OSError: return []
 
 
 def count_game_files(folder, progress=None):
     """Game files in a folder and below it, by the same rules as find_game_folders."""
     roms, archives = game_exts(); exts = roms | archives
-    n = seen = 0; visited = set()
+    n = seen = 0; visited = set(); od = onedrive_folders()
     for d, dirs, files in os.walk(folder, followlinks=True):
         real = os.path.realpath(d)
         if real in visited: dirs[:] = []; continue
         visited.add(real)
-        dirs[:] = [x for x in dirs if not x.startswith(".") and x not in SKIP]
+        dirs[:] = [x for x in dirs if not left_out(d, x, od)]
         seen += 1
         if progress and seen % 500 == 0: progress(seen)
         n += sum(os.path.splitext(f)[1].lower() in exts for f in files)
@@ -70,7 +123,7 @@ def find_game_folders(roots=None, progress=None):
     few zips may be anything)."""
     roms, archives = game_exts()
     totals, direct, typed = {}, {}, {}                      # folder -> game files below it / in it / of a system's type
-    seen, visited = 0, set()
+    seen, visited, od = 0, set(), onedrive_folders()
     roots = [slash(r) for r in roots or [HOME] + drives()]
     for root in roots:
         for d, dirs, files in os.walk(root, followlinks=True):        # a linked games folder (another drive) too
@@ -78,7 +131,7 @@ def find_game_folders(roots=None, progress=None):
             real = os.path.realpath(d)
             if real in visited: dirs[:] = []; continue                 # each folder once (no link loops)
             visited.add(real)
-            dirs[:] = [x for x in dirs if not x.startswith(".") and x not in SKIP]
+            dirs[:] = [x for x in dirs if not left_out(d, x, od)]
             seen += 1
             if progress and seen % 500 == 0: progress(seen)
             n = t = 0
@@ -406,6 +459,8 @@ def choose_folders(found, answer):
     ones marked likely). Returns (folders, problem)."""
     words = answer.split() if answer.strip() else []
     if not words: return [f for f, _, likely in found if likely], None
+    typed = [answer.strip()] if os.path.isdir(os.path.expanduser(answer.strip())) else words
+    if any(in_onedrive(w) for w in typed if not w.isdigit()): return [], ONEDRIVE_NOTE
     if os.path.isdir(os.path.expanduser(answer.strip())): return [slash(os.path.abspath(os.path.expanduser(answer.strip())))], None
     out = []
     for w in words:
@@ -428,8 +483,14 @@ def terminal(folders, ask=input, interactive=None):
         found = find_game_folders(progress=lambda n: line.show(f"  {n:,} folders..."))
         line.clear()
         if not found:
-            print("No game files were found. Put your games in a folder (for example ~/Games) and run\n"
-                  "  insert-coin --setup ~/Games"); return 2
+            if procs.WINDOWS:
+                print("No game files were found. Put your games in a folder (for example C:\\Games) and run\n"
+                      "  insert-coin --setup C:\\Games")
+                if has_onedrive(): print(ONEDRIVE_NOTE)
+            else:
+                print("No game files were found. Put your games in a folder (for example ~/Games) and run\n"
+                      "  insert-coin --setup ~/Games")
+            return 2
         for k, (f, n, likely) in enumerate(found, 1):
             print(f"  {'*' if likely else ' '} {k}. {f.replace(HOME, '~', 1)}  ({n:,} game files)")
         while True:
