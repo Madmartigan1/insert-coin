@@ -7,6 +7,10 @@ Each version is also a [GitHub Release](https://github.com/Madmartigan1/insert-c
 
 ## [Unreleased]
 
+## [1.2.0-rc.1] — 2026-12-18 (release candidate)
+
+Insert Coin for Windows, to try before 1.2.0: the same player, installed with one file.
+
 ### Added
 - **Insert Coin for Windows** (10 and 11, 64-bit): `Insert-Coin-<version>-Setup.exe` installs it for your user
   only (no administrator needed), with a Start menu entry and the `insert-coin` command for new terminals. It
