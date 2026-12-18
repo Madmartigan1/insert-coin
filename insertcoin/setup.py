@@ -317,14 +317,18 @@ def ask_art(ask=input):
     except Exception as e:
         print(f"Box art: couldn't reach the art server ({e}). Try again later: insert-coin --art"); return
     if not pics: print("Every game that has box art on the server already has it."); return
-    if ask(f"Download box art: {amount(pics, mb)}? [y/N] ").strip().lower() in ("y", "yes"): get_art()
+    try: yes = ask(f"Download box art: {amount(pics, mb)}? [y/N] ").strip().lower() in ("y", "yes")
+    except EOFError: yes = False; print("\nNothing downloaded (no answer). Run insert-coin --art in a terminal to choose.")
+    if yes: get_art()
 
 
 def ask_autostart(ask=input):
     """In the terminal: start Insert Coin when you log in? (asked only while it's off)"""
     from insertcoin import desktop
-    if desktop.autostart_on(): return
-    if ask("\nStart Insert Coin when you log in (like a console)? [y/N] ").strip().lower() in ("y", "yes"):
+    if desktop.autostart_on() or desktop.switched_off_in_windows(): return    # on, or switched off in Windows itself
+    try: yes = ask("\nStart Insert Coin when you log in (like a console)? [y/N] ").strip().lower() in ("y", "yes")
+    except EOFError: yes = False; print()
+    if yes:
         try: desktop.set_autostart(True); print("It will. Change it with: insert-coin --autostart off")
         except OSError as e: print(f"Couldn't switch it on: {e}")
     else: print("Not switched on. Change it any time with: insert-coin --autostart on")
@@ -494,8 +498,9 @@ def terminal(folders, ask=input, interactive=None):
         for k, (f, n, likely) in enumerate(found, 1):
             print(f"  {'*' if likely else ' '} {k}. {f.replace(HOME, '~', 1)}  ({n:,} game files)")
         while True:
-            answer = ask("\nWhich folders hold your games? Numbers (e.g. 1 3) or a folder; Enter for the ones marked *: ") \
-                if interactive else ""
+            try: answer = ask("\nWhich folders hold your games? Numbers (e.g. 1 3) or a folder; Enter for the ones "
+                              "marked *: ") if interactive else ""
+            except EOFError: print("\nNothing chosen."); return 2
             folders, problem = choose_folders(found, answer)
             if problem: print(problem); continue
             if folders: break

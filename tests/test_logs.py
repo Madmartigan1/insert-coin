@@ -40,8 +40,23 @@ class ShowTheLog(unittest.TestCase):
         self.assertIn("line 99", text); self.assertIn("line 70", text); self.assertNotIn("line 69", text)
         self.assertIn("engine-last.log", text); self.assertIn("the core stopped", text)
         self.assertNotIn("an older game", text); self.assertNotIn("[INFO] Core", text)
-        self.assertIn(logs.tilde(LOGDIR) + "/insert-coin.log", text); self.assertTrue(logs.tilde(LOGDIR).startswith("~/"))
+        self.assertIn(logs.tilde(LOGDIR + "/insert-coin.log"), text)
+        self.assertTrue(logs.tilde(LOGDIR).startswith("%LOCALAPPDATA%\\" if sys.platform == "win32" else "~/"))
         self.assertIn("rather not share", text); self.assertIn("help fix it", text)
+
+    def test_paths_as_people_type_them(self):
+        import paths
+        if sys.platform == "win32":
+            self.assertEqual(logs.tilde(f"{paths.LOCAL}/Insert Coin/logs"), "%LOCALAPPDATA%\\Insert Coin\\logs")
+            self.assertEqual(logs.tilde(f"{paths.ROAMING}/Insert Coin"), "%APPDATA%\\Insert Coin")
+            self.assertEqual(logs.tilde(f"{paths.HOME}/b.zip"), "%USERPROFILE%\\b.zip")
+            self.assertEqual(logs.tilde("D:/Games/b.zip"), "D:\\Games\\b.zip")
+            with mock.patch.dict(os.environ, {"BACKUPS": "D:\\Saved"}):
+                self.assertEqual(logs.typed_path("%BACKUPS%\\b.zip"), "D:\\Saved\\b.zip")   # PowerShell passes it as is
+        else:
+            self.assertEqual(logs.tilde(f"{paths.HOME}/.local/state/insert-coin"), "~/.local/state/insert-coin")
+            self.assertEqual(logs.tilde("/mnt/b.zip"), "/mnt/b.zip")
+            self.assertEqual(logs.typed_path("$HOME/b.zip"), "$HOME/b.zip")                  # the shell's job there
 
     def test_a_clean_last_game(self):
         put("insert-coin.log", ["started"]); put("engine-last.log", ["[INFO] fine"])
@@ -61,7 +76,7 @@ class ShowTheLog(unittest.TestCase):
     def test_help_says_where_the_log_is(self):
         text, _ = check_options(["--help"])
         self.assertIn("--log", text)
-        self.assertIn(f"Logs: {logs.tilde(LOGDIR)}/insert-coin.log", text)
+        self.assertIn(f"Logs: {logs.tilde(LOGDIR + '/insert-coin.log')}", text)
 
 
 class TheCrashNote(unittest.TestCase):

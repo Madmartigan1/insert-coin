@@ -215,7 +215,8 @@ class FirstRun:
     def after_art(self):
         """The start-on-login question comes once, on the first setup (not from the menu), while it's off."""
         fr = self.fr
-        ask = not fr["from_menu"] and not fr.get("asked_login") and not desktop.autostart_on()
+        ask = (not fr["from_menu"] and not fr.get("asked_login") and not desktop.autostart_on()
+               and not desktop.switched_off_in_windows())                  # switched off in Windows: the player's choice
         return "login" if ask else "done"
 
     def leave_firstrun(self):

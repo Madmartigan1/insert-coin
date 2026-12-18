@@ -453,7 +453,7 @@ class App(Pads, Launcher, Screens, FirstRun, PadScreen, PairScreen):
         pygame.quit()
 
 
-USAGE = """Insert Coin {version} - a console-style game player for Linux, made for the controller.
+USAGE = """Insert Coin {version} - a console-style game player for {system}, made for the controller.
 
 Usage: insert-coin [option]
 
@@ -487,20 +487,45 @@ Options:
   --version, -V          show which version of Insert Coin this is
   --help, -h             show this help
 
-Logs: {logdir}/insert-coin.log, and engine-last.log / retroarch-last.log
+Logs: {logdir}{sep}insert-coin.log, and engine-last.log / retroarch-last.log
       beside it for the last game played
 
 More: https://github.com/Madmartigan1/insert-coin#usage"""
+# Options that only mean something on Linux, and what they say on Windows (where they change nothing).
+LINUX_ONLY = {
+    "--allow-ps3-controllers": "changes a Linux Bluetooth setting. On Windows, pair controllers in Settings > "
+                               "Bluetooth & devices.",
+    "--controller-timeout": "is for Linux: on Windows, Insert Coin can't switch a wireless controller off.",
+    "--copy-art": "copies RetroArch's box art on Linux. On Windows, insert-coin --art downloads the box art.",
+}
+
+
+def usage():
+    """The --help text for this system: on Windows without the Linux-only options (each option's row runs on to its
+    indented continuation lines)."""
+    from insertcoin.logs import tilde; from paths import LOGDIR
+    text = USAGE.format(version=__version__, system="Windows" if procs.WINDOWS else "Linux",
+                        logdir=tilde(LOGDIR), sep="\\" if procs.WINDOWS else "/")
+    if not procs.WINDOWS: return text
+    out, skip = [], False
+    for line in text.split("\n"):
+        if line.startswith("  -"): skip = line.split()[0] in LINUX_ONLY
+        elif not line.startswith("    "): skip = False
+        if not skip: out.append(line)
+    return "\n".join(out)
+
+
 OPTIONS = {"--windowed", "--setup", "--finish-setup", "--scan", "--add", "--retry", "--cores", "--databases", "--bios", "--autostart", "--art", "--copy-art", "--shot", "--log", "--backup", "--restore", "--allow-ps3-controllers", "--controller-timeout", "--options", "--game", "--version", "-V", "--help", "-h"}
 
 
 def check_options(a):
     """None if the options are fine to run, else what to print and the exit code. An unknown option never opens
     the full-screen app: it may have been a mistyped command."""
-    if "--help" in a or "-h" in a:
-        from insertcoin.logs import tilde; from paths import LOGDIR
-        return USAGE.format(version=__version__, logdir=tilde(LOGDIR)), 0
+    if "--help" in a or "-h" in a: return usage(), 0
     if "--version" in a or "-V" in a: return f"Insert Coin {__version__}", 0
+    if procs.WINDOWS:
+        for o in a:
+            if o in LINUX_ONLY: return f"insert-coin: {o} {LINUX_ONLY[o]}", 2
     rest = a[:a.index("--shot")] + a[a.index("--shot") + 2:] if "--shot" in a else a
     if "--shot" in a and len(a) <= a.index("--shot") + 1: return "insert-coin: --shot needs a folder\nTry: insert-coin --help", 2
     folders = [o for o in rest if not o.startswith("-")] if {"--scan", "--setup", "--finish-setup"} & set(rest) else []

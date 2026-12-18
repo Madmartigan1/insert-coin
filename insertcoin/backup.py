@@ -12,6 +12,7 @@ import hashlib, json, os, shutil, sys, time, zipfile
 
 import paths
 from insertcoin import __version__, procs
+from insertcoin.logs import tilde, typed_path
 
 VERSION = 1
 MANIFEST = "backup.json"
@@ -69,8 +70,8 @@ def size_text(n):
 
 def make(target=None, out=sys.stdout):
     """Writes the backup. Returns the exit code."""
-    if target and os.path.isdir(os.path.expanduser(target)): target = default_name(os.path.expanduser(target))
-    target = os.path.abspath(os.path.expanduser(target)) if target else default_name()
+    if target and os.path.isdir(typed_path(target)): target = default_name(typed_path(target))
+    target = os.path.abspath(typed_path(target)) if target else default_name()
     if not target.endswith(".zip"): target += ".zip"
     todo = files()
     if not todo:
@@ -101,11 +102,10 @@ def make(target=None, out=sys.stdout):
     kinds = sorted({arc.split("/")[0].removesuffix(".json") for arc in listing})
     print(f"Done: {tilde(target)} ({size_text(os.path.getsize(target))}).\n"
           f"In it: {', '.join(kinds)}. Every file was read back and checked.\n"
-          f"Put it back with: insert-coin --restore {tilde(target)}", file=out)
+          f"Put it back with: insert-coin --restore {shown(target)}", file=out)
     return 0
 
 
-def tilde(p): return p.replace(paths.HOME, "~", 1) if p.startswith(paths.HOME + "/") else p
 
 
 def check(zpath):
@@ -148,9 +148,15 @@ def running_elsewhere():
     return False
 
 
+def shown(path):
+    """A path to type after an option: on Windows in quotes (a user name may hold a space; cmd still fills in
+    %USERPROFILE% inside them, and Insert Coin does it in PowerShell)."""
+    return f'"{tilde(path)}"' if procs.WINDOWS else tilde(path)
+
+
 def restore(zpath, out=sys.stdout, ask=input):
     """Puts a backup back. Returns the exit code."""
-    zpath = os.path.abspath(os.path.expanduser(zpath))
+    zpath = os.path.abspath(typed_path(zpath))
     if not os.path.isfile(zpath): print(f"No such file: {zpath}", file=out); return 2
     if running_elsewhere():
         print("Close Insert Coin first (and wait for a setup that's still going): it would write its own settings "

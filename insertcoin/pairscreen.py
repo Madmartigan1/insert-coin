@@ -2,7 +2,7 @@
 
 Pages: choose (PS3 with a cable / another wireless pad) -> ps3_plug -> ps3_press -> done, or search -> pairing -> done;
 blocked (a PS3 clone BlueZ won't let in: the one-time fix), fail, nobluez, off. B leaves from any page."""
-import time, pygame
+import sys, time, pygame
 from insertcoin import pairing
 from insertcoin.draw import H, W, rrect, text
 from insertcoin.logs import log
@@ -68,7 +68,7 @@ class PairScreen:
                 addr, name = found[min(p["sel"], len(found) - 1)]
                 p["before"] = self.pads_now(); p["s"].pair(addr); self.sfx.play("select")
                 self.pair_page("pairing", name=name or addr, addr=addr); log.info("Pairing: %s", name or "a controller")
-        elif page in ("fail", "nobluez", "off") and act in ("a", "start"):
+        elif page in ("fail", "nobluez", "off") and act in ("a", "start") and not (page == "nobluez" and sys.platform == "win32"):
             self.close_pairing(back=False); self.open_pairing()
         elif page in ("done", "blocked") and act in ("a", "start"):
             self.close_pairing()
@@ -201,9 +201,13 @@ class PairScreen:
                    "and pair the controller again here."], y + 120, 26, (200, 205, 220))
             hints = [("a", "OK")]
         elif page == "nobluez":
-            lines(["Bluetooth pairing needs BlueZ's bluetoothctl, which isn't installed.",
-                   "Install the 'bluez' package, or pair the controller in your system's Bluetooth settings."], 330, 30)
-            hints = [("a", "Try again"), ("b", "Back")]
+            if sys.platform == "win32":                     # Windows pairs controllers itself
+                lines(["On Windows, pair the controller in Windows itself:",
+                       "Settings > Bluetooth & devices > Add device. It then shows up here."], 330, 30)
+            else:
+                lines(["Bluetooth pairing needs BlueZ's bluetoothctl, which isn't installed.",
+                       "Install the 'bluez' package, or pair the controller in your system's Bluetooth settings."], 330, 30)
+            hints = [("b", "Back")] if sys.platform == "win32" else [("a", "Try again"), ("b", "Back")]
         elif page == "off":
             lines(["Bluetooth is switched off.", "Switch it on in your system settings, then try again."], 330, 30)
             hints = [("a", "Try again"), ("b", "Back")]

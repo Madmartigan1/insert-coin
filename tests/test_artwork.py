@@ -138,8 +138,10 @@ class EveryGame(unittest.TestCase):
 
 class Options(unittest.TestCase):
     def test_copy_art_is_an_option(self):
-        self.assertIsNone(check_options(["--copy-art"]))
-        self.assertIn("--copy-art", check_options(["--help"])[0])
+        from unittest import mock
+        with mock.patch("insertcoin.procs.WINDOWS", False):                         # Linux: Windows says it's Linux only (test_options)
+            self.assertIsNone(check_options(["--copy-art"]))
+            self.assertIn("--copy-art", check_options(["--help"])[0])
 
 
 if __name__ == "__main__":

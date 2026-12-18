@@ -104,9 +104,10 @@ class Command(unittest.TestCase):
 
     def test_on_the_command_line(self):
         from insertcoin.app import check_options
-        self.assertIsNone(check_options(["--controller-timeout"]))
-        self.assertIsNone(check_options(["--controller-timeout", "15"]))
-        self.assertIsNone(check_options(["--controller-timeout", "off"]))
+        with mock.patch("insertcoin.procs.WINDOWS", False):                         # Linux: Windows says it's Linux only (test_options)
+            self.assertIsNone(check_options(["--controller-timeout"]))
+            self.assertIsNone(check_options(["--controller-timeout", "15"]))
+            self.assertIsNone(check_options(["--controller-timeout", "off"]))
 
 
 class InAGame(unittest.TestCase):

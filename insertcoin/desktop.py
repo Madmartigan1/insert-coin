@@ -4,12 +4,22 @@ Start on login is a .desktop file in ~/.config/autostart (the freedesktop.org au
 desktop follows). It is only ever switched on when the player says so: the setup asks once, and
 `insert-coin --autostart on|off` changes it.
 
+On Windows it is an "Insert Coin" value in the registry's Run key (HKEY_CURRENT_USER, so only for this user), which
+Windows lists in Settings > Apps > Startup. A player can switch it off there (or in Task Manager); Windows records that
+in StartupApproved, which Insert Coin reads but never changes: that choice stays the player's, made in Windows.
+
 When Insert Coin runs as an AppImage ($APPIMAGE is the AppImage's own path, set by its runtime), integrate() adds
 it to the app menu and puts `insert-coin` in ~/.local/bin, pointing at the AppImage; if the AppImage is moved, the
 next start points them at the new place. Entries that something else made (another way of installing it) are left
 alone."""
-import os, shutil, sys
+import os, shutil, subprocess, sys
 from paths import HERE, HOME
+
+WINDOWS = sys.platform == "win32"
+REGISTRY = os.environ.get("INSERT_COIN_REGISTRY") or "Software\\Microsoft\\Windows\\CurrentVersion"   # tests: their own
+RUN_KEY = f"{REGISTRY}\\Run"                                       # Windows: programs started at sign-in
+APPROVED_KEY = f"{REGISTRY}\\Explorer\\StartupApproved\\Run"       # ...and the on/off switches of Startup apps
+RUN_NAME = "Insert Coin"
 
 APPLICATIONS = f"{HOME}/.local/share/applications"
 AUTOSTART = f"{os.environ.get('XDG_CONFIG_HOME') or HOME + '/.config'}/autostart/insert-coin.desktop"
@@ -29,6 +39,9 @@ def appimage():
 def launcher():
     """The command that starts Insert Coin: the AppImage, the installed launcher, or this Python and script."""
     if appimage(): return [appimage()]
+    if WINDOWS:                                    # pythonw: no console window (Insert Coin draws its own screen)
+        quiet = os.path.join(os.path.dirname(sys.executable), "pythonw.exe")
+        return [quiet if os.path.isfile(quiet) else sys.executable, os.path.normpath(f"{HERE}/insert_coin.py")]
     installed = f"{HOME}/.local/share/insert-coin/insert-coin"
     if os.path.isfile(installed): return [installed]
     return [sys.executable, f"{HERE}/insert_coin.py"]
@@ -63,7 +76,28 @@ def read(path):
 
 
 # ---------------------------------------------------------------- start on login
+def run_value():
+    """Windows: the command in the Run key's "Insert Coin" value, or ""."""
+    import winreg
+    try:
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, RUN_KEY) as k: v = winreg.QueryValueEx(k, RUN_NAME)[0]
+    except OSError: return ""
+    return v if isinstance(v, str) else ""
+
+
+def switched_off_in_windows():
+    """Has the player switched Insert Coin off in Windows' Startup apps? StartupApproved holds 12 bytes per program:
+    the first is 2 when it is on, 3 when switched off (the rest says when). Never True on Linux."""
+    if not WINDOWS: return False
+    import winreg
+    try:
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, APPROVED_KEY) as k: v = winreg.QueryValueEx(k, RUN_NAME)[0]
+    except OSError: return False
+    return isinstance(v, bytes) and len(v) > 0 and v[0] & 1 == 1
+
+
 def autostart_on():
+    if WINDOWS: return bool(run_value()) and not switched_off_in_windows()
     text = read(AUTOSTART)
     if not text: return False
     low = text.lower().replace(" ", "")
@@ -72,16 +106,30 @@ def autostart_on():
 
 def set_autostart(on):
     """Switch start on login on (a fresh autostart entry for this launcher) or off (the entry removed)."""
+    if WINDOWS:
+        import winreg
+        if on:
+            with winreg.CreateKey(winreg.HKEY_CURRENT_USER, RUN_KEY) as k:
+                winreg.SetValueEx(k, RUN_NAME, 0, winreg.REG_SZ, subprocess.list2cmdline(launcher()))
+        elif run_value():
+            with winreg.OpenKey(winreg.HKEY_CURRENT_USER, RUN_KEY, 0, winreg.KEY_SET_VALUE) as k:
+                winreg.DeleteValue(k, RUN_NAME)
+        return
     if on: write(AUTOSTART, entry(["X-GNOME-Autostart-enabled=true", "X-GNOME-Autostart-Delay=3"]))
     elif os.path.exists(AUTOSTART): os.remove(AUTOSTART)
 
 
 def autostart_command(arg):
     """insert-coin --autostart on|off. Returns (message, exit code)."""
+    windows_off = ("it's switched off in Windows' Startup apps. Switch it on there: Settings > Apps > Startup")
     if arg not in ("on", "off"):
+        if WINDOWS and run_value() and switched_off_in_windows():
+            return f"Start on login is off: {windows_off}.", 0
         return f"Start on login is {'on' if autostart_on() else 'off'}. Change it with: insert-coin --autostart on|off", 0
     try: set_autostart(arg == "on")
     except OSError as e: return f"insert-coin: couldn't change start on login: {e}", 1
+    if arg == "on" and switched_off_in_windows():          # the player's own choice in Windows: theirs to change
+        return f"Insert Coin is set to start when you log in, but {windows_off}.", 0
     return ("Insert Coin now starts when you log in." if arg == "on" else
             "Insert Coin no longer starts when you log in."), 0
 

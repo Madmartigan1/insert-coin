@@ -586,17 +586,17 @@ Start **Insert Coin** from your applications menu, or run:
 | `--log` | Show the end of Insert Coin's log and the errors of the last game played, for example to paste into a bug report. It only reads the logs |
 | `--options [CORE] [KEY=VALUE...] [--game NAME]` | The emulators' own settings, for experienced players: list them, or change them for every game of an emulator or one game; see [Emulator settings](#emulator-settings---options) |
 | `--bios` | Check the BIOS files the built-in player's cores can use, and give Insert Coin its own BIOS folder (a copy of RetroArch's); see below |
-| `--autostart on`, `off` | Start Insert Coin when you log in, or not (on its own: says which it is). The setup asks once; off unless you say yes |
+| `--autostart on`, `off` | Start Insert Coin when you log in, or not (on its own: says which it is). The setup asks once; off unless you say yes. On Windows it is listed in Settings > Apps > Startup; if you switch it off there, Insert Coin leaves that choice alone and says so |
 | `--art` | Download the box art your games are missing: says how much first and asks (the B menu's *Download box art* in the terminal) |
-| `--copy-art` | Copy RetroArch's box art into Insert Coin's own art folder and check every picture and every game; see [Copying RetroArch's art](#copying-retroarchs-art---copy-art) |
+| `--copy-art` | Linux only. Copy RetroArch's box art into Insert Coin's own art folder and check every picture and every game; see [Copying RetroArch's art](#copying-retroarchs-art---copy-art) |
 | `--cores` | Copy the built-in player's emulator cores into Insert Coin's own folder (downloading any RetroArch doesn't have); see below |
 | `--databases` | Download the game databases (which game a file is, its year and publisher) into Insert Coin's own folder; see [Insert Coin's own game databases](#insert-coins-own-game-databases) |
 | `--scan [FOLDER]` | Look through your game folders (or the folders named) and report the games that aren't in your library yet, system by system — **changes nothing** (see below) |
 | `--scan --add [FOLDER]` | The same, then test-start each game found and add the ones that start to Insert Coin's own library (see below). Without RetroArch, this is how a library is made: `insert-coin --scan --add ~/Games` |
 | `--scan --add --retry` | The same, and give the games left out for a black screen up to 6 more starts each |
 | `--version`, `-V` | Show which version of Insert Coin this is, for example `Insert Coin 1.0.3` |
-| `--allow-ps3-controllers` | Let PS3-style Bluetooth controllers connect: explains and asks first, keeps a backup, then adds `ClassicBondedOnly=false` to `/etc/bluetooth/input.conf` with sudo. Restart the computer afterwards (see [Controllers](#controllers)) |
-| `--controller-timeout [MINUTES\|off]` | Switch a wireless controller off after this many minutes without use (10 unless changed; `off` = never). Without a value it says the time (see [Controllers](#controllers)) |
+| `--allow-ps3-controllers` | Linux only (on Windows, pair controllers in Settings > Bluetooth & devices). Let PS3-style Bluetooth controllers connect: explains and asks first, keeps a backup, then adds `ClassicBondedOnly=false` to `/etc/bluetooth/input.conf` with sudo. Restart the computer afterwards (see [Controllers](#controllers)) |
+| `--controller-timeout [MINUTES\|off]` | Linux only. Switch a wireless controller off after this many minutes without use (10 unless changed; `off` = never). Without a value it says the time (see [Controllers](#controllers)) |
 | `--help`, `-h` | List these options. An option Insert Coin doesn't know is refused with a message; it never opens the app |
 
 ### Adding new games

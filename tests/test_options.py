@@ -8,7 +8,7 @@ from unittest import mock
 
 class Options(unittest.TestCase):
     def test_no_options_open_the_app(self):
-        self.assertIsNone(check_options(["--allow-ps3-controllers"]))
+        with mock.patch("insertcoin.procs.WINDOWS", False): self.assertIsNone(check_options(["--allow-ps3-controllers"]))
         for a in ([], ["--windowed"], ["--scan"], ["--scan", "--add"], ["--scan", "--add", "--retry"],
                   ["--cores"], ["--databases"], ["--bios"], ["--shot", "out"], ["--shot", "out", "--windowed"]):
             self.assertIsNone(check_options(a), a)
@@ -50,6 +50,38 @@ class Options(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class LinuxOnly(unittest.TestCase):
+    """On Windows the Linux-only options say so and change nothing; --help names the system and leaves them out."""
+    LINUX = ("--allow-ps3-controllers", "--controller-timeout", "--copy-art")
+
+    def test_on_windows_they_say_so(self):
+        with mock.patch("insertcoin.procs.WINDOWS", True):
+            for o in self.LINUX:
+                msg, code = check_options([o] + (["5"] if o == "--controller-timeout" else []))
+                self.assertEqual(code, 2, o); self.assertIn(o, msg); self.assertIn("Linux", msg)
+            self.assertIsNone(check_options(["--autostart", "on"]))                  # works on Windows
+            text = check_options(["--help"])[0]
+        self.assertIn("game player for Windows", text)
+        for o in self.LINUX: self.assertNotIn(o, text)
+        self.assertNotIn("without a value: say what it is", text)                      # a continuation line went too
+        self.assertIn("--autostart", text); self.assertIn("--options", text); self.assertIn("--version", text)
+
+    def test_on_linux_nothing_changes(self):
+        with mock.patch("insertcoin.procs.WINDOWS", False):
+            for o in self.LINUX: self.assertIsNone(check_options([o]), o)
+            text = check_options(["--help"])[0]
+        self.assertIn("game player for Linux", text)
+        for o in self.LINUX: self.assertIn(o, text)
+
+    def test_main_stops_before_running_them(self):
+        import io
+        from contextlib import redirect_stderr
+        with mock.patch("insertcoin.procs.WINDOWS", True), mock.patch("insertcoin.pairing.allow_ps3") as allow, \
+             mock.patch("sys.argv", ["insert-coin", "--allow-ps3-controllers"]), redirect_stderr(io.StringIO()):
+            with self.assertRaises(SystemExit) as e: main()
+        self.assertEqual(e.exception.code, 2); allow.assert_not_called()
 
 
 class ProgressLine(unittest.TestCase):

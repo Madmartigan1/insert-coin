@@ -18,8 +18,25 @@ def start_log():
 
 
 def tilde(path):
-    """A path as people type it: ~/... for the home folder."""
+    """A path as people type it: ~/... for the home folder. On Windows %LOCALAPPDATA%\\..., %APPDATA%\\... or
+    %USERPROFILE%\\... with backslashes (cmd expands these, and Insert Coin's own options do in PowerShell too);
+    the user's name stays out of what they copy into a bug report."""
+    import sys
+    if sys.platform == "win32":
+        import paths
+        p = path.replace("\\", "/")
+        for root, word in ((paths.LOCAL, "%LOCALAPPDATA%"), (paths.ROAMING, "%APPDATA%"), (HOME, "%USERPROFILE%")):
+            if p.lower() == root.lower() or p.lower().startswith(root.lower() + "/"):
+                p = word + p[len(root):]; break
+        return p.replace("/", "\\")
     return "~" + path[len(HOME):] if path == HOME or path.startswith(HOME + "/") else path
+
+
+def typed_path(path):
+    """A path the player typed: ~ expanded, and on Windows %VARIABLES% too (PowerShell passes them on as they are)."""
+    import sys
+    path = os.path.expanduser(path)
+    return os.path.expandvars(path) if sys.platform == "win32" else path
 
 
 def last_lines(path, n):

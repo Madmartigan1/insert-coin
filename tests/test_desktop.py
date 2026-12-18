@@ -11,7 +11,10 @@ def touch(path):
 
 
 class StartOnLogin(unittest.TestCase):
-    def setUp(self): S.reset()
+    """The Linux route (an autostart .desktop file), tried on every system."""
+    def setUp(self):
+        S.reset()
+        p = mock.patch.object(desktop, "WINDOWS", False); p.start(); self.addCleanup(p.stop)
 
     def test_on_and_off(self):
         self.assertFalse(desktop.autostart_on())
@@ -39,6 +42,70 @@ class StartOnLogin(unittest.TestCase):
         self.assertEqual(desktop.quote("/home/me/My Games/Insert Coin.AppImage"), '"/home/me/My Games/Insert Coin.AppImage"')
         self.assertEqual(desktop.quote("/opt/insert-coin"), "/opt/insert-coin")
         self.assertEqual(desktop.quote('/a "b"'), '"/a \\"b\\""')
+
+
+@unittest.skipUnless(sys.platform == "win32", "Windows' registry")
+class StartOnLoginOnWindows(unittest.TestCase):
+    """The Run key's "Insert Coin" value (in the tests' own key: support.py), and the player's switch in Windows'
+    Startup apps, which Insert Coin reads but never changes."""
+    def setUp(self):
+        import winreg
+        self.winreg = winreg
+        desktop.set_autostart(False); self.approve(None)
+
+    tearDown = setUp
+
+    def approve(self, first_byte):
+        """What Windows writes when the player switches it in Startup apps (None: never touched)."""
+        w = self.winreg
+        if first_byte is None:
+            try:
+                with w.OpenKey(w.HKEY_CURRENT_USER, desktop.APPROVED_KEY, 0, w.KEY_SET_VALUE) as k: w.DeleteValue(k, "Insert Coin")
+            except OSError: pass
+            return
+        with w.CreateKey(w.HKEY_CURRENT_USER, desktop.APPROVED_KEY) as k:
+            w.SetValueEx(k, "Insert Coin", 0, w.REG_BINARY, bytes([first_byte, 0, 0, 0]) + bytes(range(8)))
+
+    def approved(self):
+        w = self.winreg
+        try:
+            with w.OpenKey(w.HKEY_CURRENT_USER, desktop.APPROVED_KEY) as k: return w.QueryValueEx(k, "Insert Coin")[0]
+        except OSError: return None
+
+    def test_on_and_off(self):
+        self.assertFalse(desktop.autostart_on())
+        self.assertEqual(desktop.autostart_command("on")[1], 0)
+        self.assertTrue(desktop.autostart_on())
+        cmd = desktop.run_value()
+        self.assertIn("pythonw.exe", cmd.lower()); self.assertIn("insert_coin.py", cmd)     # no console window
+        self.assertFalse(os.path.exists(desktop.AUTOSTART))                                 # no Linux file
+        self.assertIn("is on", desktop.autostart_command(None)[0])
+        desktop.autostart_command("off")
+        self.assertEqual(desktop.run_value(), ""); self.assertIn("is off", desktop.autostart_command(None)[0])
+
+    def test_switched_off_in_windows_is_the_players_choice(self):
+        desktop.set_autostart(True); self.approve(2)                    # on in Startup apps
+        self.assertTrue(desktop.autostart_on())
+        self.approve(3); before = self.approved()                       # switched off there
+        self.assertFalse(desktop.autostart_on())
+        self.assertIn("Settings > Apps > Startup", desktop.autostart_command(None)[0])
+        msg, code = desktop.autostart_command("on")
+        self.assertEqual(code, 0); self.assertIn("Settings > Apps > Startup", msg)
+        self.assertEqual(self.approved(), before)                       # Windows' record never changed
+        desktop.autostart_command("off")
+        self.assertEqual(desktop.run_value(), ""); self.assertEqual(self.approved(), before)
+
+    def test_the_setup_doesnt_ask_again(self):
+        desktop.set_autostart(True); self.approve(3)
+        asked = []
+        setup.ask_autostart(lambda q: asked.append(q) or "y")
+        self.assertEqual(asked, [])
+        from types import SimpleNamespace
+        from insertcoin.firstrun import FirstRun
+        first = SimpleNamespace(fr={"from_menu": False})                # the pad setup's question: not asked either
+        self.assertEqual(FirstRun.after_art(first), "done")
+        self.approve(2); desktop.set_autostart(False)
+        self.assertEqual(FirstRun.after_art(first), "login")
 
 
 @unittest.skipUnless(sys.platform.startswith("linux"), "the AppImage and its menu entry are Linux only")

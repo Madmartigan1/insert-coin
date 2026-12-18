@@ -126,6 +126,19 @@ class BackUp(unittest.TestCase):
         self.assertIsNone(check_options(["--restore", "b.zip"]))
         self.assertEqual(check_options(["--restore"])[1], 2)
 
+    def test_the_restore_command_it_prints_works(self):
+        """The 'Put it back with' line: on Windows the path is quoted and written %USERPROFILE%\\..., which cmd fills
+        in and PowerShell passes on as it is (then Insert Coin fills it in)."""
+        from insertcoin.logs import typed_path
+        target = f"{paths.HOME}/insert-coin-backup-2026-01-01.zip"
+        shown = backup.shown(target)
+        if os.name == "nt":
+            self.assertEqual(shown, '"%USERPROFILE%\\insert-coin-backup-2026-01-01.zip"')
+            typed = shown.strip('"')                                    # PowerShell's and cmd's quotes go
+            self.assertEqual(os.path.normcase(os.path.abspath(typed_path(typed))), os.path.normcase(os.path.abspath(target)))
+        else:
+            self.assertEqual(shown, "~/insert-coin-backup-2026-01-01.zip")
+
 
 if __name__ == "__main__":
     unittest.main()

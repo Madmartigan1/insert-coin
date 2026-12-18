@@ -270,6 +270,21 @@ class Terminal(unittest.TestCase):
         self.assertIn("12 games the databases recognise were added", out.getvalue())
         self.assertIn("* 1. ", out.getvalue()); self.assertIn("    3. ", out.getvalue())   # marked / not marked
 
+    def test_no_answer_means_no(self):
+        """--art (or --setup) with nothing to read the answer from, or Ctrl+Z / Ctrl+D: a no, never a crash."""
+        S.reset(); a_home(self, links=False)
+        def nothing(q): raise EOFError
+        got = []
+        out = io.StringIO()
+        with mock.patch.object(setup, "art_estimate", lambda p=None: (40, 5)), \
+             mock.patch.object(setup, "get_art", lambda out=None: got.append("art")), redirect_stdout(out):
+            self.assertEqual(setup.terminal_art(ask=nothing), 0)
+            setup.ask_autostart(nothing)
+            with mock.patch.object(setup, "find_game_folders", return_value=setup.find_game_folders(roots=[HOME])):
+                self.assertEqual(setup.terminal([], ask=nothing, interactive=True), 2)
+        self.assertEqual(got, []); self.assertFalse(desktop.autostart_on())
+        self.assertIn("insert-coin --art", out.getvalue()); self.assertIn("Nothing chosen", out.getvalue())
+
 
 class PadScreens(unittest.TestCase):
     def setUp(self):

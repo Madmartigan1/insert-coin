@@ -11,7 +11,8 @@ logging.getLogger("insert-coin").addHandler(logging.NullHandler())   # expected 
 os.environ.update(HOME=TMP, USERPROFILE=TMP, APPDATA=f"{TMP}/AppData/Roaming", LOCALAPPDATA=f"{TMP}/AppData/Local",
                   XDG_STATE_HOME=f"{TMP}/state", XDG_CONFIG_HOME=f"{TMP}/.config",   # (CI sets XDG_*)
                   XDG_DATA_HOME=f"{TMP}/.local/share", XDG_CACHE_HOME=f"{TMP}/.cache", INSERT_COIN_CONFIG=f"{TMP}/config",
-                  INSERT_COIN_SAVES=f"{TMP}/saves", SDL_VIDEODRIVER="dummy", SDL_AUDIODRIVER="dummy")
+                  INSERT_COIN_SAVES=f"{TMP}/saves", SDL_VIDEODRIVER="dummy", SDL_AUDIODRIVER="dummy",
+                  INSERT_COIN_REGISTRY=f"Software\\Insert Coin tests\\{os.getpid()}")   # Windows: start on login
 if "paths" in sys.modules and sys.modules["paths"].HOME != TMP:
     raise RuntimeError("paths was imported before tests/support.py: the tests would use the real home folder")
 if ROOT not in sys.path: sys.path.insert(0, ROOT)
@@ -24,6 +25,29 @@ if os.path.normcase(os.path.expanduser("~")) != os.path.normcase(TMP) or paths.H
 for _name in ("RA", "APPDIR", "CACHE", "LOGDIR", "CONFDIR", "SAVES", "STATES", "SYSTEM", "THUMB_SYNC_CACHE"):
     if not getattr(paths, _name).startswith(TMP + "/"):                 # every folder Insert Coin writes, in the temp one
         raise RuntimeError(f"paths.{_name} is outside the tests' temporary folder: {getattr(paths, _name)}")
+
+from insertcoin import desktop                                      # noqa: E402
+if not desktop.RUN_KEY.startswith("Software\\Insert Coin tests\\"):     # the registry isn't a folder: checked too
+    raise RuntimeError(f"start on login would be written to the real registry key: {desktop.RUN_KEY}")
+
+
+def _drop_test_registry(keep_parent=False):
+    """Windows: the tests' own registry keys (start on login) go when the tests end."""
+    if sys.platform != "win32": return
+    import winreg
+    def drop(path):
+        try:
+            with winreg.OpenKey(winreg.HKEY_CURRENT_USER, path) as k:
+                subs = [winreg.EnumKey(k, i) for i in range(winreg.QueryInfoKey(k)[0])]
+        except OSError: return
+        for s in subs: drop(f"{path}\\{s}")
+        try: winreg.DeleteKey(winreg.HKEY_CURRENT_USER, path)
+        except OSError: pass
+    drop(os.environ["INSERT_COIN_REGISTRY"])
+    if keep_parent: return
+    try: winreg.DeleteKey(winreg.HKEY_CURRENT_USER, "Software\\Insert Coin tests")   # only when no other run's is left
+    except OSError: pass
+atexit.register(_drop_test_registry)
 
 RA = paths.RA
 CORES = f"{RA}/cores"
@@ -84,8 +108,10 @@ def playlist(name, items, default_core=""):
 
 
 def reset():
-    """An empty home folder again (every test class starts from scratch)."""
+    """An empty home folder again (every test class starts from scratch), and on Windows no start on login: it lives
+    in the registry there, not in the home folder."""
     for d in os.listdir(TMP): shutil.rmtree(f"{TMP}/{d}", ignore_errors=True)
+    _drop_test_registry(keep_parent=True)
 
 
 def sample_library():

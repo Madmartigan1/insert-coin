@@ -18,6 +18,7 @@ from paths import CORES_DIR, HERE, RA
 from insertcoin.cores import CORES, core_short
 from insertcoin.coreopts import Options, read_catalogue, read_values, safe
 from insertcoin.systems import FRIENDLY
+from insertcoin.logs import tilde
 
 MARK = "@@insert-coin-options@@ "                             # engine.OPTIONS_MARK
 CHOICES_SHOWN = 12
@@ -92,11 +93,10 @@ def listing():
         n = len(s["core"]) + sum(map(len, s["systems"].values())) + sum(map(len, s["games"].values()))
         mine = f"{n} changed by you" if n else ""
         lines.append(f"  {short(f):20} {c.name:22} {mine}".rstrip())
-    lines += ["", "Changes reach a game the next time it starts. They are kept in " + tilde(folder()) + "/"]
+    lines += ["", "Changes reach a game the next time it starts. They are kept in " + tilde(folder() + "/")]
     return "\n".join(lines)
 
 
-def tilde(p): return p.replace(os.path.expanduser("~"), "~", 1)
 
 
 def unknown(file):
