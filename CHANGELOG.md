@@ -7,6 +7,25 @@ Each version is also a [GitHub Release](https://github.com/Madmartigan1/insert-c
 
 ## [Unreleased]
 
+## [1.2.0] — 2026-12-19 · "New Challenger"
+
+Insert Coin 1.2 runs on Windows too: the same console-style player, installed with one file.
+
+What 1.2 brings, from 1.1.9 (the details are in the release candidates below):
+- **Insert Coin for Windows** (10 and 11, 64-bit): `Insert-Coin-1.2.0-Setup.exe` installs it for your user only,
+  no administrator needed. Everything works as on Linux: the setup on the controller, the built-in player for
+  every system including N64, save states and the Continue point, arcade button layouts, browser and Flash games,
+  backups and start on login. Controllers are paired in Windows' own Bluetooth settings. On a laptop with two
+  graphics chips, Insert Coin asks Windows for the stronger one.
+- **Games and the menu take the controller straight away** on Windows, with no click needed.
+- **Better folder suggestions** in the setup: game folders one by one instead of a whole Documents folder, and a
+  folder you choose by hand unticks the ones it overlaps.
+- **Mega Drive `.smd` games** that stayed black are test-started and moved to the emulator that shows them; on a
+  library set up before, B menu > Find games checks them once.
+- **Every release is built and tried** on a fresh Linux and Windows machine by GitHub before it is published.
+- The Controllers screen says just "Charging" for a PS3 controller on its cable (it never reports its real level
+  there).
+
 ## [1.2.0-rc.3] — 2026-12-19 (release candidate)
 
 The third try of Insert Coin 1.2, for one more check of the Windows installer.
