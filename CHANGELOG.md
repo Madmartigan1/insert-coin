@@ -7,6 +7,11 @@ Each version is also a [GitHub Release](https://github.com/Madmartigan1/insert-c
 
 ## [Unreleased]
 
+### Fixed since rc.2
+- Windows: started from the installer's last page, Insert Coin's menu opened behind the taskbar and the controller
+  did nothing until the window was clicked (also after clicking File Explorer while it started). The menu now asks
+  for the front of the screen whenever it opens, and a window that had to be brought forward is activated properly.
+
 ## [1.2.0-rc.2] — 2026-12-18 (release candidate)
 
 The second try of Insert Coin 1.2 with the Windows version, with what the first one's tests found.

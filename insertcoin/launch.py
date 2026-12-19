@@ -160,8 +160,7 @@ class Launcher:
 
     def back_from_game(self):
         """The game has ended: screen, controllers (they may have changed), sound, and the lists back."""
-        pygame.display.init(); self.open_display(); self.rescan_pads(); self.sfx.open()
-        if window.to_front() is False: log.warning("Windows kept another window in front of Insert Coin")
+        pygame.display.init(); self.open_display(); self.rescan_pads(); self.sfx.open()     # (open_display: to the front)
         self.img.cache.clear(); self.prev_bg = None
         pygame.event.clear(); self.hold.clear()
         sid, gid = self.sys["id"], self.cur_gi()

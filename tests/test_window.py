@@ -50,7 +50,7 @@ class HandingTheFront(unittest.TestCase):
     class FakeUser32:
         def __init__(self, front, gives=True):
             self.front, self.gives, self.calls = front, gives, []
-            for name in ("SetForegroundWindow", "BringWindowToTop", "SetFocus", "SetActiveWindow",
+            for name in ("SetForegroundWindow", "BringWindowToTop", "SetFocus", "SetActiveWindow", "ShowWindow",
                          "AllowSetForegroundWindow", "AttachThreadInput", "GetWindowThreadProcessId"):
                 setattr(self, name, self.recorder(name))
             self.GetForegroundWindow = lambda: self.front
@@ -76,6 +76,10 @@ class HandingTheFront(unittest.TestCase):
         self.assertEqual(names.count("AttachThreadInput"), 2)                       # joined, then let go again
         self.assertEqual(u.calls[names.index("AttachThreadInput")][3], 1)
         self.assertEqual(u.calls[len(names) - 1 - names[::-1].index("AttachThreadInput")][3], 0)
+        # then minimised and restored, after letting go: Windows activates it properly only then (Explorer in front)
+        self.assertEqual([c for c in u.calls if c[0] == "ShowWindow"],
+                         [("ShowWindow", 1234, window.SW_MINIMIZE), ("ShowWindow", 1234, window.SW_RESTORE)])
+        self.assertGreater(names.index("ShowWindow"), len(names) - 1 - names[::-1].index("AttachThreadInput"))
 
     def test_already_in_front_changes_nothing(self):
         u = self.FakeUser32(front=1234)
@@ -95,6 +99,18 @@ class HandingTheFront(unittest.TestCase):
             window.let_next_window_in()
         self.assertEqual(u.calls, [("AllowSetForegroundWindow", window.ASFW_ANY)])
         with mock.patch.object(window.sys, "platform", "linux"): window.let_next_window_in()    # no Windows calls
+
+    def test_the_menu_window_asks_for_it_whenever_it_opens(self):
+        """At start-up too: started from the installer's last page, the menu opened behind the taskbar (rc.2)."""
+        import insert_coin as ic
+        with mock.patch("shutil.which", return_value=None):
+            app = ic.App(shot=os.path.join(support.TMP, "shots"))
+        app.shot = None
+        with mock.patch.object(window, "to_front", return_value=False) as front, \
+             self.assertLogs("insert-coin", "WARNING") as said:
+            app.open_display()
+        front.assert_called_once()
+        self.assertIn("Windows kept another window in front", said.output[0])
 
     def test_launching_allows_it_before_the_menu_window_goes(self):
         src = pathlib.Path(support.ROOT, "insertcoin", "launch.py").read_text(encoding="utf-8")

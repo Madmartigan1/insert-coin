@@ -81,6 +81,9 @@ class App(Pads, Launcher, Screens, FirstRun, PadScreen, PairScreen):
         if self.windowed and not self.shot: window.fit((W, H))     # not bigger than most of the screen
         pygame.display.set_caption("Insert Coin")
         pygame.mouse.set_visible(bool(self.windowed))
+        # Windows: ask for the front of the screen, at start-up too (started from the installer's last page, the
+        # window opened behind the taskbar and the pad did nothing until it was clicked: 1.2.0-rc.2)
+        if not self.shot and window.to_front() is False: log.warning("Windows kept another window in front of Insert Coin")
 
     def make_library(self, quiet=False):
         """The game library from the source the "library" setting names (RetroArch's playlists or Insert Coin's).

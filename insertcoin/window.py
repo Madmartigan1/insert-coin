@@ -39,6 +39,7 @@ def prepare(drawn):
     except Exception: pass
 
 
+SW_MINIMIZE, SW_RESTORE = 6, 9
 ASFW_ANY = 0xFFFFFFFF              # AllowSetForegroundWindow: any process may take the front next
 
 
@@ -56,7 +57,10 @@ def to_front():
     """Windows: bring pygame's window to the front and give it the keyboard. True = it is in front now, False = Windows
     kept another window there, None = not Windows (nothing to do) or no window. If another program's window is in
     front, this one's input is joined to it for a moment (AttachThreadInput), the usual way past Windows' foreground
-    lock (SDL does the same when its SDL_HINT_FORCE_RAISEWINDOW is set)."""
+    lock (SDL does the same when its SDL_HINT_FORCE_RAISEWINDOW is set). A window forced forward that way is then
+    minimised and restored at once: with File Explorer (or the desktop, after the installer closed) in front, Windows
+    made it the front window but never activated it, so the taskbar stayed over it and SDL never got the focus, so the
+    pad did nothing (rc.2; measured 2026-12-19: without it 3 of 3 such starts failed, with it 7 of 7 worked)."""
     if sys.platform != "win32": return None
     try:
         import pygame
@@ -67,6 +71,7 @@ def to_front():
         u.GetWindowThreadProcessId.argtypes = [C.c_void_p, C.c_void_p]; u.GetWindowThreadProcessId.restype = C.c_uint32
         u.AttachThreadInput.argtypes = [C.c_uint32, C.c_uint32, C.c_int]
         for f in (u.SetForegroundWindow, u.BringWindowToTop, u.SetFocus, u.SetActiveWindow): f.argtypes = [C.c_void_p]
+        u.ShowWindow.argtypes = [C.c_void_p, C.c_int]
         if u.GetForegroundWindow() == hwnd: return True
         fg = u.GetForegroundWindow()
         mine, theirs = k.GetCurrentThreadId(), (u.GetWindowThreadProcessId(fg, None) if fg else 0)
@@ -75,6 +80,7 @@ def to_front():
             u.BringWindowToTop(hwnd); u.SetForegroundWindow(hwnd); u.SetActiveWindow(hwnd); u.SetFocus(hwnd)
         finally:
             if joined: u.AttachThreadInput(theirs, mine, 0)
+        u.ShowWindow(hwnd, SW_MINIMIZE); u.ShowWindow(hwnd, SW_RESTORE)     # activated properly (see above)
         return u.GetForegroundWindow() == hwnd
     except Exception:
         return None
