@@ -41,6 +41,27 @@ class FindingFolders(unittest.TestCase):
         self.assertEqual(got, [(f"{HOME}/Documents/Retro", 70, True), (f"{HOME}/Arcade", 55, True),
                                (f"{HOME}/Music/old", 7, False), (f"{HOME}/Games/gb", 6, True)])
 
+    def test_an_everyday_folder_is_split_into_its_game_folders(self):
+        """Documents holding a games folder beside an emulator's folder: both suggested, not Documents itself (rc.1
+        suggested Documents, and choosing it took in everything in there). Papers with a few game-type files stay out."""
+        shutil.rmtree(HOME, ignore_errors=True)
+        files(f"{HOME}/Documents/Old Games/nes", [f"Star Pilot {k}.nes" for k in range(30)])
+        files(f"{HOME}/Documents/Old Games/gb", [f"Pixel {k}.gb" for k in range(30)])
+        files(f"{HOME}/Documents/Arcade Emu/roms", [f"set{k}.zip" for k in range(55)])
+        files(f"{HOME}/Documents/Papers", [f"scan{k}.zip" for k in range(6)])
+        files(f"{HOME}/Games/nes", [f"Comet {k}.nes" for k in range(20)])        # not an everyday folder: one games
+        files(f"{HOME}/Games/gb", [f"Byte {k}.gb" for k in range(20)])          # folder with its systems inside
+        self.assertEqual(setup.find_game_folders(roots=[HOME]), [
+            (f"{HOME}/Documents/Old Games", 60, True), (f"{HOME}/Documents/Arcade Emu/roms", 55, True), (f"{HOME}/Games", 40, True)])
+
+    def test_inside(self):
+        self.assertTrue(setup.inside("/h/Documents/Retro", "/h/Documents"))
+        self.assertTrue(setup.inside("/h/Documents", "/h/Documents/"))
+        self.assertFalse(setup.inside("/h/Documents", "/h/Documents/Retro"))
+        self.assertFalse(setup.inside("/h/Documents2", "/h/Documents"))
+        with mock.patch.object(setup.procs, "WINDOWS", True):
+            self.assertTrue(setup.inside("C:/Users/p/Documents/RETRO", "c:/users/p/documents"))
+
     def test_choosing_in_the_terminal(self):
         found = [("/g/a", 70, True), ("/g/b", 7, False), ("/g/c", 6, True)]
         self.assertEqual(setup.choose_folders(found, ""), (["/g/a", "/g/c"], None))          # Enter: the marked ones
@@ -412,6 +433,20 @@ class PadScreens(unittest.TestCase):
         app._thread = lambda target: None                                              # don't start the real work
         self.press("down", "down", "a")
         self.assertEqual((app.fr["page"], app.fr["folders"]), ("working", [games]))
+
+    def test_a_folder_chosen_inside_a_ticked_one_unticks_it(self):
+        """rc.1: 'Documents' was suggested and stayed ticked when its games folder was chosen by hand, so all of
+        Documents was scanned. The folder chosen by hand is the one meant; others unrelated stay ticked."""
+        app = self.app
+        docs, other = f"{S.TMP}/Docs", f"{S.TMP}/Other"
+        files(f"{docs}/Retro", [f"Game {k}.nes" for k in range(6)]); files(other, [f"Game {k}.gb" for k in range(6)])
+        with mock.patch.object(setup, "find_game_folders", return_value=[(docs, 60, True), (other, 6, True)]):
+            self.press("a")
+        self.assertEqual(app.fr["pick"], {0, 1})
+        app.fr["bdir"] = f"{docs}/Retro"; app._count()
+        self.assertEqual(app.fr["pick"], {1, 2})                                      # Docs unticked, Other kept
+        app.fr["bdir"] = docs; app._count()                                           # and the other way round
+        self.assertEqual(app.fr["pick"], {0, 1})
 
     def test_no_folders_found_offers_choosing_one(self):
         app = self.app

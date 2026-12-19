@@ -55,8 +55,12 @@ class FirstRun:
         known = [k for k, (f, _, _) in enumerate(fr["found"]) if f == folder]
         if known: k = known[0]
         else: fr["found"].append((folder, n, True)); k = len(fr["found"]) - 1
-        fr["pick"].add(k); fr["sel"] = k; fr["page"] = "folders"
-        log.info("Setup: folder chosen by hand: %s (%d game files)", folder, n)
+        # a ticked folder this one is in (or that is in this one) is unticked: chosen by hand, it is the one meant
+        # (rc.1: 'Documents' stayed ticked beside the games folder inside it, and everything in Documents was scanned)
+        gone = [j for j in fr["pick"] if j != k and (setup.inside(folder, fr["found"][j][0]) or setup.inside(fr["found"][j][0], folder))]
+        fr["pick"].difference_update(gone); fr["pick"].add(k); fr["sel"] = k; fr["page"] = "folders"
+        log.info("Setup: folder chosen by hand: %s (%d game files)%s", folder, n,
+                 "; unticked " + ", ".join(fr["found"][j][0] for j in gone) if gone else "")
 
     # -- only one background run at a time
     def still_busy(self):
@@ -137,8 +141,10 @@ class FirstRun:
             fr["quick"] = setup.add_recognised(report, p, fresh=fr["fresh"]) if report else 0
             fr["added"] = fr.get("added", 0) + fr["quick"]
             fr["tests"] = setup.to_test(report) if report else 0
+            fr["again"] = min(fr["tests"], setup.to_recheck()) if report else 0
             setup.use_own_library()
-            return True, f"{fr['quick']:,} added" + (f"; {fr['tests']:,} more to test-start" if fr["tests"] else "")
+            return True, f"{fr['quick']:,} added" + (f"; {fr['tests']:,} to test-start" if fr["tests"] else "") + (
+                f" ({fr['again']:,} already in your library, checked again)" if fr["again"] else "")
         step("add", add)
         def art(p):
             p("asking the art server what it has (the first time takes a minute or two)")
@@ -402,7 +408,9 @@ class FirstRun:
             mid("You're ready to play!", 330, 48, (255, 255, 255), True)
             mid(f"{games:,} games are in your library." if games else "Your library is ready.", 440)
             if fr["tests"]:
-                mid(f"{fr['tests']:,} more games are being test-started in the background;", 520)
+                again = fr.get("again", 0)
+                mid(f"{fr['tests']:,} games are being test-started in the background" + (
+                    f" ({again:,} of them to check again);" if again else ";"), 520)
                 mid("they appear as they pass, and you can play meanwhile.", 574)
             if fr.get("want_art"): mid("Box art downloads in the background too.", 654)
             self.draw_hints([("a", "Let's play"), ("b", "Back")])

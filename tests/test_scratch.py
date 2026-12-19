@@ -195,6 +195,17 @@ class SmdFiles(unittest.TestCase):
         adding.add_found(self.report(), starter=self.starter, workers=1)                # judged now: not again
         self.assertEqual(self.calls, [])
 
+    def test_find_games_counts_them_as_work_to_do(self):
+        """After an upgrade, Find games (and --setup) found no new games and so started no run: the trusted .smd
+        files were never checked (1.2.0-rc.1). They count as games to test-start now, until checked once."""
+        from insertcoin import setup
+        with mock.patch.object(adding, "needs_testing", lambda p: False):               # as setup did before
+            adding.add_found(self.report(), starter=self.starter, workers=1)
+        self.assertEqual(adding.untested(self.report()), 0)                             # nothing new...
+        self.assertEqual((setup.to_recheck(), setup.to_test(self.report())), (2, 2))    # ...but two to check again
+        adding.add_found(self.report(), starter=self.starter, workers=1)
+        self.assertEqual((setup.to_recheck(), setup.to_test(self.report())), (0, 0))    # checked: nothing left
+
 
 class UnknownSets(unittest.TestCase):
     def test_a_set_no_database_names_is_tried_under_its_set_name(self):

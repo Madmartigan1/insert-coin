@@ -191,6 +191,24 @@ def judged(report):
             for sy, path, _ in candidates(report) if path not in have]
 
 
+def stands(k, path):
+    """For a game an earlier run put in the library: does its result still stand? Same file, same rules, not one of
+    FBNeo's false passes, and not a file that went in untested but always needs a test start (an .smd file a first
+    setup trusted before 1.2: some of those stay black in the usual core)."""
+    return bool(k and k.get("file") == stamp(path) and k.get("rules") == RULES and not false_pass(k, path)
+                and not (k.get("trusted") and needs_testing(path)))
+
+
+def rechecks():
+    """How many games already in the library a run would test-start again (see stands): only those a run added."""
+    doc = read_json(LIBRARY) if os.path.exists(LIBRARY) else None
+    if not isinstance(doc, dict): return 0
+    old = read_json(RESULTS) or {}
+    known = old.get("games", {}) if old.get("version") == VERSION else {}
+    return sum(1 for s in doc.get("systems", []) for g in s.get("games", [])
+               if g.get("added") and not stands(known.get(g["path"]), g["path"]))
+
+
 def untested(report):
     """How many of the report's games a run would really test-start now: those not in the library whose earlier
     result doesn't stand. A game that failed before, with nothing changed since, isn't counted."""
@@ -250,11 +268,7 @@ def add_found(report, starter=test_start, workers=None, progress=None, retry=Fal
         else:
             jobs.append((sy, path, label))
             if retry and still_good(known.get(path), sy, path, defaults): retried.add(path)
-    def judged_now(path):                            # added by an earlier run: tested again only if the file or rules changed
-        k = known.get(path)                          # (or if it went in untested, but is a file that needs a test start)
-        return (k and k.get("file") == stamp(path) and k.get("rules") == RULES and not false_pass(k, path)
-                and not (k.get("trusted") and needs_testing(path)))
-    recheck = [g for g in earlier if not judged_now(g[1])]
+    recheck = [g for g in earlier if not stands(known.get(g[1]), g[1])]   # added by an earlier run: see stands
     jobs += recheck
 
     tmp, env = sandbox() if jobs else (None, None)

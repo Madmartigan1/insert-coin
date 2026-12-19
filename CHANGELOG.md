@@ -11,6 +11,14 @@ Each version is also a [GitHub Release](https://github.com/Madmartigan1/insert-c
 - Windows: a game started from the menu opened behind the taskbar, and the controller's presses went to Windows
   (opening the Start menu) until the window was clicked. Insert Coin and the game now hand the front of the screen
   to each other, so the game takes the controller straight away, and the menu does again afterwards.
+- Find games (and `insert-coin --setup`) on a library from before 1.2 said there was nothing to do, so the `.smd`
+  Mega Drive games an earlier setup had added untested were never checked, and those that stay black in the usual
+  emulator stayed black. It now counts them as games to test-start (checked once, then moved to the emulator that
+  shows them).
+- The setup suggested a whole everyday folder (such as Documents) when the games in it sat in several of its
+  subfolders, and choosing it took in everything else in there too. It now suggests those game folders one by one.
+  And a folder chosen by hand now unticks a ticked one it is inside (or that is inside it), so only the folder you
+  meant is looked through.
 
 ## [1.2.0-rc.1] — 2026-12-18 (release candidate)
 

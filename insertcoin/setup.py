@@ -21,6 +21,10 @@ from insertcoin.logs import log
 STATUS = f"{LOGDIR}/setup-status.json"          # the background run: phase, progress, result
 BACKGROUND_LOG = f"{LOGDIR}/setup-background.log"
 MIN_FILES = 5                                   # fewer game files than this in a folder (and below it): not suggested
+# the home folder's own everyday folders: never suggested whole when their game files are spread over several of their
+# subfolders (on Windows the Documents folder held a games folder beside other emulators' folders: 'Documents' was
+# suggested, and choosing it would take in everything else in there too)
+EVERYDAY = {"documents", "my documents", "downloads", "desktop", "music", "pictures", "videos"}
 SKIP = {"snap", "node_modules", "__pycache__", "site-packages", "venv", "proc", "lost+found"}
 ART_MB_PER_PICTURE = 0.13                       # thumbnails.libretro.com pictures average ~130 KB
 RESUME_TIMES = 3                                # a run cut short is carried on at most this often in a row
@@ -154,15 +158,26 @@ def find_game_folders(roots=None, progress=None):
     out = []
     for root in roots:
         if root not in totals: continue
-        starts = ([root] if direct.get(root, 0) >= MIN_FILES else []) + \
-                 [k for k in kids.get(root, []) if totals[k] >= MIN_FILES]
-        for c in starts:
-            while c != root:                                # down while one subfolder holds nearly everything
+        def down(c):                                        # down while one subfolder holds nearly everything
+            while c != root:
                 best = max(kids.get(c, []), key=lambda k: totals[k], default=None)
                 if not best or totals[best] < 0.9 * totals[c] or direct.get(c, 0) > 0.1 * totals[c]: break
                 c = best
+            return c
+        def entry(c):
             n = totals[c] if c != root else direct[root]
-            out.append((c, n, typed_below(c) > 0 or n >= 50))
+            return c, n, typed_below(c) > 0 or n >= 50
+        def add(c): out.append(entry(c))
+        starts = ([root] if direct.get(root, 0) >= MIN_FILES else []) + \
+                 [k for k in kids.get(root, []) if totals[k] >= MIN_FILES]
+        for c in starts:
+            c = down(c)
+            subs = [k for k in kids.get(c, []) if totals[k] >= MIN_FILES]
+            games = [entry(down(k)) for k in subs]          # its game folders one by one, not the whole of it
+            games = [g for g in games if g[2]]              # (a few files of a game type among papers: not a games folder)
+            if os.path.dirname(c) == root and os.path.basename(c).lower() in EVERYDAY and games:
+                out.extend(games)
+            else: add(c)
     return sorted(set(out), key=lambda x: -x[1])
 
 
@@ -239,9 +254,18 @@ def find_games(folders, progress=None):
 
 def to_test(report):
     """How many games are left to test-start: those found that aren't in the library yet, apart from those that
-    failed an earlier test start with nothing changed since (they would only fail again)."""
+    failed an earlier test start with nothing changed since (they would only fail again), plus the library's own
+    games a run checks again (to_recheck). Without the latter an upgrade's Find games saw nothing to do, so .smd
+    games a 1.1 setup had trusted stayed black (found on 1.2.0-rc.1)."""
     from insertcoin.adding import untested
-    try: return untested(report)
+    try: return untested(report) + to_recheck()
+    except (OSError, ValueError, AttributeError, TypeError): return 0
+
+
+def to_recheck():
+    """How many games already in the library the next run tests again (adding.stands says which)."""
+    from insertcoin.adding import rechecks
+    try: return rechecks()
     except (OSError, ValueError, AttributeError, TypeError): return 0
 
 
@@ -458,6 +482,13 @@ STEPS = (("databases", "Game databases"), ("cores", "Emulator cores"), ("bios", 
          ("scan", "Finding your games"), ("add", "Adding the games the databases recognise"))
 
 
+def inside(folder, other):
+    """Is folder the same as other, or inside it? (Windows: letter case doesn't count.)"""
+    a, b = slash(folder).rstrip("/"), slash(other).rstrip("/")
+    if procs.WINDOWS: a, b = a.lower(), b.lower()
+    return a == b or a.startswith(b + "/")
+
+
 def choose_folders(found, answer):
     """The folders a typed answer picks from the numbered list: numbers ("1 3"), folder paths, or nothing (the
     ones marked likely). Returns (folders, problem)."""
@@ -520,9 +551,10 @@ def terminal(folders, ask=input, interactive=None):
     line.clear()
     if quick: print(f"ok  {quick:,} games the databases recognise were added straight away")
     use_own_library()
-    n = to_test(report)
+    n, again = to_test(report), to_recheck()
     if n:
-        print(f"\nTest-starting {n:,} more game{'' if n == 1 else 's'} (60 seconds of game time each, no window or sound)...")
+        print(f"\nTest-starting {n:,} game{'' if n == 1 else 's'}" + (f" ({again:,} of them already in your library, checked again)" if again else "")
+              + " (60 seconds of game time each, no window or sound)...")
         result = adding.add_found(report, progress=lambda a, t: line.show(f"  {a:,} of {t:,}..."))
         line.clear(); print(adding.summary(result))
     if interactive: print(); ask_art(ask)
