@@ -7,6 +7,10 @@ Each version is also a [GitHub Release](https://github.com/Madmartigan1/insert-c
 
 ## [Unreleased]
 
+## [1.2.0-rc.2] — 2026-12-18 (release candidate)
+
+The second try of Insert Coin 1.2 with the Windows version, with what the first one's tests found.
+
 ### Fixed since rc.1
 - Windows: a game started from the menu opened behind the taskbar, and the controller's presses went to Windows
   (opening the Start menu) until the window was clicked. Insert Coin and the game now hand the front of the screen
