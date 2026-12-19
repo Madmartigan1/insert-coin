@@ -8,6 +8,10 @@ at SHARE of it instead (same shape), with a smaller smallest size, centred; a bi
 On Windows SDL draws with Direct3D 9 by default, and that shows only black once the window has been made smaller;
 so a window that will be made smaller is drawn with Direct3D 11 there (prepare, before the window opens).
 
+On Windows a window only comes to the front when the program in front allows it, so Insert Coin and the game hand
+the front to each other (let_next_window_in, to_front). AllowSetForegroundWindow, SetForegroundWindow and
+AttachThreadInput are Windows' own (user32, documented by Microsoft).
+
 SDL_SetWindowMinimumSize and the SDL_RENDER_DRIVER hint are SDL's own (https://libsdl.org, zlib licence), used on
 the SDL library pygame-ce ships.
 """
@@ -33,6 +37,47 @@ def prepare(drawn):
         import pygame
         if size_for(drawn, pygame.display.get_desktop_sizes()[0]): os.environ["SDL_RENDER_DRIVER"] = "direct3d11"
     except Exception: pass
+
+
+ASFW_ANY = 0xFFFFFFFF              # AllowSetForegroundWindow: any process may take the front next
+
+
+def let_next_window_in():
+    """Windows: call while Insert Coin's window is still in front, just before closing or hiding it for a game (or
+    the game's window before closing it for Insert Coin's). Windows only lets a window come to the front when the
+    program in front allows it; without this the game opened behind the taskbar and the controller's presses went to
+    Windows (seen 2026-12-18 with the installed 1.2.0-rc.1, full screen). Elsewhere: nothing to do."""
+    if sys.platform != "win32": return
+    try: C.windll.user32.AllowSetForegroundWindow(C.c_uint32(ASFW_ANY))
+    except Exception: pass
+
+
+def to_front():
+    """Windows: bring pygame's window to the front and give it the keyboard. True = it is in front now, False = Windows
+    kept another window there, None = not Windows (nothing to do) or no window. If another program's window is in
+    front, this one's input is joined to it for a moment (AttachThreadInput), the usual way past Windows' foreground
+    lock (SDL does the same when its SDL_HINT_FORCE_RAISEWINDOW is set)."""
+    if sys.platform != "win32": return None
+    try:
+        import pygame
+        hwnd = pygame.display.get_wm_info().get("window")
+        if not hwnd: return None
+        u, k = C.windll.user32, C.windll.kernel32
+        u.GetForegroundWindow.restype = C.c_void_p
+        u.GetWindowThreadProcessId.argtypes = [C.c_void_p, C.c_void_p]; u.GetWindowThreadProcessId.restype = C.c_uint32
+        u.AttachThreadInput.argtypes = [C.c_uint32, C.c_uint32, C.c_int]
+        for f in (u.SetForegroundWindow, u.BringWindowToTop, u.SetFocus, u.SetActiveWindow): f.argtypes = [C.c_void_p]
+        if u.GetForegroundWindow() == hwnd: return True
+        fg = u.GetForegroundWindow()
+        mine, theirs = k.GetCurrentThreadId(), (u.GetWindowThreadProcessId(fg, None) if fg else 0)
+        joined = bool(theirs and theirs != mine and u.AttachThreadInput(theirs, mine, 1))
+        try:
+            u.BringWindowToTop(hwnd); u.SetForegroundWindow(hwnd); u.SetActiveWindow(hwnd); u.SetFocus(hwnd)
+        finally:
+            if joined: u.AttachThreadInput(theirs, mine, 0)
+        return u.GetForegroundWindow() == hwnd
+    except Exception:
+        return None
 
 
 def fit(drawn):

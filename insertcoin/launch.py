@@ -3,7 +3,7 @@ import os, pygame, signal, subprocess, sys, time, urllib.parse
 from pygame._sdl2 import controller as sdlc
 from paths import APPDIR, CORES_DIR, HERE, LOGDIR
 from insertcoin.bios import needs_missing, neogeo_bios_missing
-from insertcoin import procs
+from insertcoin import procs, window
 from insertcoin.coreinstall import own_core
 from insertcoin.snes import chip_core
 from insertcoin.logs import log
@@ -70,6 +70,7 @@ class Launcher:
         os.makedirs(APPDIR, exist_ok=True); os.makedirs(LOGDIR, exist_ok=True)
         with open(f"{APPDIR}/launch.cfg", "w") as f:
             f.write(LAUNCH_CFG.replace('video_fullscreen = "true"\n', "") + LAUNCH_CFG_WINDOWED if self.windowed else LAUNCH_CFG)
+        window.let_next_window_in()                                   # Windows: the game's window may take the front
         pygame.display.quit(); self.release_pads()
         kind = "engine" if engine else "retroarch"
         t0 = time.time(); ralog = f"{LOGDIR}/{kind}-last.log"; rc = None; safe_kept = False
@@ -160,6 +161,7 @@ class Launcher:
     def back_from_game(self):
         """The game has ended: screen, controllers (they may have changed), sound, and the lists back."""
         pygame.display.init(); self.open_display(); self.rescan_pads(); self.sfx.open()
+        if window.to_front() is False: log.warning("Windows kept another window in front of Insert Coin")
         self.img.cache.clear(); self.prev_bg = None
         pygame.event.clear(); self.hold.clear()
         sid, gid = self.sys["id"], self.cur_gi()
@@ -237,7 +239,7 @@ class Launcher:
         and every press made in the browser cost a window object that was never given back."""
         if not procs.WINDOWS: pygame.display.quit(); return
         from pygame._sdl2.video import Window
-        background_pads(True)
+        background_pads(True); window.let_next_window_in()          # the browser may take the front
         Window.from_display_module().hide(); self.screen_hidden = True
 
     def screen_back_from_browser(self):

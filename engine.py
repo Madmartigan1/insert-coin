@@ -375,6 +375,7 @@ class Player:
         self.screen = pygame.display.set_mode((W, H), flags, vsync=0 if shot or probe else 1)
         if windowed and not (shot or probe): window.fit((W, H))    # not bigger than most of the screen
         pygame.display.set_caption("Insert Coin"); pygame.mouse.set_visible(False)
+        if not (shot or probe): self.in_front = window.to_front()    # Windows: see insertcoin/window.py
         self.pads = []; self.lost = []; self.back = []; self.seated = False; self.open_pads()
         self.seated = True                                    # from now on players keep their seats (reseat)
         if self.pads: self.style = self.pads[0][1]
@@ -1076,12 +1077,20 @@ class Player:
         if y > .5: bits |= 1 << DOWN
         return bits
 
+    in_front = None                                           # Windows: was the window brought to the front?
+
+    def check_front(self):
+        """Windows, a second into the game: is its window still in front? If not, try once more; the log says which."""
+        if not self.in_front: self.in_front = window.to_front()
+        log("INFO" if self.in_front else "WARN", "Window in front: " + ("yes" if self.in_front else "no (Windows kept another window there)"))
+
     KEYS = {pygame.K_UP: UP, pygame.K_DOWN: DOWN, pygame.K_LEFT: LEFT, pygame.K_RIGHT: RIGHT,
             pygame.K_z: B_, pygame.K_x: A_, pygame.K_a: Y_, pygame.K_s: X_, pygame.K_q: L_, pygame.K_w: R_,
             pygame.K_RETURN: START, pygame.K_RSHIFT: SELECT, pygame.K_BACKSPACE: SELECT}
 
     def poll(self):
         self.fno += 1
+        if self.fno == 60 and self.in_front is not None: self.check_front()
         keys = pygame.key.get_pressed()
         kb = sum(1 << rid for k, rid in self.KEYS.items() if keys[k])
         bits = [self.pad_bits(*p) if p else 0 for p in self.pads] or [0]
@@ -1495,6 +1504,7 @@ class Player:
                 if self.tmpdir: shutil.rmtree(self.tmpdir, ignore_errors=True)
                 os._exit(0)
             wd = threading.Timer(8, watchdog); wd.daemon = True; wd.start()
+            window.let_next_window_in()                       # Windows: Insert Coin's window may take the front
             try: pygame.display.quit()                        # back to Insert Coin's screen straight away
             except Exception: pass
             # The sound device is NOT closed here: closing it waits for SDL's audio thread, which may itself be

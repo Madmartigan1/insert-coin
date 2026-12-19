@@ -1,6 +1,6 @@
 """--windowed: the window is at most three quarters of the desktop either way (drawn at 1920 x 1080 and scaled)."""
 import support  # noqa: F401  (must come first: points HOME etc. at a temp dir)
-import os, unittest
+import os, pathlib, unittest
 from unittest import mock
 from insertcoin import window
 
@@ -40,6 +40,67 @@ class DrawnOnWindows(unittest.TestCase):
         self.assertIsNone(self.pick("win32", (2560, 1440)))                        # it fits: not made smaller
         self.assertIsNone(self.pick("linux", (1920, 1080)))
         self.assertEqual(self.pick("win32", (1920, 1080), already="opengl"), "opengl")   # the player's own choice
+
+
+class HandingTheFront(unittest.TestCase):
+    """Windows only lets a window come to the front when the program in front allows it: Insert Coin allows it just
+    before its window goes for a game (and the game before its own goes), and each window then asks for the front,
+    joining its input to the window in front for a moment if needed. Without it the game opened behind the taskbar and
+    the pad's presses went to Windows (1.2.0-rc.1)."""
+    class FakeUser32:
+        def __init__(self, front, gives=True):
+            self.front, self.gives, self.calls = front, gives, []
+            for name in ("SetForegroundWindow", "BringWindowToTop", "SetFocus", "SetActiveWindow",
+                         "AllowSetForegroundWindow", "AttachThreadInput", "GetWindowThreadProcessId"):
+                setattr(self, name, self.recorder(name))
+            self.GetForegroundWindow = lambda: self.front
+        def recorder(self, name):
+            def f(*args):
+                self.calls.append((name,) + tuple(getattr(a, "value", a) for a in args))
+                if name == "SetForegroundWindow" and self.gives: self.front = args[0]
+                return 77 if name == "GetWindowThreadProcessId" else 1
+            return f
+
+    def run_with(self, user32, platform="win32", hwnd=1234):
+        fake = mock.Mock(); fake.windll.user32 = user32; fake.windll.kernel32.GetCurrentThreadId = lambda: 5
+        with mock.patch.object(window, "C", wraps=window.C) as c, mock.patch.object(window.sys, "platform", platform), \
+             mock.patch("pygame.display.get_wm_info", return_value={"window": hwnd}):
+            c.windll = fake.windll
+            return window.to_front()
+
+    def test_the_window_asks_for_the_front(self):
+        u = self.FakeUser32(front=999)
+        self.assertTrue(self.run_with(u))
+        names = [c[0] for c in u.calls]
+        self.assertIn(("SetForegroundWindow", 1234), u.calls)
+        self.assertEqual(names.count("AttachThreadInput"), 2)                       # joined, then let go again
+        self.assertEqual(u.calls[names.index("AttachThreadInput")][3], 1)
+        self.assertEqual(u.calls[len(names) - 1 - names[::-1].index("AttachThreadInput")][3], 0)
+
+    def test_already_in_front_changes_nothing(self):
+        u = self.FakeUser32(front=1234)
+        self.assertTrue(self.run_with(u)); self.assertEqual(u.calls, [])
+
+    def test_windows_saying_no_is_reported(self):
+        self.assertIs(self.run_with(self.FakeUser32(front=999, gives=False)), False)
+
+    def test_nothing_to_do_elsewhere(self):
+        u = self.FakeUser32(front=999)
+        self.assertIsNone(self.run_with(u, platform="linux")); self.assertEqual(u.calls, [])
+
+    def test_the_front_is_allowed_to_anyone_next(self):
+        u = self.FakeUser32(front=1234)
+        with mock.patch.object(window, "C", wraps=window.C) as c, mock.patch.object(window.sys, "platform", "win32"):
+            c.windll = mock.Mock(user32=u); c.c_uint32 = window.C.c_uint32
+            window.let_next_window_in()
+        self.assertEqual(u.calls, [("AllowSetForegroundWindow", window.ASFW_ANY)])
+        with mock.patch.object(window.sys, "platform", "linux"): window.let_next_window_in()    # no Windows calls
+
+    def test_launching_allows_it_before_the_menu_window_goes(self):
+        src = pathlib.Path(support.ROOT, "insertcoin", "launch.py").read_text(encoding="utf-8")
+        self.assertLess(src.index("window.let_next_window_in()"), src.index("pygame.display.quit(); self.release_pads()"))
+        eng = pathlib.Path(support.ROOT, "engine.py").read_text(encoding="utf-8")
+        self.assertLess(eng.index("window.let_next_window_in()"), eng.index("try: pygame.display.quit()"))
 
 
 if __name__ == "__main__": unittest.main()
