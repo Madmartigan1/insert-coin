@@ -312,7 +312,7 @@ More answers in the [full guide](docs/GUIDE.md#troubleshooting).
 **To update**, download the new AppImage, delete the old one and start the new one once. On Windows, run the
 new installer. Your library, box art, saves and settings stay.
 
-**To remove Insert Coin** completely, close it, then:
+**To remove Insert Coin on Linux** completely, close it, then:
 
 ```bash
 rm -f ~/.local/share/applications/insert-coin.desktop ~/.config/autostart/insert-coin.desktop
