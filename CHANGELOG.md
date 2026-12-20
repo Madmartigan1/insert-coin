@@ -5,11 +5,12 @@ minor versions add features and patch versions fix bugs (before 1.0, minor versi
 things work).
 Each version is also a [GitHub Release](https://github.com/Madmartigan1/insert-coin/releases).
 
-## [Unreleased]
+## [1.2.2] — 2026-12-20
 
 ### Fixed
 - `--windowed` now always opens at three quarters of the screen. On a 4K screen the window used to fill
-  the whole screen (pygame doubles the picture there), and on other big screens it took less.
+  the whole screen (pygame doubles the picture there), and on other big screens it could come out bigger or
+  smaller than that.
 
 ### Changed
 - A new look for the README: download buttons, badges, a short demo, and how to run Insert Coin from
