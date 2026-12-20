@@ -7,6 +7,10 @@ Each version is also a [GitHub Release](https://github.com/Madmartigan1/insert-c
 
 ## [Unreleased]
 
+### Changed
+- A new look for the README: download buttons, badges, a short demo, and how to run Insert Coin from
+  the source code on Linux and Windows.
+
 ## [1.2.1] — 2026-12-20
 
 ### Fixed

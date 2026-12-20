@@ -29,19 +29,6 @@ Point it at your game folders: it sets itself up, then plays your games.</p>
 Pick a system, scroll through the box art, press **A** to play. No keyboard, no settings menus: just your
 games, the way a console shows them.
 
----
-
-<a id="why-insert-coin"></a>
-
-## ✨ Why Insert Coin
-
-- 🎮 **Made for the couch:** everything works from the controller, from the first setup to the last save.
-- 🧭 **Sets itself up:** finds your game folders, downloads the emulators and box art, and tests what it can't recognise.
-- 🕹️ **Plays the classics:** NES to PlayStation and N64, plus thousands of arcade games.
-- 💾 **Never lose your place:** battery saves, 4 save-state slots per game, and *Continue where you left off*.
-- 👥 **Two players:** connect a second controller and play; Bluetooth pairing right from the pad on Linux.
-- 🔓 **Open source and private:** MIT licensed, no account, no tracking; your games stay on your computer.
-
 > **Status: 1.2.1**, now for Windows too. Tested on Linux Mint 22.3, Zorin OS 18 and Windows 11 with
 > Xbox-style and PlayStation controllers.
 > Found a rough edge? Please [report it](CONTRIBUTING.md).
@@ -58,6 +45,19 @@ games, the way a console shows them.
 - [Updating and uninstalling](#updating-and-uninstalling)
 - [More](#more)
 - [Credits](#credits) · [Legal](#legal) · [License](#license)
+
+---
+
+<a id="why-insert-coin"></a>
+
+## ✨ Why Insert Coin
+
+- 🎮 **Made for the couch:** everything works from the controller, from the first setup to the last save.
+- 🧭 **Sets itself up:** finds your game folders, downloads the emulators and box art, and tests what it can't recognise.
+- 🕹️ **Plays the classics:** NES to PlayStation and N64, plus thousands of arcade games.
+- 💾 **Never lose your place:** battery saves, 4 save-state slots per game, and *Continue where you left off*.
+- 👥 **Two players:** connect a second controller and play; Bluetooth pairing right from the pad on Linux.
+- 🔓 **Open source and private:** MIT licensed, no account, no tracking; your games stay on your computer.
 
 ---
 
@@ -135,7 +135,8 @@ Insert Coin is plain Python: you can run it straight from the source code, with 
 [pygame-ce](https://pyga.me/). Get the code with `git clone https://github.com/Madmartigan1/insert-coin.git`, or
 download the [latest version as a .zip](https://github.com/Madmartigan1/insert-coin/archive/refs/heads/main.zip).
 
-**On Linux** (Debian, Ubuntu and Mint need `sudo apt install python3-venv` first):
+**On Linux** (Debian, Ubuntu and Mint need `sudo apt install python3-venv` first, and `p7zip-full` for
+`.7z` games):
 
 ```bash
 cd insert-coin
