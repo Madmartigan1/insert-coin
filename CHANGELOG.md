@@ -7,6 +7,13 @@ Each version is also a [GitHub Release](https://github.com/Madmartigan1/insert-c
 
 ## [Unreleased]
 
+### Fixed
+- `insert-coin --backup` and `--restore` said "1 files" and "1 were already the same" when a count was one.
+
+### Changed
+- Each release also has `Insert-Coin-Setup.exe` and `Insert-Coin-x86_64.AppImage`, the same files without the
+  version in their names, so a download link to the latest one never changes.
+
 ## [1.2.0] — 2026-12-19 · "New Challenger"
 
 Insert Coin 1.2 runs on Windows too: the same console-style player, installed with one file.

@@ -72,6 +72,22 @@ class BackUp(unittest.TestCase):
         self.assertEqual([get(k) for k in kept], [b"older"])                        # what it replaced, kept
         self.assertIn("Restored 2 files", said)
 
+    def test_one_file_is_one_file(self):
+        """1.2.0 said 'Backing up 1 files' and '1 were already the same'."""
+        for f in (STATE, f"{paths.APPDIR}/system/neogeo.zip", f"{paths.APPDIR}/discs/Comet Dash.m3u", paths.LIBRARY):
+            os.remove(f)
+        os.remove(SETTINGS)                                                          # only the battery save left
+        said = self.make()
+        self.assertIn("Backing up 1 file (", said)
+        os.remove(SAVE)
+        code, said = self.restore()
+        self.assertIn(": 1 file.", said); self.assertIn("Restored 1 file.", said)
+        put(SETTINGS, '{"sound": true}'); self.make()                               # two files: one changes, one same
+        os.remove(SAVE)
+        code, said = self.restore()
+        self.assertIn("Restored 1 file; 1 was already the same.", said)
+        self.assertEqual([backup.files_text(n) for n in (0, 1, 2, 1204)], ["0 files", "1 file", "2 files", "1,204 files"])
+
     def test_a_newer_file_here_is_asked_about(self):
         self.make()
         put(SAVE, b"played since"); os.utime(SAVE, (time.time() + 60,) * 2)

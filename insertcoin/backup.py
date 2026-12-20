@@ -64,6 +64,11 @@ def default_name(folder=None):
     return name
 
 
+def files_text(n):
+    """'1 file', '2 files', '1,204 files'."""
+    return f"{n:,} file{'' if n == 1 else 's'}"
+
+
 def size_text(n):
     return f"{n / 1e9:.1f} GB" if n >= 1e9 else f"{n / 1e6:.0f} MB" if n >= 1e6 else f"{max(1, round(n / 1e3))} KB"
 
@@ -82,7 +87,7 @@ def make(target=None, out=sys.stdout):
     if total > free * 0.9:
         print(f"Not enough free space: the backup needs up to {size_text(total)} and {size_text(free)} is free.", file=out)
         return 1
-    print(f"Backing up {len(todo):,} files ({size_text(total)})...", file=out, flush=True)
+    print(f"Backing up {files_text(len(todo))} ({size_text(total)})...", file=out, flush=True)
     listing, part = {}, target + ".part"
     try:
         with zipfile.ZipFile(part, "w", zipfile.ZIP_DEFLATED, compresslevel=6) as z:
@@ -177,9 +182,9 @@ def restore(zpath, out=sys.stdout, ask=input):
                 if os.path.getmtime(dest) > info["time"] + SLACK: newer.append((arc, dest, data, info)); continue
             plan.append((arc, dest, data, info))
     made = time.strftime("%Y-%m-%d %H:%M", time.localtime(man.get("made", 0)))
-    print(f"Backup from {made} (Insert Coin {man.get('insert_coin', '?')}): {len(man['files']):,} files.", file=out)
+    print(f"Backup from {made} (Insert Coin {man.get('insert_coin', '?')}): {files_text(len(man['files']))}.", file=out)
     if newer:
-        print(f"{len(newer):,} file{'' if len(newer) == 1 else 's'} on this computer {'is' if len(newer) == 1 else 'are'} "
+        print(f"{files_text(len(newer))} on this computer {'is' if len(newer) == 1 else 'are'} "
               "newer than the backup's copy:", file=out)
         for arc, *_ in newer[:10]: print(f"  {arc}", file=out)
         if len(newer) > 10: print(f"  ...and {len(newer) - 10:,} more", file=out)
@@ -197,9 +202,9 @@ def restore(zpath, out=sys.stdout, ask=input):
         with open(dest + ".part", "wb") as f: f.write(data)
         os.replace(dest + ".part", dest)
         os.utime(dest, (info["time"], info["time"]))
-    print(f"Restored {len(plan):,} file{'' if len(plan) == 1 else 's'}" + (f"; {same:,} were already the same" if same else "") + ".",
+    print(f"Restored {files_text(len(plan))}" + (f"; {same:,} {'was' if same == 1 else 'were'} already the same" if same else "") + ".",
           file=out)
-    if kept: print(f"The {kept:,} file{'' if kept == 1 else 's'} it replaced {'is' if kept == 1 else 'are'} kept in {tilde(keep)}", file=out)
+    if kept: print(f"The {files_text(kept)} it replaced {'is' if kept == 1 else 'are'} kept in {tilde(keep)}", file=out)
     if plan and old_home and old_home != paths.HOME:
         print(f"Paths in {old_home} now point to {paths.HOME}.", file=out)
     lost = missing_games()

@@ -6,6 +6,8 @@
 #
 # The tag must match insertcoin/__init__.py's __version__, and CHANGELOG.md needs a "## [X.Y.Z]" section: it becomes
 # the release notes. A version with a "-" (1.2.0-rc.1) is published as a pre-release, so it never becomes Latest.
+# A regular release also gets Insert-Coin-Setup.exe and Insert-Coin-x86_64.AppImage (same files, no version in the
+# name) for the README's download buttons (.../releases/latest/download/<name>).
 # Run by hand (Run workflow), or after a change to the packaging on next, it builds and tests both without
 # publishing anything: the files are kept with the run.
 name: Release
@@ -107,5 +109,14 @@ jobs:
           printf '\nWindows: `Insert-Coin-%s-Setup.exe`. Linux: `Insert-Coin-%s-x86_64.AppImage`. See the README for how to start.\n' "$VERSION" "$VERSION" >> notes.md
           extra=(); case "$VERSION" in *-*) extra=(--prerelease --latest=false);; esac
           title="Insert Coin $VERSION"; case "$VERSION" in *-rc.*) title="$title (release candidate)";; esac
+          # a regular release also carries copies without the version in their names, so a link to
+          # .../releases/latest/download/Insert-Coin-Setup.exe (the README's buttons) is always the newest
+          if [ ${#extra[@]} -eq 0 ]; then
+            for f in "dl/Insert-Coin-$VERSION-Setup.exe" "dl/Insert-Coin-$VERSION-x86_64.AppImage"; do
+              plain="dl/$(basename "$f" | sed "s/-$VERSION-/-/")"
+              cp "$f" "$plain"
+              (cd dl && sha256sum "$(basename "$plain")" > "$(basename "$plain").sha256")
+            done
+          fi
           ls -l dl
           gh release create "$TAG" dl/Insert-Coin-* --verify-tag --title "$title" --notes-file notes.md "${extra[@]}"
