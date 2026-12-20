@@ -6,7 +6,7 @@ itself up, then plays your games.**
 Pick a system, scroll through the box art, press **A** to play. No keyboard, no settings menus: just your
 games, the way a console shows them.
 
-> **Status: 1.2.0**, now for Windows too. Tested on Linux Mint 22.3, Zorin OS 18 and Windows 11 with
+> **Status: 1.2.1**, now for Windows too. Tested on Linux Mint 22.3, Zorin OS 18 and Windows 11 with
 > Xbox-style and PlayStation controllers.
 > Found a rough edge? Please [report it](CONTRIBUTING.md).
 

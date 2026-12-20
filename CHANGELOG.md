@@ -7,6 +7,8 @@ Each version is also a [GitHub Release](https://github.com/Madmartigan1/insert-c
 
 ## [Unreleased]
 
+## [1.2.1] — 2026-12-20
+
 ### Fixed
 - `insert-coin --backup` and `--restore` said "1 files" and "1 were already the same" when a count was one.
 
