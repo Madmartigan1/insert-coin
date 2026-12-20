@@ -75,7 +75,7 @@ class App(Pads, Launcher, Screens, FirstRun, PadScreen, PairScreen):
 
     # -- display / input
     def open_display(self):
-        flags = 0 if self.shot else pygame.SCALED | (0 if self.windowed else pygame.FULLSCREEN)
+        flags = 0 if self.shot else pygame.SCALED | (window.RESIZABLE if self.windowed else pygame.FULLSCREEN)
         if self.windowed and not self.shot: window.prepare((W, H))
         self.screen = pygame.display.set_mode((W, H), flags, vsync=0 if self.shot else 1)
         if self.windowed and not self.shot: window.fit((W, H))     # not bigger than most of the screen

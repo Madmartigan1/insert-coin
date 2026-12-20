@@ -5,6 +5,12 @@ minor versions add features and patch versions fix bugs (before 1.0, minor versi
 things work).
 Each version is also a [GitHub Release](https://github.com/Madmartigan1/insert-coin/releases).
 
+## [Unreleased]
+
+### Fixed
+- The `--windowed` window can be resized now (drag its edges or maximise it); the picture keeps its
+  shape. It never could be, though the guide said so.
+
 ## [1.2.2] — 2026-12-20
 
 ### Fixed

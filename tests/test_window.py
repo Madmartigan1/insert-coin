@@ -27,9 +27,22 @@ class WindowSize(unittest.TestCase):
 
 
 
+class Resizable(unittest.TestCase):
+    """The window can be resized by hand (the menus' and the games'; it used not to be: 1.2.2 on a 4K iMac)."""
+    def test_menus_and_games_open_a_resizable_window(self):
+        root = pathlib.Path(__file__).resolve().parent.parent
+        for f in ("insertcoin/app.py", "engine.py"):
+            text = (root / f).read_text(encoding="utf-8")
+            self.assertIn("pygame.SCALED | (window.RESIZABLE if", text, f)
+
+    def test_it_is_pygames_resizable(self):
+        import pygame
+        self.assertEqual(window.RESIZABLE, pygame.RESIZABLE)
+
+
 class DrawnOnWindows(unittest.TestCase):
-    """Windows draws with Direct3D 9 by default, which shows only black in a window made smaller: such a window is
-    drawn with Direct3D 11 instead. Full screen, a window that fits, and Linux are left as they were."""
+    """Windows draws with Direct3D 9 by default, which shows only black in a resized window: every window (they can
+    all be resized by hand) is drawn with Direct3D 11 instead. Full screen and Linux are left as they were."""
     def pick(self, platform, desktop, already=None):
         env = {} if already is None else {"SDL_RENDER_DRIVER": already}
         with mock.patch.dict(os.environ, env, clear=False), mock.patch.object(window.sys, "platform", platform), \
@@ -43,8 +56,10 @@ class DrawnOnWindows(unittest.TestCase):
     def test_a_window_made_bigger(self):
         self.assertEqual(self.pick("win32", (3840, 2160)), "direct3d11")
 
+    def test_a_window_that_fits_can_still_be_resized_by_hand(self):
+        self.assertEqual(self.pick("win32", (2560, 1440)), "direct3d11")
+
     def test_left_alone_otherwise(self):
-        self.assertIsNone(self.pick("win32", (2560, 1440)))                        # it fits: not made smaller
         self.assertIsNone(self.pick("linux", (1920, 1080)))
         self.assertEqual(self.pick("win32", (1920, 1080), already="opengl"), "opengl")   # the player's own choice
 

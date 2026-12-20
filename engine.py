@@ -370,7 +370,7 @@ class Player:
         self.hw = None; self.gl = None                        # graphics-card cores (N64): see insertcoin/glvideo.py
         self.disk = None; self.disc_pick = 0                  # games on several discs: the core's disc control, if any
 
-        flags = 0 if shot or probe else pygame.SCALED | (0 if windowed else pygame.FULLSCREEN)
+        flags = 0 if shot or probe else pygame.SCALED | (window.RESIZABLE if windowed else pygame.FULLSCREEN)
         if windowed and not (shot or probe): window.prepare((W, H))
         self.screen = pygame.display.set_mode((W, H), flags, vsync=0 if shot or probe else 1)
         if windowed and not (shot or probe): window.fit((W, H))    # not bigger than most of the screen

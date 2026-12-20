@@ -6,8 +6,9 @@ makes that its smallest size. On a 1920 x 1080 screen that "window" is the whole
 the desktop (same shape as the picture), with a smaller smallest size, centred. Only when that is the size pygame opens
 anyway (a 2560 x 1440 desktop) is the window left as it is.
 
-On Windows SDL draws with Direct3D 9 by default, and that shows only black once the window has been resized; so a
-window that will be resized is drawn with Direct3D 11 there (prepare, before the window opens).
+The window can be resized by hand (RESIZABLE, down to SMALLEST; the picture keeps its shape, with bars). On Windows SDL
+draws with Direct3D 9 by default, and that shows only black once the window has been resized; so a window is drawn
+with Direct3D 11 there (prepare, before the window opens).
 
 On Windows a window only comes to the front when the program in front allows it, so Insert Coin and the game hand
 the front to each other (let_next_window_in, to_front). AllowSetForegroundWindow, SetForegroundWindow and
@@ -18,6 +19,7 @@ the SDL library pygame-ce ships.
 """
 import ctypes as C, os, sys
 
+RESIZABLE = 0x10                   # pygame.RESIZABLE: the player may resize the window
 SHARE = 0.75                       # at most three quarters of the desktop's width and height
 SMALLEST = (640, 360)              # what the player may shrink it to by hand
 
@@ -34,13 +36,11 @@ def size_for(drawn, desktop, share=SHARE):
 
 
 def prepare(drawn):
-    """Call before pygame.display.set_mode(drawn, SCALED) for a window. Windows: if the window will be resized,
-    have it drawn with Direct3D 11 (Direct3D 9 turns black when it is). A choice made in SDL_RENDER_DRIVER stays."""
+    """Call before pygame.display.set_mode(drawn, SCALED | RESIZABLE) for a window. Windows: have it drawn with
+    Direct3D 11, since any window can be resized now (Direct3D 9 turns black when it is). A choice made in
+    SDL_RENDER_DRIVER stays."""
     if sys.platform != "win32" or os.environ.get("SDL_RENDER_DRIVER"): return
-    try:
-        import pygame
-        if size_for(drawn, pygame.display.get_desktop_sizes()[0]): os.environ["SDL_RENDER_DRIVER"] = "direct3d11"
-    except Exception: pass
+    os.environ["SDL_RENDER_DRIVER"] = "direct3d11"
 
 
 SW_MINIMIZE, SW_RESTORE = 6, 9
@@ -99,13 +99,14 @@ def fit(drawn):
         from insertcoin import padinfo
         want = size_for(drawn, pygame.display.get_desktop_sizes()[0])
         lib = padinfo.sdl()
-        if not want or not lib: return None
+        if not lib: return None
         win = Window.from_display_module()
         lib.SDL_GetWindowFromID.restype = C.c_void_p; lib.SDL_GetWindowFromID.argtypes = [C.c_uint32]
         lib.SDL_SetWindowMinimumSize.argtypes = [C.c_void_p, C.c_int, C.c_int]
         handle = lib.SDL_GetWindowFromID(win.id)
         if not handle: return None
         lib.SDL_SetWindowMinimumSize(handle, *SMALLEST)           # pygame made the drawing size the smallest
+        if not want: return None
         win.size = want; win.position = pygame.WINDOWPOS_CENTERED
         return want
     except Exception:
