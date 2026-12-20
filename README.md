@@ -35,7 +35,7 @@ games, the way a console shows them.
 
 ## Contents
 
-- [Why Insert Coin](#why-insert-coin)
+- [Features](#features)
 - [What it plays](#what-it-plays)
 - [Get started](#get-started)
 - [Playing](#playing)
@@ -48,9 +48,9 @@ games, the way a console shows them.
 
 ---
 
-<a id="why-insert-coin"></a>
+<a id="features"></a>
 
-## ✨ Why Insert Coin
+## ✨ Features
 
 - 🎮 **Made for the couch:** everything works from the controller, from the first setup to the last save.
 - 🧭 **Sets itself up:** finds your game folders, downloads the emulators and box art, and tests what it can't recognise.
@@ -132,8 +132,18 @@ does the same there.
 ### Run from source
 
 Insert Coin is plain Python: you can run it straight from the source code, with Python 3.12 or newer and
-[pygame-ce](https://pyga.me/). Get the code with `git clone https://github.com/Madmartigan1/insert-coin.git`, or
-download the [latest version as a .zip](https://github.com/Madmartigan1/insert-coin/archive/refs/heads/main.zip).
+[pygame-ce](https://pyga.me/).
+
+**1. Get the code** with git:
+
+```bash
+git clone https://github.com/Madmartigan1/insert-coin.git
+```
+
+or without git: download the [latest version as a .zip](https://github.com/Madmartigan1/insert-coin/archive/refs/heads/main.zip)
+and unpack it (its folder is called `insert-coin-main`: use that name in the `cd` below).
+
+**2. Run it.**
 
 **On Linux** (Debian, Ubuntu and Mint need `sudo apt install python3-venv` first, and `p7zip-full` for
 `.7z` games):
