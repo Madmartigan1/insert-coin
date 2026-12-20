@@ -595,7 +595,7 @@ Start **Insert Coin** from your applications menu, or run:
 
 | Option | Effect |
 |---|---|
-| `--windowed` | Run in a window instead of fullscreen — games too (handy for testing next to a terminal) |
+| `--windowed` | Run in a window instead of fullscreen — games too (handy for testing next to a terminal). The window opens at three quarters of the screen and can be resized |
 | `--setup [FOLDER]` | Set up Insert Coin in the terminal: find the folders with your games (or use the ones named), get the databases, cores and BIOS files, build the library and offer box art; see [Setting up](#setting-up-first-run) |
 | `--shot DIR` | Render sample screens to PNG files in `DIR` and exit — no display needed (for testing) |
 | `--backup [FILE]` | Write your own things to one `.zip` (`~/insert-coin-backup-DATE.zip`, or the file or folder named): battery saves, save states and Continue points, the library, Favorites, Recently Played, disc lists, `~/.config/insert-coin` (every setting) and the BIOS folder. Not box art, cores, databases or games. Every file is read back and checked against the list (`backup.json`, with sha256s) |

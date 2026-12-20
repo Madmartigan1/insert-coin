@@ -1,4 +1,4 @@
-"""--windowed: the window is at most three quarters of the desktop either way (drawn at 1920 x 1080 and scaled)."""
+"""--windowed: the window is three quarters of the desktop either way (drawn at 1920 x 1080 and scaled)."""
 import support  # noqa: F401  (must come first: points HOME etc. at a temp dir)
 import os, pathlib, unittest
 from unittest import mock
@@ -6,9 +6,13 @@ from insertcoin import window
 
 
 class WindowSize(unittest.TestCase):
-    def test_a_big_desktop_keeps_the_window_as_it_was(self):
+    def test_a_desktop_where_pygame_opens_it_right_keeps_it(self):
         self.assertIsNone(window.size_for((1920, 1080), (2560, 1440)))            # exactly three quarters
-        self.assertIsNone(window.size_for((1920, 1080), (3840, 2160)))
+
+    def test_big_desktops_get_three_quarters_too(self):
+        self.assertEqual(window.size_for((1920, 1080), (3840, 2160)), (2880, 1620))   # 4K: pygame doubled it = full
+        self.assertEqual(window.size_for((1920, 1080), (5120, 2880)), (3840, 2160))   # 5K
+        self.assertIsNone(window.size_for((1920, 1080), (3440, 1440)))            # ultrawide: the height decides, 1:1
 
     def test_a_desktop_the_size_of_the_picture_gets_a_smaller_window(self):
         self.assertEqual(window.size_for((1920, 1080), (1920, 1080)), (1440, 810))
@@ -35,6 +39,9 @@ class DrawnOnWindows(unittest.TestCase):
 
     def test_a_window_made_smaller(self):
         self.assertEqual(self.pick("win32", (1920, 1080)), "direct3d11")
+
+    def test_a_window_made_bigger(self):
+        self.assertEqual(self.pick("win32", (3840, 2160)), "direct3d11")
 
     def test_left_alone_otherwise(self):
         self.assertIsNone(self.pick("win32", (2560, 1440)))                        # it fits: not made smaller

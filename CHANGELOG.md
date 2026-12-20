@@ -7,6 +7,10 @@ Each version is also a [GitHub Release](https://github.com/Madmartigan1/insert-c
 
 ## [Unreleased]
 
+### Fixed
+- `--windowed` now always opens at three quarters of the screen. On a 4K screen the window used to fill
+  the whole screen (pygame doubles the picture there), and on other big screens it took less.
+
 ### Changed
 - A new look for the README: download buttons, badges, a short demo, and how to run Insert Coin from
   the source code on Linux and Windows.

@@ -1,12 +1,13 @@
 """The size of Insert Coin's window with --windowed: the screens are drawn at 1920 x 1080 and scaled to the window.
 
-pygame opens such a window at the drawing size (or a whole multiple of it), and also makes that its smallest size. On
-a big desktop (2560 x 1440 and up) that leaves room around it, but on a 1920 x 1080 screen the "window" is the whole
-screen, and it can't be made smaller. So a window that would take more than SHARE of the desktop either way is opened
-at SHARE of it instead (same shape), with a smaller smallest size, centred; a bigger desktop gets the window as before.
+pygame opens such a window at the drawing size, or the biggest whole multiple of it that fits the desktop, and also
+makes that its smallest size. On a 1920 x 1080 screen that "window" is the whole screen and can't be made smaller; on a
+4K screen (3840 x 2160) pygame doubles it, so it is the whole screen again. So the window is always opened at SHARE of
+the desktop (same shape as the picture), with a smaller smallest size, centred. Only when that is the size pygame opens
+anyway (a 2560 x 1440 desktop) is the window left as it is.
 
-On Windows SDL draws with Direct3D 9 by default, and that shows only black once the window has been made smaller;
-so a window that will be made smaller is drawn with Direct3D 11 there (prepare, before the window opens).
+On Windows SDL draws with Direct3D 9 by default, and that shows only black once the window has been resized; so a
+window that will be resized is drawn with Direct3D 11 there (prepare, before the window opens).
 
 On Windows a window only comes to the front when the program in front allows it, so Insert Coin and the game hand
 the front to each other (let_next_window_in, to_front). AllowSetForegroundWindow, SetForegroundWindow and
@@ -22,15 +23,18 @@ SMALLEST = (640, 360)              # what the player may shrink it to by hand
 
 
 def size_for(drawn, desktop, share=SHARE):
-    """The window size for a picture drawn at `drawn` on a desktop of `desktop`; None = as pygame opens it."""
+    """The window size for a picture drawn at `drawn` on a desktop of `desktop`: `share` of the desktop, in the
+    picture's shape. None = leave it as pygame opens it (no desktop size, or that size is the drawing size)."""
     (w, h), (dw, dh) = drawn, desktop
-    if not dw or not dh or (w <= dw * share and h <= dh * share): return None
+    if not dw or not dh: return None
     k = min(dw * share / w, dh * share / h)
-    return max(SMALLEST[0], round(w * k)), max(SMALLEST[1], round(h * k))
+    want = max(SMALLEST[0], round(w * k)), max(SMALLEST[1], round(h * k))
+    opens_as_is = w * 2 > dw or h * 2 > dh                    # pygame can't double it there, so it opens it 1:1
+    return None if want == (w, h) and opens_as_is else want
 
 
 def prepare(drawn):
-    """Call before pygame.display.set_mode(drawn, SCALED) for a window. Windows: if the window will be made smaller,
+    """Call before pygame.display.set_mode(drawn, SCALED) for a window. Windows: if the window will be resized,
     have it drawn with Direct3D 11 (Direct3D 9 turns black when it is). A choice made in SDL_RENDER_DRIVER stays."""
     if sys.platform != "win32" or os.environ.get("SDL_RENDER_DRIVER"): return
     try:
