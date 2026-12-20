@@ -46,6 +46,10 @@ python3 -m venv .venv
 .venv/bin/pip install pygame-ce
 ```
 
+On Windows (PowerShell), the same with `py -m venv .venv` and `.venv\Scripts\pip install pygame-ce`; use
+`.venv\Scripts\python` wherever this page says `.venv/bin/python`. The tests run the same way there; 7-Zip
+from [7-zip.org](https://www.7-zip.org/) lets the `.7z` tests run instead of being skipped.
+
 Run it in a window while developing:
 
 ```bash

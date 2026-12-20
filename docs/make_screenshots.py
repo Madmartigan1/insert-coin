@@ -3,9 +3,14 @@
 
 Every game here is fictional and all artwork (box art, snapshots, title screens) is drawn by this
 script, so the screenshots contain no third-party artwork and nothing from a real game collection.
-Your own RetroArch setup is never read: everything happens in a throwaway home folder.
+Your own setup is never read: every folder Insert Coin uses (also Windows' %APPDATA% and %LOCALAPPDATA%) points
+into a throwaway home folder, and nothing is saved unless that holds and only the demo systems are shown.
 
     python3 docs/make_screenshots.py            # writes docs/screenshots/*.png
+    python3 docs/make_screenshots.py --gif DIR  # writes the frames of docs/demo.gif into DIR (see make_gif below)
+    python3 docs/make_screenshots.py --social FILE   # the 1280 x 640 picture GitHub shows when the repo is shared
+
+Render on Linux with the Ubuntu / DejaVu fonts, so new images match the others.
 """
 import hashlib, json, os, random, runpy, sys, tempfile, time
 
@@ -122,10 +127,39 @@ def build_home(pygame, root):
     json.dump({"version": "1.5", "items": [items[g] for g in RECENT]}, open(os.path.join(ra, "content_history.lpl"), "w"))
 
 
-def main():
+def sealed_home():
+    """A throwaway home folder that every folder Insert Coin uses points into (Linux and Windows), with a stand-in
+    `retroarch` command on PATH so the demo library is read from its RetroArch-style playlists."""
     root = tempfile.mkdtemp(prefix="insert-coin-demo-")
-    os.environ.update(HOME=root, SDL_VIDEODRIVER="dummy", SDL_AUDIODRIVER="dummy",
-                      INSERT_COIN_CONFIG=os.path.join(root, ".config", "insert-coin"))
+    bindir = os.path.join(root, "bin"); os.makedirs(bindir)
+    for name in ("retroarch", "retroarch.bat"):                  # only looked up, never run
+        with open(os.path.join(bindir, name), "w") as f: f.write("exit 0\n")
+        os.chmod(os.path.join(bindir, name), 0o755)
+    os.environ.update(HOME=root, USERPROFILE=root, SDL_VIDEODRIVER="dummy", SDL_AUDIODRIVER="dummy",
+                      APPDATA=os.path.join(root, ".config"),                 # Windows: RetroArch = %APPDATA%/RetroArch
+                      LOCALAPPDATA=os.path.join(root, ".local", "share"),
+                      XDG_CONFIG_HOME=os.path.join(root, ".config"), XDG_DATA_HOME=os.path.join(root, ".local", "share"),
+                      XDG_CACHE_HOME=os.path.join(root, ".cache"), XDG_STATE_HOME=os.path.join(root, ".local", "state"),
+                      INSERT_COIN_CONFIG=os.path.join(root, ".config", "insert-coin"),
+                      INSERT_COIN_REGISTRY="Software\\Insert Coin demo",
+                      PATH=bindir + os.pathsep + os.environ.get("PATH", ""))
+    for k in ("INSERT_COIN_SAVES", "INSERT_COIN_STATES", "INSERT_COIN_SYSTEM"): os.environ.pop(k, None)
+    return root
+
+
+def check_sealed(app, root):
+    """Refuse to go on unless every folder is in the throwaway home and only demo systems are in the library."""
+    import paths
+    top = paths.slash(root).rstrip("/") + "/"
+    outside = [n for n in ("HOME", "RA", "APPDIR", "CACHE", "LOGDIR", "CONFDIR", "SAVES", "STATES", "SYSTEM",
+                           "THUMBNAILS", "LIBRARY") if not (getattr(paths, n, top) + "/").startswith(top)]
+    real = [s["id"] for s in app.lib.systems if not s["special"] and s["id"] not in SYSTEMS]
+    if outside or real or not app.lib.systems:
+        sys.exit(f"Not sealed off from the real setup (folders outside: {outside}; other systems: {real}): nothing saved")
+
+
+def main():
+    root = sealed_home()
     import pygame
     pygame.init()
     build_home(pygame, root)
@@ -133,8 +167,11 @@ def main():
     for k, (pl, (name, maker, colour, _)) in enumerate(SYSTEMS.items()):   # friendly names + order for the demo systems
         m["FRIENDLY"][pl] = (name, maker, colour); m["ORDER"][pl] = k
     app = m["App"](shot=OUT); app.running = True
+    check_sealed(app, root)
     real_strftime = time.strftime                          # a fixed clock, so re-renders don't differ
     time.strftime = lambda fmt, *a: real_strftime(fmt, *a) if a else "20:15"   # (dates of given times stay)
+    if "--gif" in sys.argv: return make_gif(app, pygame, sys.argv[sys.argv.index("--gif") + 1])
+    if "--social" in sys.argv: return make_social(app, pygame, sys.argv[sys.argv.index("--social") + 1])
     os.makedirs(OUT, exist_ok=True)
 
     def save(name):
@@ -214,6 +251,64 @@ def main():
     pygame.image.save(pygame.transform.smoothscale(sheet, (SIZE[0], int(SIZE[0] * sheet.get_height() / W))),
                       os.path.join(OUT, "button_hints.png"))
     print("wrote", os.path.join("docs", "screenshots", "button_hints.png"))
+
+
+def make_gif(app, pygame, folder):
+    """The frames of docs/demo.gif (960 x 540, 15 per second): home, a few systems, into the games, through them,
+    the versions list, back, and a search. Encode them with ffmpeg (two passes for a good 256-colour palette):
+        ffmpeg -framerate 15 -i DIR/%04d.png -vf "palettegen=stats_mode=diff" pal.png
+        ffmpeg -framerate 15 -i DIR/%04d.png -i pal.png -lavfi "paletteuse=dither=bayer:bayer_scale=4" -loop 0 docs/demo.gif"""
+    os.makedirs(folder, exist_ok=True)
+    n = [0]
+    def frames(seconds):                               # the app draws 60 times a second; every 4th is kept
+        for _ in range(round(seconds * 15)):
+            for _ in range(4): app.draw()
+            pygame.image.save(pygame.transform.smoothscale(app.screen, (960, 540)), os.path.join(folder, f"{n[0]:04d}.png"))
+            n[0] += 1
+    def press(*acts, wait=0.45):
+        for a in acts: app.press(a); frames(wait)
+    app.style = "xbox"
+    app.si = next(i for i, s in enumerate(app.lib.systems) if s["id"] == "Pixel Forge - Arcade Cabinet")
+    app.spos = float(app.si); frames(1.2)
+    press("right", "right", "right", wait=0.5); press("left", "left", wait=0.5); frames(0.4)   # back to 16-Bit Console
+    press("a", wait=0.9)
+    press("right", "right", "right", "right", wait=0.4); frames(0.6)
+    press("x", wait=1.4); press("b", wait=0.5); press("b", wait=0.6)
+    app.open_search(); frames(0.5)
+    for ch in "comet": app.type_key(ch); frames(0.2)
+    frames(1.6)
+    print("wrote", n[0], "frames into", folder)
+
+
+def make_social(app, pygame, path):
+    """The repository's social preview (1280 x 640): logo, name and tagline beside the demo game screen.
+    Uploaded by hand: GitHub > Settings > General > Social preview."""
+    W, H = 1280, 640
+    app.style = "xbox"
+    app.si = next(i for i, s in enumerate(app.lib.systems) if s["id"] == "Pixel Forge - 16-Bit Console")
+    app.spos = float(app.si); app.screen_mode = "games"
+    app.gi[app.sys["id"]] = next(k for k, g in enumerate(app.games()) if g.title == "Ember Quest")
+    app.gpos = float(app.cur_gi())
+    for _ in range(45): app.draw()
+    card = pygame.Surface((W, H))
+    for y in range(H):                                          # deep blue to near black
+        t = y / H; card.fill((int(28 - 18 * t), int(24 - 14 * t), int(64 - 40 * t)), (0, y, W, 1))
+    shot = pygame.transform.smoothscale(app.screen, (720, 405))
+    frame = pygame.Rect(0, 0, 732, 417); frame.midright = (W - 40, H // 2)
+    pygame.draw.rect(card, (232, 182, 60), frame, border_radius=14)
+    card.blit(shot, shot.get_rect(center=frame.center))
+    logo = pygame.image.load(os.path.join(HERE, "..", "packaging", "insert-coin.png")).convert_alpha()
+    logo = pygame.transform.smoothscale(logo, (150, 150)); card.blit(logo, (60, 92))
+    fp = pygame.font.match_font("ubuntu,notosans,dejavusans", bold=True)
+    fr = pygame.font.match_font("ubuntu,notosans,dejavusans")
+    def text(s, size, y, colour, bold=True):
+        img = pygame.font.Font(fp if bold else fr, size).render(s, True, colour); card.blit(img, (60, y))
+    text("Insert Coin", 64, 262, (255, 255, 255))
+    for k, line in enumerate(("A console-style game player", "made for the controller")):
+        text(line, 30, 350 + 40 * k, (215, 220, 235), bold=False)
+    text("Linux  ·  Windows  ·  open source", 24, 470, (232, 182, 60))
+    pygame.image.save(card, path)
+    print("wrote", path)
 
 
 if __name__ == "__main__":

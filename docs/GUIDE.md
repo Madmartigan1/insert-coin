@@ -533,6 +533,23 @@ insert-coin --autostart on        # or: ~/.local/share/insert-coin/insert-coin -
 
 (`--autostart off` switches it off again; the setup also asks.)
 
+#### On Windows
+
+The installer is the easy way. To run it from the source code instead, install Python 3.12 or newer from
+[python.org](https://www.python.org/downloads/windows/) (it brings the `py` launcher) and
+[7-Zip](https://www.7-zip.org/) (Insert Coin reads `.7z` games with it), then in PowerShell:
+
+```powershell
+git clone https://github.com/Madmartigan1/insert-coin.git $HOME\insert-coin
+cd $HOME\insert-coin
+py -m venv .venv
+.venv\Scripts\pip install pygame-ce
+.venv\Scripts\python insert_coin.py
+```
+
+Every option works the same: `.venv\Scripts\python insert_coin.py --setup`, `--windowed`, and so on.
+`--autostart on` makes Windows start it at log-in with `pythonw.exe` from that environment.
+
 ## Getting artwork: `sync_thumbnails.py`
 
 The easy way: **Download box art** in the B menu, or `insert-coin --art`. Both run the script below.

@@ -1,19 +1,54 @@
-# Insert Coin
+<div align="center">
 
-**A console-style game player for Linux and Windows, made for the controller: point it at your game folders and it sets
-itself up, then plays your games.**
+<img src="packaging/insert-coin.png" width="128" alt="Insert Coin's logo: a gold coin with a play sign">
+
+<h1>Insert Coin</h1>
+
+<p><b>A console-style game player for Linux and Windows, made for the controller.</b><br>
+Point it at your game folders: it sets itself up, then plays your games.</p>
+
+<p>
+<a href="https://github.com/Madmartigan1/insert-coin/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/Madmartigan1/insert-coin?label=release&color=e8b63c"></a>
+<img alt="Platforms: Linux and Windows" src="https://img.shields.io/badge/platforms-Linux%20%7C%20Windows-1f6feb">
+<a href="https://github.com/Madmartigan1/insert-coin/actions/workflows/tests.yml"><img alt="Tests" src="https://img.shields.io/github/actions/workflow/status/Madmartigan1/insert-coin/tests.yml?branch=main&label=tests"></a>
+<a href="https://github.com/Madmartigan1/insert-coin/releases"><img alt="Downloads" src="https://img.shields.io/github/downloads/Madmartigan1/insert-coin/total?color=8957e5"></a>
+<a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/github/license/Madmartigan1/insert-coin?color=2ea043"></a>
+<img alt="Status: stable" src="https://img.shields.io/badge/status-stable-2ea043">
+</p>
+
+<p>
+<a href="https://github.com/Madmartigan1/insert-coin/releases/latest/download/Insert-Coin-Setup.exe"><img alt="Download for Windows" src="https://img.shields.io/badge/Download_for-Windows-0078D4?style=for-the-badge&logo=data:image/svg%2bxml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0id2hpdGUiPjxwYXRoIGQ9Ik0xIDMuNWw5LTEuMlYxMUgxek0xMSAyLjJMMjMgLjVWMTFIMTF6TTEgMTJoOXY4LjdsLTktMS4yek0xMSAxMmgxMnYxMS41bC0xMi0xLjd6Ii8+PC9zdmc+"></a>
+<a href="https://github.com/Madmartigan1/insert-coin/releases/latest/download/Insert-Coin-x86_64.AppImage"><img alt="Download for Linux" src="https://img.shields.io/badge/Download_for-Linux-FCC624?style=for-the-badge&logo=linux&logoColor=black"></a>
+<a href="#run-from-source"><img alt="Source code" src="https://img.shields.io/badge/Source-code-24292F?style=for-the-badge&logo=github&logoColor=white"></a>
+</p>
+
+<img src="docs/demo.gif" width="800" alt="Insert Coin in motion: scrolling through the systems, opening one, browsing its box art, the Versions list, and a search, all from a made-up demo library">
+
+</div>
 
 Pick a system, scroll through the box art, press **A** to play. No keyboard, no settings menus: just your
 games, the way a console shows them.
+
+---
+
+<a id="why-insert-coin"></a>
+
+## ✨ Why Insert Coin
+
+- 🎮 **Made for the couch:** everything works from the controller, from the first setup to the last save.
+- 🧭 **Sets itself up:** finds your game folders, downloads the emulators and box art, and tests what it can't recognise.
+- 🕹️ **Plays the classics:** NES to PlayStation and N64, plus thousands of arcade games.
+- 💾 **Never lose your place:** battery saves, 4 save-state slots per game, and *Continue where you left off*.
+- 👥 **Two players:** connect a second controller and play; Bluetooth pairing right from the pad on Linux.
+- 🔓 **Open source and private:** MIT licensed, no account, no tracking; your games stay on your computer.
 
 > **Status: 1.2.1**, now for Windows too. Tested on Linux Mint 22.3, Zorin OS 18 and Windows 11 with
 > Xbox-style and PlayStation controllers.
 > Found a rough edge? Please [report it](CONTRIBUTING.md).
 
-![Insert Coin's game screen: a box-art carousel over a blurred in-game snapshot, with the title screen in a side panel](docs/screenshots/games.png)
-
 ## Contents
 
+- [Why Insert Coin](#why-insert-coin)
 - [What it plays](#what-it-plays)
 - [Get started](#get-started)
 - [Playing](#playing)
@@ -24,7 +59,11 @@ games, the way a console shows them.
 - [More](#more)
 - [Credits](#credits) · [Legal](#legal) · [License](#license)
 
-## What it plays
+---
+
+<a id="what-it-plays"></a>
+
+## 🕹️ What it plays
 
 | | |
 |---|---|
@@ -38,7 +77,11 @@ Insert Coin includes **no games, BIOS files or box art**: you bring your own gam
 (x86_64) Linux and on Windows 10 and 11 (64-bit). The emulation is done by libretro *cores*, open-source emulators that the setup downloads
 for you and Insert Coin runs itself.
 
-## Get started
+---
+
+<a id="get-started"></a>
+
+## 🚀 Get started
 
 **On Linux:**
 
@@ -84,14 +127,51 @@ With no games yet, the **setup** opens, all on the controller:
 Added more games later? **B** on the home screen → **Find games**. Prefer the terminal? `insert-coin --setup`
 does the same there.
 
-## Playing
+<a id="run-from-source"></a>
+
+### Run from source
+
+Insert Coin is plain Python: you can run it straight from the source code, with Python 3.12 or newer and
+[pygame-ce](https://pyga.me/). Get the code with `git clone https://github.com/Madmartigan1/insert-coin.git`, or
+download the [latest version as a .zip](https://github.com/Madmartigan1/insert-coin/archive/refs/heads/main.zip).
+
+**On Linux** (Debian, Ubuntu and Mint need `sudo apt install python3-venv` first):
+
+```bash
+cd insert-coin
+python3 -m venv .venv
+.venv/bin/pip install pygame-ce
+.venv/bin/python insert_coin.py
+```
+
+**On Windows** (Python from [python.org](https://www.python.org/downloads/windows/), and
+[7-Zip](https://www.7-zip.org/) for `.7z` games), in PowerShell:
+
+```powershell
+cd insert-coin
+py -m venv .venv
+.venv\Scripts\pip install pygame-ce
+.venv\Scripts\python insert_coin.py
+```
+
+Every command in this README works the same way: `.venv/bin/python insert_coin.py --setup`, and so on. The
+[full guide](docs/GUIDE.md#from-the-source-code) adds a launcher command and a menu entry on Linux, and
+[CONTRIBUTING](CONTRIBUTING.md) has the tests and the builds.
+
+---
+
+<a id="playing"></a>
+
+## 🎮 Playing
 
 | | |
 |---|---|
-| ![Home screen: a carousel of systems, each with a fan of its box art](docs/screenshots/home.png) | ![The built-in player's pause menu: Resume, Save state, Load state, Picture, Controls, Quit game](docs/screenshots/game_menu.png) |
-| **Home**: every system, plus Search, Favorites and Recently Played | **Game menu**: Select + Start during a game |
+| ![Home screen: a carousel of systems, each with a fan of its box art](docs/screenshots/home.png) | ![A system's games: a box-art carousel over a blurred in-game snapshot, with the title screen in a side panel](docs/screenshots/games.png) |
+| **Home**: every system, plus Search, Favorites and Recently Played | **Games**: box art, title screen and snapshot |
 | ![Search: an on-screen keyboard, with the matching games listed as you type](docs/screenshots/search.png) | ![The Versions list: one game in five versions, the best one first](docs/screenshots/versions.png) |
 | **Search**: by name, year, decade or company | **Versions**: regions, revisions and translations under one game |
+| ![The built-in player's pause menu: Resume, Save state, Load state, Picture, Controls, Quit game](docs/screenshots/game_menu.png) | ![Save state slots: four slots, three used, each with a picture and the date](docs/screenshots/game_states.png) |
+| **Game menu**: Select + Start during a game | **Save states**: 4 slots per game, with a picture and the date |
 
 | Controller (Xbox names) | Keyboard | Action |
 |---|---|---|
@@ -122,7 +202,11 @@ versions grouped, or every file listed), **Find games**, **Download box art**, *
 (If RetroArch is installed too, two more rows, **Player** and **Library**, choose between it and Insert Coin:
 see the [full guide](docs/GUIDE.md#built-in-player).)
 
-## Controllers
+---
+
+<a id="controllers"></a>
+
+## 🎛️ Controllers
 
 Xbox, PlayStation, Switch and most other pads are recognised as soon as they're plugged in or switched on,
 wired or Bluetooth. Two players? Just connect two controllers.
@@ -151,7 +235,11 @@ Like a console, Insert Coin switches a wireless controller off after 10 minutes 
 battery. Press its home button (PS, Xbox…) to wake it. A game being played never loses a controller this way;
 a paused one does. Change the time with `insert-coin --controller-timeout MINUTES` (or `off`).
 
-## Commands
+---
+
+<a id="commands"></a>
+
+## ⌨️ Commands
 
 Everything works from the controller, but the `insert-coin` command has a few handy extras:
 
@@ -186,7 +274,11 @@ A change takes effect the next time a game starts. The arcade emulators (FBNeo, 
 settings only after you have played one of their games once. More in the
 [full guide](docs/GUIDE.md#emulator-settings---options).
 
-## Troubleshooting
+---
+
+<a id="troubleshooting"></a>
+
+## 🛠️ Troubleshooting
 
 | Problem | What to try |
 |---|---|
@@ -200,7 +292,11 @@ settings only after you have played one of their games once. More in the
 
 More answers in the [full guide](docs/GUIDE.md#troubleshooting).
 
-## Updating and uninstalling
+---
+
+<a id="updating-and-uninstalling"></a>
+
+## 🔄 Updating and uninstalling
 
 **To update**, download the new AppImage, delete the old one and start the new one once. On Windows, run the
 new installer. Your library, box art, saves and settings stay.
@@ -225,7 +321,11 @@ keep your saves).
 `insert-coin --restore` the file there. Box art, emulators and game databases aren't in the backup: the setup
 gets them again.
 
-## More
+---
+
+<a id="more"></a>
+
+## 📚 More
 
 - **[The full guide](docs/GUIDE.md)**: every option and file, the built-in player in detail, browser and Flash
   games, using Insert Coin together with RetroArch, and running it from the source code.
@@ -237,7 +337,11 @@ gets them again.
   [0.8.2](https://github.com/Madmartigan1/insert-coin/blob/v0.8.2/README.md)
   (all of them on the [releases page](https://github.com/Madmartigan1/insert-coin/releases)).
 
-## Credits
+---
+
+<a id="credits"></a>
+
+## 🙏 Credits
 
 Insert Coin stands on the work of many other people. Thank you to all of them.
 
@@ -307,7 +411,11 @@ buildbot (or copies RetroArch's, if you have it), and each keeps its own license
   ISO 9660 file system (ECMA-119) and the disc's `SYSTEM.CNF`, as documented publicly (for example the
   [psx-spx](https://psx-spx.consoledev.net) pages). Disc lists (`.m3u`) follow the libretro convention.
 
-## Legal
+---
+
+<a id="legal"></a>
+
+## ⚖️ Legal
 
 Insert Coin is an independent project and is not affiliated with or endorsed by RetroArch, libretro, or any
 game or console maker. All product names and trademarks belong to their owners.
@@ -316,7 +424,11 @@ Insert Coin does not include, download or distribute games, BIOS files or copyri
 you are legally entitled to. Box art comes from the libretro thumbnails project and remains subject to its
 owners' rights.
 
-## License
+---
+
+<a id="license"></a>
+
+## 📄 License
 
 [MIT](LICENSE) © 2026 Aleksandar Kamber
 
