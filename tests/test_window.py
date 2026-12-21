@@ -35,6 +35,17 @@ class Resizable(unittest.TestCase):
             text = (root / f).read_text(encoding="utf-8")
             self.assertIn("pygame.SCALED | (window.RESIZABLE if", text, f)
 
+    def test_a_window_still_open_is_closed_before_a_resizable_one_is_made(self):
+        import pygame
+        import insert_coin as ic
+        with mock.patch("shutil.which", return_value=None):
+            app = ic.App(windowed=True)
+        old = app.screen
+        with mock.patch("pygame.display.quit", wraps=pygame.display.quit) as closed:
+            app.open_display()
+        self.assertTrue(closed.called)
+        self.assertIsNot(app.screen, old)
+
     def test_it_is_pygames_resizable(self):
         import pygame
         self.assertEqual(window.RESIZABLE, pygame.RESIZABLE)

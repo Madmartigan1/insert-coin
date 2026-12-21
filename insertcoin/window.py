@@ -6,7 +6,10 @@ makes that its smallest size. On a 1920 x 1080 screen that "window" is the whole
 the desktop (same shape as the picture), with a smaller smallest size, centred. Only when that is the size pygame opens
 anyway (a 2560 x 1440 desktop) is the window left as it is.
 
-The window can be resized by hand (RESIZABLE, down to SMALLEST; the picture keeps its shape, with bars). On Windows SDL
+The window can be resized by hand (RESIZABLE, down to SMALLEST; the picture keeps its shape, with bars). pygame-ce
+2.5.8 crashes (a callback without the GIL) when such a window is made again while it is still open, so it must be
+closed first (App.open_display does; reproduced 2026-12-20: 60 re-makes in place crash, with display.quit between
+they don't). On Windows SDL
 draws with Direct3D 9 by default, and that shows only black once the window has been resized; so a window is drawn
 with Direct3D 11 there (prepare, before the window opens).
 
