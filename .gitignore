@@ -4,5 +4,6 @@ __pycache__/
 venv/
 !docs/screenshots/*.png
 !packaging/insert-coin.png
+!packaging/insert-coin-small.png
 !docs/social-preview.png
 dist/

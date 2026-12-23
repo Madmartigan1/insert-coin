@@ -88,7 +88,7 @@ echo "Insert Coin..."
 SRC="$APP/insert-coin"
 mkdir -p "$SRC/packaging"
 cp -r "$REPO"/{insert_coin.py,engine.py,paths.py,sync_thumbnails.py,insertcoin,LICENSE,README.md,CHANGELOG.md} "$SRC/"
-cp "$REPO/packaging/insert-coin.png" "$SRC/packaging/"
+cp "$REPO"/packaging/{insert-coin.png,insert-coin-small.png} "$SRC/packaging/"
 find "$SRC" -name "__pycache__" -prune -exec rm -rf {} +
 # Compiled now, and never checked against the .py files: Python then writes nothing in the program's folder.
 "$PY" -m compileall -q --invalidation-mode unchecked-hash "$(cygpath -w "$LIB")" "$(cygpath -w "$SRC")" >/dev/null
@@ -102,19 +102,21 @@ printf '%s\r\n' \
     'set PYTHONPATH=' \
     '"%~dp0python\python.exe" "%~dp0insert-coin\insert_coin.py" %*' > "$APP/insert-coin.cmd"
 
-echo "Icon..."                                                       # the coin, at the sizes Windows shows
-"$PY" - "$(cygpath -w "$REPO/packaging/insert-coin.png")" "$(cygpath -w "$APP/insert-coin.ico")" <<'PY'
+echo "Icon..."                                                       # the coin, at the sizes Windows shows (a plainer one up to 32)
+"$PY" - "$(cygpath -w "$REPO/packaging/insert-coin.png")" "$(cygpath -w "$REPO/packaging/insert-coin-small.png")" \
+    "$(cygpath -w "$APP/insert-coin.ico")" <<'PY'
 import io, os, struct, sys
 os.environ["PYGAME_HIDE_SUPPORT_PROMPT"] = "1"
 import pygame
-src = pygame.image.load(sys.argv[1])
+large, small = pygame.image.load(sys.argv[1]), pygame.image.load(sys.argv[2])
 pngs = []
 for n in (16, 24, 32, 48, 64, 256):
+    src = small if n <= 32 else large
     b = io.BytesIO(); pygame.image.save(pygame.transform.smoothscale(src, (n, n)), b, "icon.png"); pngs.append((n, b.getvalue()))
 head, data, at = struct.pack("<HHH", 0, 1, len(pngs)), b"", 6 + 16 * len(pngs)
 for n, png in pngs:
     head += struct.pack("<BBBBHHII", n % 256, n % 256, 0, 0, 1, 32, len(png), at + len(data)); data += png
-open(sys.argv[2], "wb").write(head + data)
+open(sys.argv[3], "wb").write(head + data)
 PY
 
 echo "Licenses..."

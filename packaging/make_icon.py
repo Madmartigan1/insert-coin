@@ -1,6 +1,9 @@
 #!/usr/bin/env python3
-"""Draws Insert Coin's icon (packaging/insert-coin.png, 256 x 256): a gold coin with a play sign.
-Original artwork made in code, so it can be redrawn at any size: python3 packaging/make_icon.py [SIZE]"""
+"""Draws Insert Coin's small icon (packaging/insert-coin-small.png, 256 x 256): a gold coin with a play sign.
+Original artwork made in code, so it can be redrawn at any size: python3 packaging/make_icon.py [SIZE]
+
+It is shown at 32 pixels and below and in the taskbar, where its plain play sign is easy to read. The bigger sizes
+use packaging/insert-coin.png, a richer version that Google's Gemini made from this script (see README, Credits)."""
 import math, os, sys
 os.environ.setdefault("SDL_VIDEODRIVER", "dummy")
 import pygame
@@ -33,6 +36,6 @@ def coin(size=256):
 if __name__ == "__main__":
     size = int(sys.argv[1]) if len(sys.argv) > 1 else 256
     pygame.init()
-    out = os.path.join(HERE, "insert-coin.png" if size == 256 else f"insert-coin-{size}.png")
+    out = os.path.join(HERE, "insert-coin-small.png" if size == 256 else f"insert-coin-small-{size}.png")
     pygame.image.save(coin(size), out)
     print(out)

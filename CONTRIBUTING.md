@@ -110,7 +110,8 @@ games, BIOS files or box art in it. Try a build in a throwaway home folder befor
 mkdir -p /tmp/ic-home && HOME=/tmp/ic-home dist/Insert-Coin-*-x86_64.AppImage --setup ~/Games
 ```
 
-The icon is drawn by `packaging/make_icon.py`.
+The icon comes in two versions: `packaging/insert-coin.png` for the big sizes (made with Google's Gemini) and
+`packaging/insert-coin-small.png` for 32 pixels and below and the taskbar (drawn by `packaging/make_icon.py`).
 
 ### Building the Windows installer
 

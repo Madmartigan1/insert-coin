@@ -26,7 +26,7 @@ from paths import HERE
 RESIZABLE = 0x10                   # pygame.RESIZABLE: the player may resize the window
 SHARE = 0.75                       # at most three quarters of the desktop's width and height
 SMALLEST = (640, 360)              # what the player may shrink it to by hand
-ICON = f"{HERE}/packaging/insert-coin.png"
+ICON = f"{HERE}/packaging/insert-coin-small.png"      # the plain coin: easier to read at a taskbar's size
 ICON_SIZE = 64                     # taskbars show 24 to 64 pixels; the 256-pixel picture looks rough shrunk by them
 CLASS = "insert-coin"              # the menu entry's name (insert-coin.desktop), so Linux desktops match them
 

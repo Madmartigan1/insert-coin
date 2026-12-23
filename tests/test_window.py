@@ -73,6 +73,17 @@ class Icon(unittest.TestCase):
             window.set_icon()
         s.assert_not_called()
 
+    def test_the_plain_coin_for_the_window_the_detailed_one_for_the_menu(self):
+        import pygame
+        from insertcoin import desktop
+        self.assertNotEqual(window.ICON, desktop.OUR_ICON)
+        for path in (window.ICON, desktop.OUR_ICON):
+            s = pygame.image.load(path)
+            self.assertEqual(s.get_size(), (256, 256)); self.assertEqual(s.get_at((0, 0))[3], 0)   # see-through corner
+        for script in ("build-appimage.sh", "build-windows.sh"):                 # both go into what players download
+            text = pathlib.Path(support.ROOT, "packaging", script).read_text(encoding="utf-8")
+            self.assertIn('cp "$REPO"/packaging/{insert-coin.png,insert-coin-small.png} "$SRC/packaging/"', text)
+
     def test_the_menu_entry_has_the_windows_class(self):
         from insertcoin import desktop
         self.assertIn("StartupWMClass=insert-coin\n", desktop.entry())

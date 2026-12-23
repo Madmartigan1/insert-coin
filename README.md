@@ -376,6 +376,9 @@ buildbot (or copies RetroArch's, if you have it), and each keeps its own license
 | FB Alpha 2012 CPS-3 | Arcade (CPS-3) | Team FB Alpha | Non-commercial |
 | Mupen64Plus-Next | Nintendo 64 (with GLideN64 graphics) | m4xw, Hacktarux, gonetz, GLideN64 contributors, Mupen64Plus Team | GPLv2 |
 
+**Icon.** The gold coin was first drawn in code (`packaging/make_icon.py`); Google's
+[Gemini](https://gemini.google.com) made the detailed version, used at the bigger sizes, from that code.
+
 **Interfaces and libraries:**
 - [libretro API](https://github.com/libretro/libretro-common) (MIT, © The RetroArch team). The built-in
   player's structures and numbers follow `libretro.h`; no code is copied.

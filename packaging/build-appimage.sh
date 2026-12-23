@@ -75,7 +75,7 @@ echo "Insert Coin..."
 SRC="$APP/usr/share/insert-coin"
 mkdir -p "$SRC/packaging"
 cp -r "$REPO"/{insert_coin.py,engine.py,paths.py,sync_thumbnails.py,insertcoin,LICENSE,README.md,CHANGELOG.md} "$SRC/"
-cp "$REPO/packaging/insert-coin.png" "$SRC/packaging/"
+cp "$REPO"/packaging/{insert-coin.png,insert-coin-small.png} "$SRC/packaging/"
 find "$SRC" -name "__pycache__" -prune -exec rm -rf {} +
 "$PY" -m compileall -q "$APP/usr/python/lib" "$SRC" >/dev/null       # the AppImage is read-only: compile now
 

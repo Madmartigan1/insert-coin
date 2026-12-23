@@ -18,6 +18,10 @@ Each version is also a [GitHub Release](https://github.com/Madmartigan1/insert-c
 ### Added
 - **Esc** closes a Flash game and comes back to Insert Coin (Alt + F4 still works in every browser game).
 
+### Changed
+- A more detailed gold coin as Insert Coin's icon at the bigger sizes (desktop, menus); small sizes and the
+  taskbar keep the plainer coin, which is easier to read there.
+
 ## [1.2.3] — 2026-12-22
 
 ### Fixed
