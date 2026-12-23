@@ -186,3 +186,63 @@ def on_its_own():
     or closing the terminal it was started from. Linux: a new session. Windows: a new process group with its own
     hidden console (none of the windows of the programs it starts shows either)."""
     return {"creationflags": NEW_GROUP | NO_WINDOW} if WINDOWS else {"start_new_session": True}
+
+
+def ends_with_me():
+    """Popen arguments, Linux: the program is asked to stop (SIGTERM) when Insert Coin ends in any way, even killed
+    (prctl PR_SET_PDEATHSIG, Linux's own). Windows ties it once it runs: tie_to_me."""
+    if WINDOWS: return {}
+    import ctypes, signal
+    prctl = ctypes.CDLL(None).prctl                          # looked up here: the child may only make the call
+    return {"preexec_fn": lambda: prctl(1, int(signal.SIGTERM), 0, 0, 0)}
+
+
+def tie_to_me(proc):
+    """Windows: that one process, and what it starts from now on, ends when Insert Coin ends in any way (also with
+    End task in Task Manager): a job object that Windows closes with its last handle, which only Insert Coin holds.
+    Nothing else is touched: a program the player opened is never in the job. Returns the job for untie(), or None
+    (Linux, or Windows refused: then the program just stays open, as before)."""
+    if not WINDOWS: return None
+    import ctypes
+    from ctypes import wintypes as W
+
+    class Basic(ctypes.Structure):                           # JOBOBJECT_BASIC_LIMIT_INFORMATION
+        _fields_ = [("times", ctypes.c_int64 * 2), ("LimitFlags", W.DWORD), ("sizes", ctypes.c_size_t * 2),
+                    ("ActiveProcessLimit", W.DWORD), ("Affinity", ctypes.c_size_t), ("PriorityClass", W.DWORD),
+                    ("SchedulingClass", W.DWORD)]
+
+    class Extended(ctypes.Structure):                        # JOBOBJECT_EXTENDED_LIMIT_INFORMATION
+        _fields_ = [("basic", Basic), ("io", ctypes.c_uint64 * 6), ("memory", ctypes.c_size_t * 4)]
+    k = _k32()
+    k.CreateJobObjectW.restype = W.HANDLE; k.CreateJobObjectW.argtypes = [ctypes.c_void_p, W.LPCWSTR]
+    k.SetInformationJobObject.argtypes = [W.HANDLE, ctypes.c_int, ctypes.c_void_p, W.DWORD]
+    k.AssignProcessToJobObject.argtypes = [W.HANDLE, W.HANDLE]
+    job = k.CreateJobObjectW(None, None)
+    if not job: return None
+    limits = Extended(); limits.basic.LimitFlags = 0x2000    # JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE
+    if k.SetInformationJobObject(job, 9, ctypes.byref(limits), ctypes.sizeof(limits)) \
+            and k.AssignProcessToJobObject(job, int(proc._handle)): return job
+    k.CloseHandle(job); return None
+
+
+def untie(job):
+    """Give the job back once its program has ended (anything of it still running ends too)."""
+    if job: _k32().CloseHandle(job)
+
+
+def ask_to_close(pid):
+    """Windows: ask the visible windows of that one process to close (WM_CLOSE, what Alt + F4 sends). How many."""
+    import ctypes
+    from ctypes import wintypes as W
+    u = ctypes.WinDLL("user32"); asked = []
+    Each = ctypes.WINFUNCTYPE(W.BOOL, W.HWND, W.LPARAM)
+    u.EnumWindows.argtypes = [Each, W.LPARAM]; u.IsWindowVisible.argtypes = [W.HWND]
+    u.GetWindowThreadProcessId.argtypes = [W.HWND, ctypes.POINTER(W.DWORD)]
+    u.PostMessageW.argtypes = [W.HWND, W.UINT, W.WPARAM, W.LPARAM]
+
+    def each(hwnd, _):
+        owner = W.DWORD(); u.GetWindowThreadProcessId(hwnd, ctypes.byref(owner))
+        if owner.value == pid and u.IsWindowVisible(hwnd) and u.PostMessageW(hwnd, 0x10, 0, 0): asked.append(hwnd)
+        return True
+    u.EnumWindows(Each(each), 0)
+    return len(asked)

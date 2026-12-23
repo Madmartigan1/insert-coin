@@ -1,6 +1,7 @@
 """Flash games: the pad's buttons become the keys the game expects, pressed by Ruffle itself."""
 import json, re, unittest
 import support  # noqa: F401
+from insertcoin import web
 from insertcoin.web import FLASH_BUTTONS, PAD_INDEX, flash_page
 
 
@@ -31,6 +32,28 @@ class FlashPage(unittest.TestCase):
         """Keys made by the page stopped reaching Flash games on a real screen; only Ruffle presses keys."""
         page = flash_page("game.swf", "Comet Dash", {"south": "X+Space"})
         self.assertNotIn("KeyboardEvent", page)
+
+    def test_the_game_gets_the_keyboard_once_ruffle_is_ready(self):
+        """Ruffle ignores every key unless it saw the focus come in, and it watches for that only once load() is
+        done: focus given before it left the keyboard dead for the whole game (up to 1.2.3)."""
+        page = flash_page("game.swf", "Comet Dash")
+        self.assertIn(".then(() => focusGame(true))", page)
+        self.assertNotIn("p.focus()", page)                                 # never the player itself, at any time
+        self.assertIn('getElementById("container")', page)
+
+    def test_esc_asks_insert_coin_to_close_the_game(self):
+        self.assertIn('if (true) window.addEventListener("keydown"', flash_page("game.swf", "Comet Dash"))
+        self.assertIn('if (false) window.addEventListener("keydown"',           # a game that uses Esc itself keeps it
+                      flash_page("game.swf", "Comet Dash", {"west": "Escape"}))
+
+    def test_only_the_flash_page_can_ask(self):
+        import urllib.error, urllib.request
+        for flash, path, want in ((("g.swf", "t", None, False), web.QUIT, True), (("g.swf", "t", None, False), "/x", False),
+                                  (None, web.QUIT, False)):
+            srv = web.serve_folder(support.TMP, flash)
+            try: urllib.request.urlopen(f"http://127.0.0.1:{srv.server_address[1]}{path}", data=b"", timeout=5)
+            except urllib.error.HTTPError as e: e.close()
+            self.assertEqual(srv.quit_asked.is_set(), want); srv.shutdown(); srv.server_close()
 
     def test_insert_coin_sending_real_input_turns_the_mapping_off(self):
         self.assertIn('NATIVE = true', flash_page("game.swf", "Comet Dash", native=True))

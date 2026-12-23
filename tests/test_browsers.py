@@ -57,6 +57,78 @@ class LeftOpen(unittest.TestCase):
         self.assertFalse(alive & set(kids), "a process the browser started was left running")
 
 
+    def test_windows_asks_first_and_forces_only_what_stays(self):
+        for asked, leaves, forced in ((1, True, False), (1, False, True), (0, False, True)):
+            alive = [not leaves]
+            def kill(*a, **k): alive[0] = False
+            with mock.patch.object(web.procs, "ask_to_close", lambda pid: asked, create=True), \
+                 mock.patch.object(web.procs, "alive", lambda pid: alive[0]), \
+                 mock.patch.object(web.subprocess, "run", side_effect=kill) as run:
+                self.assertTrue(web.close_browser(4321, 0.1))
+            self.assertEqual(run.called, forced)
+            if forced: self.assertEqual(run.call_args[0][0], ["taskkill", "/PID", "4321", "/T", "/F"])
+
+
+class Launching(unittest.TestCase):
+    """The whole way: the page's Esc closes the browser, and a browser left open never stops the next game."""
+    def play(self, replace=os.replace):
+        import tempfile, threading, urllib.request
+        from insertcoin import launch
+        d = tempfile.mkdtemp(dir=S.TMP); open(f"{d}/g.swf", "w").close()
+        g = web.WebGame({"folder": d, "start": "g.swf", "title": "Comet Dash"}, "Web")
+        order = []; m = mock.MagicMock(windowed=True, screen_hidden=True, pads={})
+        m.watch_quit_combo = lambda *a: launch.Launcher.watch_quit_combo(m, *a)
+        def command(exe, url, windowed):                                      # a stand-in browser that presses Esc
+            code = (f"import time, urllib.request as u; u.urlopen(u.Request('http://' + {url!r}.split('/')[2] + "
+                    f"{web.QUIT!r}, data=b'')); time.sleep(60)")
+            return [sys.executable, "-c", code]
+        def moved(a, b): order.append("log"); return replace(a, b)
+        with mock.patch.object(launch, "find_browser", lambda: "chrome"), mock.patch.object(launch, "browser_command", command), \
+             mock.patch.object(launch, "RUFFLE", d), mock.patch.object(launch.os, "replace", moved), \
+             mock.patch.object(launch, "close_stale_browsers", lambda: order.append("close")), \
+             mock.patch.object(launch.pygame.event, "clear"), mock.patch.object(launch.sdlc, "get_count", lambda: 0), self.assertLogs("insert-coin", "INFO") as said:
+            open(f"{d}/ruffle.js", "w").close()
+            t = time.time(); launch.Launcher.launch_browser(m, g); took = time.time() - t
+        return order, took, "\n".join(said.output)
+
+    def test_esc_closes_it_and_the_left_over_goes_first(self):
+        order, took, said = self.play()
+        self.assertEqual(order[:2], ["close", "log"])
+        self.assertLess(took, 20); self.assertIn("Esc: closing the browser", said)
+
+    def test_a_log_still_in_use_is_no_crash(self):
+        def held(a, b): raise PermissionError(13, "in use")
+        self.assertIn("Esc: closing the browser", self.play(held)[2])
+
+
+class EndsWithInsertCoin(unittest.TestCase):
+    """Insert Coin ended in Task Manager (or killed) left the game's browser on the screen (1.2.3). The browser it
+    started ends with it now, and nothing else does."""
+    NAP = "import time; time.sleep(60)"
+    @staticmethod
+    def running(pid):
+        if procs.WINDOWS: return procs.alive(pid)
+        try:
+            with open(f"/proc/{pid}/stat") as f: return f.read().rsplit(")", 1)[1].split()[0] != "Z"
+        except OSError: return False
+
+    def test_killed(self):
+        code = (f"import subprocess, sys, time; sys.path.insert(0, {S.ROOT!r}); from insertcoin import procs\n"
+                f"nap = [sys.executable, '-c', {self.NAP!r}]\n"
+                "tied = subprocess.Popen(nap, **procs.on_its_own(), **procs.ends_with_me()); job = procs.tie_to_me(tied)\n"
+                "other = subprocess.Popen(nap, **procs.on_its_own())\n"
+                "print(tied.pid, other.pid, flush=True); time.sleep(60)")
+        p = subprocess.Popen([sys.executable, "-c", code], stdout=subprocess.PIPE, text=True)
+        self.addCleanup(p.stdout.close)
+        tied, other = map(int, p.stdout.readline().split())
+        self.addCleanup(lambda: os.kill(other, 9))
+        self.assertTrue(self.running(tied))
+        time.sleep(0.3); p.kill(); p.wait(5)
+        t = time.time()
+        while self.running(tied) and time.time() - t < 5: time.sleep(0.1)
+        self.assertFalse(self.running(tied), "the browser outlived Insert Coin")
+        self.assertTrue(self.running(other), "a program that isn't the game's browser was ended too")
+
 
 class TheScreen(unittest.TestCase):
     """While the browser runs: Linux closes Insert Coin's window; Windows hides it and keeps its messages flowing,

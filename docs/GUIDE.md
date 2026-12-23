@@ -337,7 +337,8 @@ so your normal browsing, tabs and windows are untouched.
 
 - **Quitting:** **Select + Start** (Back + Start, Share + Options…) closes the game and brings you
   back to Insert Coin. There's no pause menu here — Insert Coin can't draw over the browser — so
-  use the game's own pause. On the keyboard, **Alt + F4**.
+  use the game's own pause. On the keyboard, **Esc** in Flash games and **Alt + F4** in any browser
+  game (HTML5 games may use Esc themselves; so may a Flash game with a button set to `Escape`).
 - **Controllers:** HTML5 games read the pad themselves (the browser's Gamepad API).
 - **Flash games** play through [Ruffle](https://ruffle.rs), a free Flash player. Flash games only
   know the keyboard and mouse, so Insert Coin turns the pad into both: the D-pad and left stick
@@ -345,8 +346,7 @@ so your normal browsing, tabs and windows are untouched.
   Many Flash menus are mouse-only: the **right stick moves a pointer**, and after you've moved it
   **A clicks** — the same button that selects in Insert Coin's menus (Cross on PlayStation, the
   right-hand A on Nintendo-style pads). After a click, or as soon as you press anything else, A is
-  just the game's button again. The keyboard and mouse work as well, and a few Flash screens only
-  react to the real keyboard (see Troubleshooting).
+  just the game's button again. The keyboard and mouse work as well.
 - **Favorites and Recently Played** work as for any other game. Insert Coin keeps them for these
   games itself, in `~/.config/insert-coin/played.json`, since RetroArch can't open them.
 
@@ -872,7 +872,7 @@ also runs in a window, and that is not saved.
 | **No menu sounds** | Check **B** on the home screen shows **Sound: On**, and that your system volume is up. Without a working audio device Insert Coin simply runs silently. Game sound is handled separately and isn't affected. |
 | **Sticks feel swapped in an N64 shooter** | Many N64 shooters walk with the C-buttons and aim with the stick, and RetroArch puts the C-buttons on your right stick. In the game, open RetroArch's menu (**Select + Start**) → *Controls → Port 1 Controls*, swap the Left and Right Analog entries, then *Manage Remap Files → Save Game Remap File*. It applies to that game only, in RetroArch and in the built-in player (switch to **Player: RetroArch** in the B menu to set it up). |
 | **A browser game has no sound, or ignores the pad** | Press a button on the pad once the game shows: browsers only report a controller after it's used on the page. If a Flash game doesn't respond to a button, set it in `buttons` (see [Browser and Flash games](#browser-and-flash-games)). |
-| **A Flash screen ignores the pad** | A few Flash screens only react to a real key held on the keyboard (for example a "Press space bar to continue" that checks the key at one moment). Use the keyboard there; it always works alongside the pad. |
+| **A Flash screen ignores the pad** | A few Flash screens only react to a real key held on the keyboard (for example a "Press space bar to continue" that checks the key at one moment). Use the keyboard there; it works alongside the pad. |
 | **"Flash games need Ruffle"** | Install Ruffle as described in [Browser and Flash games](#browser-and-flash-games). |
 | **Stutters while scrolling the first time** | Artwork loads in the background on first view, then stays cached for the session. |
 

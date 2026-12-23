@@ -338,7 +338,7 @@ class Screens:
         if im: self.screen.blit(im, im.get_rect(center=(W / 2, H / 2 - 60)))
         text(self.screen, self.fonts(44, True), g.title, (W / 2, H / 2 + 250), anchor="midtop", maxw=1500)
         combo = self.pad_quit.get(self.cur_pad, QUIT_COMBO[self.style]) if self.style != 'keyboard' else 'Esc'
-        note = (f"{combo} returns to Insert Coin" if self.style != "keyboard" else "Alt + F4 returns to Insert Coin") if web \
+        note = (f"{combo} returns to Insert Coin" if self.style != "keyboard" else f"{'Esc' if g.esc_quits else 'Alt + F4'} returns to Insert Coin") if web \
             else f"{combo} opens the game menu"
         text(self.screen, self.fonts(26), f"Starting…   ({note})", (W / 2, H / 2 + 320), (180, 185, 200), anchor="midtop")
         pygame.display.flip()

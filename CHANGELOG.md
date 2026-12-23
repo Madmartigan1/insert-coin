@@ -7,6 +7,17 @@ Each version is also a [GitHub Release](https://github.com/Madmartigan1/insert-c
 
 ## [Unreleased]
 
+### Fixed
+- Flash games ignored the keyboard, so a game played without a controller could get stuck at a screen
+  like "Press space bar to continue". The game now gets the keyboard as soon as it has loaded.
+- A browser game stayed on the screen when Insert Coin was ended in Task Manager (or killed). The browser
+  that Insert Coin opened for it now closes too; your own browser windows are never touched.
+- Insert Coin crashed when a game was started while one left over from before was still open (Windows).
+- Leaving a browser game with Select + Start took about 5 seconds on Windows; now it's almost at once.
+
+### Added
+- **Esc** closes a Flash game and comes back to Insert Coin (Alt + F4 still works in every browser game).
+
 ## [1.2.3] — 2026-12-22
 
 ### Fixed

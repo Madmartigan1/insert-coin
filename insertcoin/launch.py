@@ -38,6 +38,13 @@ CRASHED = ("The game stopped with an error - Insert Coin can't fix that from her
            f"Up for a challenge? Insert Coin is open source: help fix it at {REPO}")
 
 
+def keep_previous(log_file):
+    """The last game's log becomes "-previous", if it can: there may be none yet, and Windows won't rename one that a
+    game still running has open (left over when Insert Coin was ended in Task Manager; up to 1.2.3 that was a crash)."""
+    try: os.replace(log_file, log_file.replace("-last.log", "-previous.log"))
+    except OSError: pass
+
+
 def after_game(took, quit_by_user, files_missing, g, failed=False):
     """What to tell the player when a game ended badly, or None: a BIOS it needs is missing, it closed straight
     away, FinalBurn Neo reported files missing (a Neo Geo game may lack the BIOS too), or (failed: the player
@@ -82,7 +89,7 @@ class Launcher:
                  " (Insert Coin's copy)" if engine and run_core.startswith(CORES_DIR + "/") else "",
                  f" ({chip_note})" if chip_note else "", g.path)
         try:
-            if os.path.exists(ralog): os.replace(ralog, f"{LOGDIR}/{kind}-previous.log")
+            keep_previous(ralog)
             if engine:
                 rc = self.run_engine(run_core, g, ralog)
                 if procs.crashed(rc) and time.time() - t0 < SAFE_WAIT and safe_options(run_core):
@@ -97,7 +104,7 @@ class Launcher:
                     except Exception: pass
                     engine, who, kind = False, "RetroArch", "retroarch"
                     ralog = f"{LOGDIR}/retroarch-last.log"; t0 = time.time()
-                    if os.path.exists(ralog): os.replace(ralog, f"{LOGDIR}/retroarch-previous.log")
+                    keep_previous(ralog)
             if not engine:
                 rc = subprocess.run(["retroarch", "--verbose", f"--log-file={ralog}", "-L", g.core, g.path,
                                      f"--appendconfig={APPDIR}/launch.cfg"],
@@ -180,15 +187,15 @@ class Launcher:
         self.sfx.finish(); self.sfx.close()
         os.makedirs(LOGDIR, exist_ok=True)
         ralog = f"{LOGDIR}/browser-last.log"
-        if os.path.exists(ralog): os.replace(ralog, f"{LOGDIR}/browser-previous.log")
-        server = rc = None; quit_by_user = False; t0 = time.time()
+        close_stale_browsers()                                      # first: one left open still has the log open
+        keep_previous(ralog)
+        server = rc = job = None; quit_by_user = False; t0 = time.time()
         try:
             flashpad = None                                         # Chrome-family browsers: genuine input via DevTools
             if FLASH_DEVTOOLS_INPUT and g.flash and not is_firefox(br) and not procs.WINDOWS:   # (fds 3/4: Linux)
                 flashpad = FlashPad(PageInput(), g.buttons)
             server = serve_folder(g.folder, (g.start, g.title, g.buttons, flashpad is not None) if g.flash else None)
             url = f"http://127.0.0.1:{server.server_address[1]}/" + (FLASH_PAGE if g.flash else urllib.parse.quote(g.start))
-            close_stale_browsers()
             cmd = browser_command(br, url, self.windowed) + (["--remote-debugging-pipe"] if flashpad else [])
             log.info("Launch (browser, %s): %s | %s", os.path.basename(br), g.label, g.path)
             self.leave_screen_to_browser()
@@ -198,13 +205,15 @@ class Launcher:
                                             close_fds=False, preexec_fn=flashpad.xin.child_fds)
                     flashpad.xin.connected()
                 else:
-                    proc = subprocess.Popen(cmd, stdout=out, stderr=subprocess.STDOUT, **procs.on_its_own())
-                quit_by_user = self.watch_quit_combo(proc, flashpad)
+                    proc = subprocess.Popen(cmd, stdout=out, stderr=subprocess.STDOUT, **procs.on_its_own(),
+                                            **procs.ends_with_me())
+                    job = procs.tie_to_me(proc)             # this browser only: it never outlives Insert Coin
+                quit_by_user = self.watch_quit_combo(proc, flashpad, server.quit_asked)
+                how = "Esc" if server.quit_asked.is_set() else "Select + Start"
+                if quit_by_user: log.info("%s: closing the browser", how)
                 if quit_by_user and procs.WINDOWS:
-                    log.info("Select + Start: closing the browser")
                     close_browser(proc.pid)
                 elif quit_by_user:
-                    log.info("Select + Start: closing the browser")
                     for sig, wait in ((signal.SIGTERM, 4), (signal.SIGKILL, 2)):
                         try: os.killpg(proc.pid, sig)
                         except ProcessLookupError: break
@@ -215,12 +224,13 @@ class Launcher:
             self.err(f"Could not start the browser: {e}"); log.exception("Browser game failed")
         finally:
             if server: server.shutdown(); server.server_close()
+            procs.untie(job)
             if flashpad:
                 log.info("Flash input sent: %s", ", ".join(f"{k} x{n}" for k, n in sorted(flashpad.xin.stats.items())) or "nothing")
                 flashpad.xin.close()
         took = time.time() - t0
         log.info("Browser game ended after %d min %02d s (%s, exit %s)", took // 60, took % 60,
-                 "Select + Start" if quit_by_user else "browser closed", rc)
+                 how if quit_by_user else "browser closed", rc)
         if rc is not None and took >= 3:
             try: self.lib.note_launch(g, t0)
             except Exception as e: log.warning("Could not update Recently Played: %s", e)
@@ -248,9 +258,10 @@ class Launcher:
         self.screen_hidden = False
         self.rescan_pads(); self.sfx.open(); pygame.event.clear(); self.hold.clear()
 
-    def watch_quit_combo(self, proc, flash=None):
+    def watch_quit_combo(self, proc, flash=None, asked=None):
         """While the browser runs (Insert Coin has no window then, so no events): read the controllers directly,
         and return True when Select + Start (Back + Start, Share + Options...) is held on any of them.
+        asked: an Event the Flash page sets for Esc, which returns True as well.
         flash: a FlashPad that turns the pad into keys and a mouse, used only while the game's window is active."""
         update = pygame.event.clear if self.screen_hidden else sdl_controller_update()   # hidden window: its messages
         pads = [(c, self.pad_style.get(c.as_joystick().get_instance_id(), "xbox")) for c in self.pads.values()]
@@ -259,6 +270,7 @@ class Launcher:
         try:
             while proc.poll() is None:
                 time.sleep(0.016 if flash else 0.03)
+                if asked and asked.is_set(): return True
                 if not update: continue
                 update()
                 if time.time() - last_check > 2:                    # a pad plugged in while the game runs

@@ -29,8 +29,18 @@ class WebGame(Game):
     @property
     def flash(self): return self.start.lower().endswith(".swf")
 
+    @property
+    def esc_quits(self):
+        """Esc comes back to Insert Coin: in Flash games (the page is ours), unless the game has a button set to Esc.
+        HTML5 games may use Esc themselves (their pause), so it's left to them."""
+        return self.flash and not uses_esc(self.buttons)
+
     def thumb(self, kind):
         return self.art.get(kind, "")
+
+
+def uses_esc(buttons):
+    return any("Escape" in str(v).split("+") for v in (buttons or {}).values())
 
 
 def load_web_playlists():
@@ -61,6 +71,7 @@ def load_web_playlists():
 # ---------------------------------------------------------------- browser games: local server, browser, pad watch
 RUFFLE = f"{APPDIR}/ruffle"                                         # Ruffle's self-hosted web build: plays Flash (.swf)
 FLASH_PAGE = "__insert_coin_flash__.html"
+QUIT = "/__insert_coin_quit__"                                      # the Flash page asks here to be closed (Esc)
 # Flash games only know the keyboard: pad button -> the key it presses (Ruffle's names; overridable per game with
 # "buttons"; Ruffle presses one key per button, so of "X+Space" only X is used here)
 FLASH_BUTTONS = {"dpad-up": "Up", "dpad-down": "Down", "dpad-left": "Left", "dpad-right": "Right",
@@ -106,8 +117,18 @@ window.addEventListener("load", () => {{
   const ptr = document.getElementById("ptr");
   let p = null;
   p = window.RufflePlayer.newest().createPlayer(); document.body.appendChild(p);
-  p.load({{url: {json.dumps(urllib.parse.quote(swf))}}}).then(() => p.focus());
-  p.focus(); window.addEventListener("click", () => p.focus());
+  p.load({{url: {json.dumps(urllib.parse.quote(swf))}}}).then(() => focusGame(true));
+  // Ruffle listens to the keyboard only while it has seen the focus come in from outside its player, and it starts
+  // watching for that during load(). Focus given earlier (as this page did up to 1.2.3) was never seen, and later
+  // clicks only moved it around inside the player: every key was ignored, while the pad (which needs no focus) worked.
+  // So: nothing before load() is done, then let go of any focus and give it to Ruffle's own container.
+  const focusGame = fresh => {{ const box = (p.shadowRoot && p.shadowRoot.getElementById("container")) || p;
+    if (fresh && document.activeElement) document.activeElement.blur();
+    if (document.activeElement !== p) box.focus({{preventScroll: true}}); }};
+  window.addEventListener("click", () => focusGame(false));
+  // Esc comes back to Insert Coin, which closes the browser (a page can't close a kiosk window itself)
+  if ({json.dumps(not uses_esc(buttons))}) window.addEventListener("keydown", e => {{
+    if (e.key === "Escape" && !e.repeat) fetch({json.dumps(QUIT)}, {{method: "POST"}}); }}, true);
   const target = () => (p && p.shadowRoot && p.shadowRoot.querySelector("canvas")) || p;
   // Ruffle reads offsetX/Y, and Chrome works those out for page-made pointer events as if unscaled: at 2x display
   // scaling a click would land at half the distance. Measure that per event and compensate, so any scaling works.
@@ -141,7 +162,7 @@ window.addEventListener("load", () => {{
       const pointing = armed && now - shown < 3000;
       // RT / right-stick click always click; the select button clicks while the pointer shows
       const clickNow = on(7) || on(11) || (on(INDEX[sel]) && (pointing || held.click === "sel"));
-      if (clickNow && !held.click) {{ held.click = on(INDEX[sel]) && pointing ? "sel" : "rt"; shown = now; armed = false; mouse("pointerdown", 1); p.focus(); }}
+      if (clickNow && !held.click) {{ held.click = on(INDEX[sel]) && pointing ? "sel" : "rt"; shown = now; armed = false; mouse("pointerdown", 1); focusGame(false); }}
       else if (!clickNow && held.click) {{ held.click = null; shown = now; mouse("pointerup", 0); }}
       for (const i of Object.values(INDEX)) prev[i] = on(i);
     }}
@@ -156,6 +177,7 @@ window.addEventListener("load", () => {{
 
 
 class QuietHandler(http.server.SimpleHTTPRequestHandler):
+    quit = None                                     # an Event, set when the Flash page asks to be closed
     flash = None                                    # (swf, title, buttons, native) when serving a Flash game
 
     def log_message(self, *a): pass
@@ -168,6 +190,10 @@ class QuietHandler(http.server.SimpleHTTPRequestHandler):
             name = os.path.basename(urllib.parse.unquote(path.split("?")[0]))
             return os.path.join(RUFFLE, name)
         return super().translate_path(path)
+
+    def do_POST(self):
+        if not (self.quit and self.path == QUIT): self.send_error(404); return
+        self.send_response(204); self.end_headers(); self.quit.set()
 
     def do_GET(self):
         if self.flash and self.path.split("?")[0] == "/" + FLASH_PAGE:
@@ -184,9 +210,10 @@ QuietHandler.extensions_map = {**http.server.SimpleHTTPRequestHandler.extensions
 def serve_folder(folder, flash=None):
     """Serve one game folder on 127.0.0.1 at a free port, in a background thread. Only this computer can reach it.
     flash=(swf, title, buttons) also serves a page that plays that .swf with Ruffle."""
-    handler = type("Handler", (QuietHandler,), {"flash": flash})
+    asked = threading.Event()
+    handler = type("Handler", (QuietHandler,), {"flash": flash, "quit": asked if flash else None})
     srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(handler, directory=folder))
-    srv.daemon_threads = True
+    srv.daemon_threads = True; srv.quit_asked = asked
     srv.handle_error = lambda *a: None                              # the browser hanging up mid-file is normal
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     return srv
@@ -259,16 +286,19 @@ def stale_browsers():
 
 
 def close_browser(pid, wait=4):
-    """Windows: close a browser and everything it started (Linux signals its process group instead). taskkill
-    first asks its windows to close, so the browser shuts down properly; if it lingers, it is forced.
-    True once it has gone."""
-    for force, t in (((), wait), (("/F",), 2)):
-        subprocess.run(["taskkill", "/PID", str(pid), "/T", *force], capture_output=True, **procs.on_its_own())
+    """Windows: close a browser and everything it started (Linux signals its process group instead). Its own windows
+    are asked to close, as Alt + F4 does, so the browser saves and shuts down properly at once; if it lingers (or has
+    no window), it is forced. (taskkill's polite way ended Chrome's helpers first, and Chrome then hung until it was
+    forced: 5 s from Esc or Select + Start to the menu, up to 1.2.3.) True once it has gone."""
+    def gone(t):
         start = time.time()
         while time.time() - start < t:
-            if not any(p == pid for p, _ in procs._processes()): return True
-            time.sleep(0.1)
-    return False
+            if not procs.alive(pid): return True
+            time.sleep(0.05)
+        return False
+    if procs.ask_to_close(pid) and gone(wait): return True
+    subprocess.run(["taskkill", "/PID", str(pid), "/T", "/F"], capture_output=True, **procs.on_its_own())
+    return gone(2)
 
 
 def close_stale_browsers():
