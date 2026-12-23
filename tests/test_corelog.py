@@ -80,6 +80,8 @@ class NamedForTheDesktop(unittest.TestCase):
         import insert_coin as ic
         with unittest.mock.patch("shutil.which", return_value=None): ic.App(windowed=True)
         self.assertEqual(os.environ["SDL_APP_NAME"], "Insert Coin")
+        self.assertEqual(os.environ["SDL_VIDEO_X11_WMCLASS"], "insert-coin")
+        self.assertEqual(os.environ["SDL_VIDEO_WAYLAND_WMCLASS"], "insert-coin")
         self.assertEqual(os.environ["SDL_SCREENSAVER_INHIBIT_ACTIVITY_NAME"], "Browsing games")
 
     def test_a_game_says_which_one_before_sdl_starts(self):
@@ -87,10 +89,11 @@ class NamedForTheDesktop(unittest.TestCase):
         code = ("import os,runpy,sys; E=runpy.run_path(sys.argv[1], run_name='x'); import pygame; "
                 "sys.argv=['engine.py','core.so','rom.nes','--title','Star Pilot']; "
                 "pygame.display.init=lambda: (print(os.environ['SDL_APP_NAME'], '|', "
-                "os.environ['SDL_SCREENSAVER_INHIBIT_ACTIVITY_NAME'], flush=True), os._exit(0)); E['main']()")
+                "os.environ['SDL_SCREENSAVER_INHIBIT_ACTIVITY_NAME'], '|', os.environ['SDL_VIDEO_X11_WMCLASS'], flush=True), os._exit(0)); E['main']()")
         out = subprocess.run([sys.executable, "-c", code, os.path.join(S.ROOT, "engine.py")], capture_output=True,
-                             text=True, env=dict(os.environ, SDL_VIDEODRIVER="dummy")).stdout.strip().splitlines()
-        self.assertEqual(out[-1], "Insert Coin | Playing Star Pilot")
+                             text=True, env=dict({k: v for k, v in os.environ.items() if "WMCLASS" not in k},
+                                                 SDL_VIDEODRIVER="dummy")).stdout.strip().splitlines()
+        self.assertEqual(out[-1], "Insert Coin | Playing Star Pilot | insert-coin")
 
 
 import unittest.mock  # noqa: E402

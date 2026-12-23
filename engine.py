@@ -372,6 +372,7 @@ class Player:
 
         flags = 0 if shot or probe else pygame.SCALED | (window.RESIZABLE if windowed else pygame.FULLSCREEN)
         if windowed and not (shot or probe): window.prepare((W, H))
+        if not (shot or probe): window.set_icon()
         self.screen = pygame.display.set_mode((W, H), flags, vsync=0 if shot or probe else 1)
         if windowed and not (shot or probe): window.fit((W, H))    # not bigger than most of the screen
         pygame.display.set_caption("Insert Coin"); pygame.mouse.set_visible(False)
@@ -1577,6 +1578,7 @@ def main():
     shot = a[a.index("--shot") + 1] if "--shot" in a else None
     title = a[a.index("--title") + 1] if "--title" in a else None
     os.environ["SDL_APP_NAME"] = "Insert Coin"                # how the desktop names it (see insertcoin/app.py)
+    window.name_class()                                       # ...and finds its taskbar icon
     os.environ["SDL_SCREENSAVER_INHIBIT_ACTIVITY_NAME"] = f"Playing {title}" if title else "Playing a game"
     pygame.display.init(); pygame.joystick.init(); sdlc.init(); pygame.font.init()
     from pygame._sdl2 import sdl2

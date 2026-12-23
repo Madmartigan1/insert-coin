@@ -28,6 +28,7 @@ def name_for_the_desktop(activity):
     application: Playing a game"). SDL reads these hints (SDL_APP_NAME, SDL_SCREENSAVER_INHIBIT_ACTIVITY_NAME,
     both SDL 2.0.18+/2.0.22+) from the environment when it starts; the built-in player sets its own activity."""
     os.environ["SDL_APP_NAME"] = "Insert Coin"
+    window.name_class()
     os.environ["SDL_SCREENSAVER_INHIBIT_ACTIVITY_NAME"] = activity
 
 class App(Pads, Launcher, Screens, FirstRun, PadScreen, PairScreen):
@@ -79,6 +80,7 @@ class App(Pads, Launcher, Screens, FirstRun, PadScreen, PairScreen):
         if flags & window.RESIZABLE and pygame.display.get_surface() is not None:
             pygame.display.quit(); pygame.display.init()   # pygame crashes re-making a resizable SCALED window in place
         if self.windowed and not self.shot: window.prepare((W, H))
+        if not self.shot: window.set_icon()
         self.screen = pygame.display.set_mode((W, H), flags, vsync=0 if self.shot else 1)
         if self.windowed and not self.shot: window.fit((W, H))     # not bigger than most of the screen
         pygame.display.set_caption("Insert Coin")

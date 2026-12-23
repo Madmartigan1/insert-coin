@@ -106,6 +106,7 @@ Exec=insert-coin
 Icon=insert-coin
 Terminal=false
 Categories=Game;
+StartupWMClass=insert-coin
 EOF
 cp "$REPO/packaging/insert-coin.png" "$APP/insert-coin.png"
 ln -s insert-coin.png "$APP/.DirIcon"

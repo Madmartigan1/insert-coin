@@ -51,6 +51,36 @@ class Resizable(unittest.TestCase):
         self.assertEqual(window.RESIZABLE, pygame.RESIZABLE)
 
 
+class Icon(unittest.TestCase):
+    """The window shows Insert Coin's own icon in the taskbar, not pygame's (Windows) or a gear (some Linux desktops)."""
+    def test_the_menus_set_it_before_every_window(self):
+        import pygame
+        import insert_coin as ic
+        with mock.patch("shutil.which", return_value=None): app = ic.App(windowed=True)
+        order, make = [], pygame.display.set_mode
+        with mock.patch("pygame.display.set_icon", side_effect=lambda s: order.append(s.get_size())), \
+             mock.patch("pygame.display.set_mode", side_effect=lambda *a, **k: (order.append("window"), make(*a, **k))[1]):
+            app.open_display(); app.open_display()
+        size = (window.ICON_SIZE,) * 2
+        self.assertEqual(order, [size, "window", size, "window"])
+
+    def test_games_set_it_before_their_window(self):
+        eng = pathlib.Path(support.ROOT, "engine.py").read_text(encoding="utf-8")
+        self.assertLess(eng.index("window.set_icon()"), eng.index("pygame.display.set_mode("))
+
+    def test_a_missing_picture_never_stops_a_start(self):
+        with mock.patch.object(window, "ICON", "nowhere.png"), mock.patch("pygame.display.set_icon") as s:
+            window.set_icon()
+        s.assert_not_called()
+
+    def test_the_menu_entry_has_the_windows_class(self):
+        from insertcoin import desktop
+        self.assertIn("StartupWMClass=insert-coin\n", desktop.entry())
+        self.assertEqual(os.path.basename(desktop.MENU_ENTRY), window.CLASS + ".desktop")
+        build = pathlib.Path(support.ROOT, "packaging", "build-appimage.sh").read_text(encoding="utf-8")
+        self.assertIn("StartupWMClass=insert-coin\n", build)
+
+
 class DrawnOnWindows(unittest.TestCase):
     """Windows draws with Direct3D 9 by default, which shows only black in a resized window: every window (they can
     all be resized by hand) is drawn with Direct3D 11 instead. Full screen and Linux are left as they were."""

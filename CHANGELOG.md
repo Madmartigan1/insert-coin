@@ -10,6 +10,8 @@ Each version is also a [GitHub Release](https://github.com/Madmartigan1/insert-c
 ### Fixed
 - The `--windowed` window can be resized now (drag its edges or maximise it); the picture keeps its
   shape. It never could be, though the guide said so.
+- The window has Insert Coin's own icon in the taskbar, in the menus and in games (it was pygame's on
+  Windows and a plain gear on some Linux desktops).
 
 ## [1.2.2] — 2026-12-20
 

@@ -21,10 +21,29 @@ SDL_SetWindowMinimumSize and the SDL_RENDER_DRIVER hint are SDL's own (https://l
 the SDL library pygame-ce ships.
 """
 import ctypes as C, os, sys
+from paths import HERE
 
 RESIZABLE = 0x10                   # pygame.RESIZABLE: the player may resize the window
 SHARE = 0.75                       # at most three quarters of the desktop's width and height
 SMALLEST = (640, 360)              # what the player may shrink it to by hand
+ICON = f"{HERE}/packaging/insert-coin.png"
+ICON_SIZE = 64                     # taskbars show 24 to 64 pixels; the 256-pixel picture looks rough shrunk by them
+CLASS = "insert-coin"              # the menu entry's name (insert-coin.desktop), so Linux desktops match them
+
+
+def name_class():
+    """Call before SDL's video starts. Linux desktops (GNOME, Zorin) take a window's taskbar icon from the menu entry
+    that has the window's class; SDL's default is the program's file name ("python3"), which has none: a gear."""
+    os.environ["SDL_VIDEO_X11_WMCLASS"] = os.environ["SDL_VIDEO_WAYLAND_WMCLASS"] = CLASS
+
+
+def set_icon():
+    """Call before every pygame.display.set_mode: the coin on the window and in the taskbar, not pygame's own icon.
+    Never stops a start: without the picture the window just keeps pygame's icon."""
+    try:
+        import pygame
+        pygame.display.set_icon(pygame.transform.smoothscale(pygame.image.load(ICON), (ICON_SIZE, ICON_SIZE)))
+    except Exception: pass
 
 
 def size_for(drawn, desktop, share=SHARE):

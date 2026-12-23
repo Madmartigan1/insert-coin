@@ -15,6 +15,7 @@ alone. On Windows the installer makes the Start menu entry and the `insert-coin`
 existing start-on-login value to the installed copy (from an older install place, or from a copy run from source)."""
 import os, shutil, subprocess, sys
 from paths import HERE, HOME
+from insertcoin.window import CLASS
 
 WINDOWS = sys.platform == "win32"
 REGISTRY = os.environ.get("INSERT_COIN_REGISTRY") or "Software\\Microsoft\\Windows\\CurrentVersion"   # tests: their own
@@ -64,7 +65,8 @@ def entry(extra=()):
     icon = ICON if os.path.isfile(ICON) else "input-gaming"
     lines = ["[Desktop Entry]", "Type=Application", "Name=Insert Coin",
              "Comment=Browse and play your retro games with a controller",
-             "Exec=" + " ".join(quote(a) for a in launcher()), f"Icon={icon}", "Terminal=false", "Categories=Game;"]
+             "Exec=" + " ".join(quote(a) for a in launcher()), f"Icon={icon}", "Terminal=false", "Categories=Game;",
+             f"StartupWMClass={CLASS}"]            # the window belongs to this entry (its taskbar icon)
     if appimage(): lines.append(f"{MARK}=true")
     return "\n".join(lines + list(extra)) + "\n"
 
