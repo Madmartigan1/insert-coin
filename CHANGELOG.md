@@ -5,6 +5,15 @@ minor versions add features and patch versions fix bugs (before 1.0, minor versi
 things work).
 Each version is also a [GitHub Release](https://github.com/Madmartigan1/insert-coin/releases).
 
+## [Unreleased]
+
+### Added
+- **MUGEN games** have their own playlist (Windows): put each game's folder in a `MUGEN` folder in your
+  Documents and it shows up by itself, with favorites, Recently Played and search. Select + Start comes back.
+
+### Fixed
+- Recently Played was not up to date right after a browser game on Windows.
+
 ## [1.2.4] — 2026-12-23
 
 ### Fixed

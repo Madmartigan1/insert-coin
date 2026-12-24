@@ -72,6 +72,7 @@ games, the way a console shows them.
 | **Sony** | PlayStation (`.pbp`, or your own disc rips: `.cue` + `.bin`, `.chd`, `.m3u`) |
 | **Others** | PC Engine / TurboGrafx-16, Neo Geo Pocket / Color, Atari 2600 |
 | **Arcade** | Neo Geo, Capcom CPS1 / CPS2 / CPS3, and thousands of classic arcade games |
+| **MUGEN** | Fan-made fighting games, each with its own program (Windows) |
 
 Insert Coin includes **no games, BIOS files or box art**: you bring your own games. It runs on 64-bit
 (x86_64) Linux and on Windows 10 and 11 (64-bit). The emulation is done by libretro *cores*, open-source emulators that the setup downloads
@@ -378,6 +379,10 @@ buildbot (or copies RetroArch's, if you have it), and each keeps its own license
 
 **Icon.** The gold coin was first drawn in code (`packaging/make_icon.py`); Google's
 [Gemini](https://gemini.google.com) made the detailed version, used at the bigger sizes, from that code.
+
+**MUGEN games** run on engines that come with each game, never with Insert Coin:
+[M.U.G.E.N](https://en.wikipedia.org/wiki/Mugen_(game_engine)) by Elecbyte (freeware) and
+[Ikemen GO](https://github.com/ikemen-engine/Ikemen-GO) by Suehiro, K4thos and contributors (MIT).
 
 **Interfaces and libraries:**
 - [libretro API](https://github.com/libretro/libretro-common) (MIT, © The RetroArch team). The built-in

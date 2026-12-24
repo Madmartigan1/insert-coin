@@ -7,7 +7,7 @@ import json, os, threading
 from paths import CACHE, RA
 from insertcoin.names import sanitize, split_archive
 from insertcoin.databases import rdb_paths
-from insertcoin.web import WebGame
+from insertcoin.games import OutsideGame
 
 
 # ---------------------------------------------------------------- metadata (year / publisher) from RetroArch's databases
@@ -83,7 +83,7 @@ class Meta:
                 pass
 
     def get(self, g):
-        if isinstance(g, WebGame): return g.info                     # year / publisher from browser_games.json
+        if isinstance(g, OutsideGame): return g.info                     # year / publisher from browser_games.json
         db = g.system or ""
         with self.lock: m = self.data.get(db)
         if not m: return None

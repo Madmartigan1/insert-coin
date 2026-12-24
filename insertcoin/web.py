@@ -3,22 +3,19 @@ import functools, http.server, json, os, shutil, signal, subprocess, threading, 
 from paths import APPDIR, CONFDIR, slash
 from insertcoin import procs
 from insertcoin.logs import log
-from insertcoin.names import letter_of, sort_key
-from insertcoin.games import Game
+from insertcoin.games import OutsideGame
 
 
-class WebGame(Game):
+class WebGame(OutsideGame):
     """A browser game: a folder with an HTML start page, listed in browser_games.json. Insert Coin serves the
     folder on 127.0.0.1 and opens the page full-screen in a browser (see App.launch_browser)."""
-    __slots__ = ("folder", "start", "art", "info", "buttons")
+    __slots__ = ("start", "buttons")
 
     def __init__(self, spec, playlist):
-        self.folder = slash(os.path.expanduser(spec["folder"]))
+        folder = slash(os.path.expanduser(spec["folder"]))
         self.start = spec.get("start") or "index.html"
-        self.label = spec.get("title") or os.path.basename(self.folder.rstrip("/"))
-        self.path = slash(os.path.join(self.folder, self.start))
-        self.core = None; self.db = playlist; self.system = playlist; self.versions = None
-        self.title = self.label; self.letter = letter_of(self.label); self.key = sort_key(self.label)
+        self.setup(spec.get("title") or os.path.basename(folder.rstrip("/")), folder,
+                   slash(os.path.join(folder, self.start)), playlist)
         art = {k: slash(os.path.join(self.folder, os.path.expanduser(spec[k]))) for k in ("boxart", "title_screen", "snap") if spec.get(k)}
         first = next(iter(art.values()), "")
         self.art = {"Named_Boxarts": art.get("boxart", first), "Named_Titles": art.get("title_screen", first),
@@ -34,9 +31,6 @@ class WebGame(Game):
         """Esc comes back to Insert Coin: in Flash games (the page is ours), unless the game has a button set to Esc.
         HTML5 games may use Esc themselves (their pause), so it's left to them."""
         return self.flash and not uses_esc(self.buttons)
-
-    def thumb(self, kind):
-        return self.art.get(kind, "")
 
 
 def uses_esc(buttons):

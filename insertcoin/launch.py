@@ -3,7 +3,7 @@ import os, pygame, signal, subprocess, sys, time, urllib.parse
 from pygame._sdl2 import controller as sdlc
 from paths import APPDIR, CORES_DIR, HERE, LOGDIR
 from insertcoin.bios import needs_missing, neogeo_bios_missing
-from insertcoin import procs, window
+from insertcoin import mugen, procs, window
 from insertcoin.coreinstall import own_core
 from insertcoin.snes import chip_core
 from insertcoin.logs import log
@@ -64,6 +64,7 @@ class Launcher:
 
     def launch(self, g):
         if isinstance(g, WebGame): return self.launch_browser(g)
+        if isinstance(g, mugen.MugenGame): return self.launch_mugen(g)
         if not g.core:
             self.err("No core is set for this game yet - assign one in RetroArch"); return
         if not os.path.exists(split_archive(g.path)[0]):
@@ -170,6 +171,10 @@ class Launcher:
         pygame.display.init(); self.open_display(); self.rescan_pads(); self.sfx.open()     # (open_display: to the front)
         self.img.cache.clear(); self.prev_bg = None
         pygame.event.clear(); self.hold.clear()
+        self.lists_back()
+
+    def lists_back(self):
+        """Favorites and Recently Played again after a game, staying on the same system and game."""
         sid, gid = self.sys["id"], self.cur_gi()
         self.lib.refresh_specials()
         self.si = next((i for i, s in enumerate(self.lib.systems) if s["id"] == sid), 0); self.gi[sid] = gid
@@ -239,6 +244,43 @@ class Launcher:
         else: self.sfx.open()
         if rc is not None and took < 3 and not quit_by_user: self.err("The browser closed straight away - see browser-last.log")
 
+    def launch_mugen(self, g):
+        """A MUGEN game (Windows): start its own program, and watch the controllers for Select + Start, which closes it
+        and comes back here. The game reads the pad and the keyboard itself, Esc included."""
+        if not os.path.isfile(g.path): self.err("Game file not found"); return
+        self.sfx.play("coin"); self.draw(); self.splash(g, web=True)
+        self.sfx.finish(); self.sfx.close()
+        os.makedirs(LOGDIR, exist_ok=True)
+        ralog = f"{LOGDIR}/mugen-last.log"; keep_previous(ralog)
+        rc = job = None; quit_by_user = False; t0 = time.time()
+        try:
+            log.info("Launch (%s): %s | %s", g.engine, g.label, g.path)
+            self.leave_screen_to_browser()
+            with open(ralog, "w") as out:
+                proc = subprocess.Popen(**mugen.command(g), stdin=subprocess.DEVNULL, stdout=out, stderr=subprocess.STDOUT,
+                                        **procs.on_its_own(), **procs.ends_with_me())
+                job = procs.tie_to_me(proc)                         # this game only: it never outlives Insert Coin
+                quit_by_user = self.watch_quit_combo(proc)
+                if quit_by_user:
+                    log.info("Select + Start: closing the game"); t = time.time()
+                    close_browser(proc.pid)                         # its window is asked to close; forced only if it stays
+                    log.info("The game closed in %.1f s", time.time() - t)
+                rc = proc.wait()
+        except Exception as e:
+            self.err(f"Could not start the game: {e}"); log.exception("MUGEN game failed")
+        finally: procs.untie(job)
+        took = time.time() - t0
+        log.info("MUGEN game ended after %d min %02d s (%s, exit %s)", took // 60, took % 60,
+                 "Select + Start" if quit_by_user else "closed in the game", rc)
+        if rc is not None and took >= 3:
+            try: self.lib.note_launch(g, t0)
+            except Exception as e: log.warning("Could not update Recently Played: %s", e)
+        if self.screen_hidden: self.screen_back_from_browser()
+        elif not pygame.display.get_init(): self.back_from_game()
+        else: self.sfx.open()
+        if rc is not None and took < 3 and not quit_by_user:
+            self.err("The game closed straight away - try starting it from its own folder")
+
     screen_hidden = False
 
     def leave_screen_to_browser(self):
@@ -257,6 +299,7 @@ class Launcher:
         w = Window.from_display_module(); w.show(); w.focus()
         self.screen_hidden = False
         self.rescan_pads(); self.sfx.open(); pygame.event.clear(); self.hold.clear()
+        self.lists_back()
 
     def watch_quit_combo(self, proc, flash=None, asked=None):
         """While the browser runs (Insert Coin has no window then, so no events): read the controllers directly,

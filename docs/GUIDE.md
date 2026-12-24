@@ -12,6 +12,7 @@ together with RetroArch and running it from the source code. For a quick start, 
 - [Controls](#controls)
 - [Built-in player](#built-in-player)
 - [Browser and Flash games](#browser-and-flash-games)
+- [MUGEN games](#mugen-games)
 - [Prerequisites](#prerequisites)
 - [Installation](#installation)
 - [Getting artwork](#getting-artwork-sync_thumbnailspy)
@@ -404,6 +405,27 @@ appears on the home screen after the consoles:
 **Installing Ruffle** (only needed for Flash games): download `ruffle-…-web-selfhosted.zip` from
 [Ruffle's releases](https://github.com/ruffle-rs/ruffle/releases) and unpack it into
 `~/.local/share/insert-coin/ruffle/`, so that `ruffle.js` is directly inside that folder.
+
+## MUGEN games
+
+(Windows only for now.) MUGEN games are fan-made fighting games, each a folder with its own program, made with
+M.U.G.E.N or Ikemen GO. Insert Coin includes neither engine and no games. Unpack each game into its own folder in
+`Documents\MUGEN` (or `MUGEN` in your home folder) and start Insert Coin: a **MUGEN** playlist appears after the
+consoles. A game is called what its folder is called, so rename the folder to rename the game.
+
+- **Quitting:** **Select + Start** closes the game and brings you back; on the keyboard, **Alt + F4**. There's no
+  Insert Coin pause menu, and **Esc** does whatever the game uses it for.
+- **Controllers and screen:** the game reads the pad itself and opens the way it is set up, often in a window. Change
+  the buttons in the game's own options.
+- **Pictures:** Insert Coin has no box art for these games. Put your own in `%APPDATA%\Insert Coin\mugen-art`, named
+  like the game's folder (`Star Clash.png` or `.jpg`).
+- **Games somewhere else:** name the folders in `%APPDATA%\Insert Coin\mugen_games.json`:
+  `{"folders": ["D:/Fighting games"]}`.
+- **A game isn't listed?** It needs its `chars` and `data` folders and its program right inside its folder. If there are
+  several programs and none is called `mugen.exe` or `Ikemen_GO.exe`, Insert Coin doesn't guess; its log says so.
+
+Insert Coin never changes a game's folder (the games write their own logs and settings there). These games are programs
+made by other people: scan what you download before you start it.
 
 ## Prerequisites
 
@@ -809,6 +831,7 @@ can overwrite each other's settings.
 | `~/.config/retroarch/content_history.lpl` | Recently Played |
 | `~/.config/retroarch/database/rdb/*.rdb` | Year and publisher information, and (`--scan`) the checksums and arcade set names games are recognised by (together with Insert Coin's own copy, if any) |
 | `~/.config/insert-coin/browser_games.json` | Your browser and Flash game playlists (optional) |
+| `~/.config/insert-coin/mugen_games.json`, `mugen-art/` | More folders with MUGEN games, and your pictures for them (optional) |
 
 **Writes:**
 
@@ -839,9 +862,10 @@ can overwrite each other's settings.
 | `~/.local/share/applications/insert-coin.desktop`, `~/.local/bin/insert-coin`, `~/.local/share/icons/hicolor/256x256/apps/insert-coin.png` | The AppImage's menu entry, command and icon (written at its start; entries made another way are left alone) |
 | `~/.cache/insert-coin/test-starts.json` | The result of each test start, so later runs only test what is new or changed |
 | `~/.local/share/insert-coin/favorites.json`, `history.json` | Favorites and Recently Played for **Library: Insert Coin**, copied from RetroArch's the first time |
-| `~/.config/insert-coin/played.json` | Favorites and Recently Played for browser games, and the time of each game launch (to place them in Recently Played) |
+| `~/.config/insert-coin/played.json` | Favorites and Recently Played for browser and MUGEN games, and the time of each game launch (to place them in Recently Played) |
 | `~/.local/share/insert-coin/browser/` | The browser profile browser games run in |
 | `~/.local/state/insert-coin/browser-last.log` | The browser's output for the last browser game (`browser-previous.log`: the one before) |
+| `~/.local/state/insert-coin/mugen-last.log` | What the last MUGEN game printed (`mugen-previous.log`: the one before) |
 | `~/.local/state/insert-coin/insert-coin.log` | A log of start-ups, game launches and how each one ended, and any errors (kept to about 1 MB) |
 | `~/.local/state/insert-coin/retroarch-last.log` | RetroArch's detailed log of the last game played (`retroarch-previous.log`: the one before) |
 | `~/.local/state/insert-coin/engine-last.log` | The built-in player's log of the last game it played (`engine-previous.log`: the one before) |

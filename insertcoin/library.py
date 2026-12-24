@@ -7,14 +7,15 @@ import collections, json, os, re, time
 from paths import APPDIR, CONFDIR
 from insertcoin.systems import FRIENDLY, ORDER
 from insertcoin.names import REGION_RANK, ROMAN, rom_stem, tags, title_key
-from insertcoin.games import Game
+from insertcoin.games import Game, OutsideGame
+from insertcoin import mugen
 
 # words in (brackets) that search leaves out: regions, countries and languages
 NOT_TAG_WORDS = set("""usa us u ue ju jp world europe eu e japan j jp asia korea k china taiwan hong kong brazil b
     germany g france f spain s italy i netherlands sweden australia canada uk scandinavia russia en fr de es it ja ko
     zh nl sv no da fi pl ru""".split())
 from insertcoin.retroarch import RetroArch, read_json
-from insertcoin.web import WebGame, load_web_playlists
+from insertcoin.web import load_web_playlists
 
 
 def save_names(dirs=()):
@@ -96,12 +97,12 @@ class Library:
             games.sort(key=lambda g: g.key)
             fn, maker, col = FRIENDLY.get(name, (name.split(" - ")[-1], name.split(" - ")[0], (90, 100, 130)))
             self.systems.append({"id": name, "name": fn, "maker": maker, "color": col, "games": games, "special": None})
-        web = load_web_playlists()                                  # browser games: after the systems
+        web = mugen.load_playlists() + load_web_playlists()         # MUGEN and browser games: after the systems
         self.systems += web
         self.web_index = {g.path: g for s in web for g in s["games"]}
         self.refresh_specials()
 
-    # Browser games can't go into RetroArch's favorites / history (it can't open them), so Insert Coin keeps its
+    # Browser and MUGEN games can't go into RetroArch's favorites / history (it can't open them), so Insert Coin keeps its
     # own: favorites, when each was played, and a short log of every launch, to slot them into Recently Played.
     STATE = "played.json"
 
@@ -118,7 +119,7 @@ class Library:
 
     def note_launch(self, g, t=None):
         """Every game started from Insert Coin, newest last (kept to 300). Browser games also go into 'recent'."""
-        d = self._state(); t = t or time.time(); web = isinstance(g, WebGame)
+        d = self._state(); t = t or time.time(); web = isinstance(g, OutsideGame)
         d["launches"] = (d["launches"] + [{"path": g.path, "web": web, "t": round(t)}])[-300:]
         if web: d["recent"] = ([{"path": g.path, "t": round(t)}] + [r for r in d["recent"] if r.get("path") != g.path])[:60]
         self._save_state(d)
@@ -230,11 +231,11 @@ class Library:
 
     def is_fav(self, g):
         """A favorite, whichever copy of the game was starred."""
-        if isinstance(g, WebGame): return g.path in self.web_favs
+        if isinstance(g, OutsideGame): return g.path in self.web_favs
         return g.path in self.fav_paths or ((g.db or ""), g.label) in self.fav_keys
 
     def toggle_favorite(self, g):
-        if isinstance(g, WebGame):
+        if isinstance(g, OutsideGame):
             d = self._state(); added = g.path not in d["favorites"]
             d["favorites"] = [p for p in d["favorites"] if p != g.path] + ([g.path] if added else [])
             self._save_state(d); self.web_favs = set(d["favorites"])

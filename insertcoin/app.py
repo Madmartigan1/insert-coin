@@ -3,7 +3,8 @@ import os, platform, pygame, shutil, sys, time
 from pygame._sdl2 import controller as sdlc
 from insertcoin import __version__, procs, window
 from insertcoin.logs import log, start_log
-from insertcoin.web import WebGame
+from insertcoin.games import OutsideGame
+from insertcoin.mugen import SYSTEM as MUGEN
 from insertcoin.library import Library
 from insertcoin.ownlib import library_count, library_mark, open_source
 from insertcoin.cores import not_builtin_systems
@@ -71,7 +72,8 @@ class App(Pads, Launcher, Screens, FirstRun, PadScreen, PairScreen):
         self.in_results, self.rsel = False, 0          # the pad is on the list of games beside the keyboard, at rsel
         self.clock = pygame.time.Clock(); self.bg = None
         if self.lib_note: self.say(self.library_message(), 4.0)
-        if not self.lib.systems and not shot: self.start_firstrun()      # no games yet: set up
+        # no games yet: set up (MUGEN games show up by themselves, so they don't count)
+        if all(s["special"] or s["id"] == MUGEN for s in self.lib.systems) and not shot: self.start_firstrun()
         elif not shot: self.resume_background()                          # a setup run cut short by a restart
 
     # -- display / input
@@ -326,7 +328,7 @@ class App(Pads, Launcher, Screens, FirstRun, PadScreen, PairScreen):
         """Star or unstar a game: the one given (search results beside the keyboard), else the chosen one."""
         g = g or (self.cur_game() if self.screen_mode == "games" else None)
         if not g: return
-        if not isinstance(g, WebGame) and procs.program_running("retroarch"):
+        if not isinstance(g, OutsideGame) and procs.program_running("retroarch"):
             self.err("Close RetroArch first to change favorites"); return
         added = self.lib.toggle_favorite(g)
         self.sfx.play("fav_on" if added else "fav_off")

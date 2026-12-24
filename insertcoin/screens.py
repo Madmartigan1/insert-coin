@@ -3,7 +3,7 @@ import os, pygame, random, re, time
 from insertcoin.systems import FRIENDLY
 from insertcoin.controllers import GLYPHS, QUIT_COMBO, SETUP_STEPS
 from insertcoin.names import split_archive, tags
-from insertcoin.web import WebGame
+from insertcoin.games import OutsideGame
 from insertcoin.draw import H, W, magnifier, n_games, rrect, shade, star, text, wrap
 class Screens:
 
@@ -185,7 +185,7 @@ class Screens:
             t = [x for x in tags(g.label) if len(x) < 30][:2]
             info += t
             if info: text(self.screen, self.fonts(28), "  ·  ".join(info), (cx, 846), (205, 210, 225), anchor="midtop", maxw=1250)
-            if not g.core and not isinstance(g, WebGame):
+            if not g.core and not isinstance(g, OutsideGame):
                 text(self.screen, self.fonts(24), "No core assigned", (cx, 892), (240, 150, 120), anchor="midtop")
             elif g.versions:                                        # "3 versions · (X) to choose", with this pad's own X button
                 f1, f2 = self.fonts(26, True), self.fonts(26)

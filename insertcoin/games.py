@@ -18,3 +18,19 @@ class Game:
 
     def thumb(self, kind):
         return thumb_path(self.db, self.label, kind)
+
+
+class OutsideGame(Game):
+    """A game another program runs (a browser game, a MUGEN game): Insert Coin starts that program and waits for it.
+    Neither the emulators nor RetroArch can open these, so their favorites and history are Insert Coin's own
+    (played.json). art: a picture's path per kind; info: [year, publisher] or None."""
+    __slots__ = ("folder", "art", "info")
+    esc_quits = False                                               # Esc belongs to the game
+
+    def setup(self, label, folder, path, system):
+        self.label, self.folder, self.path = label, folder, path
+        self.core = None; self.db = system; self.system = system; self.versions = None
+        self.title = label; self.letter = letter_of(label); self.key = sort_key(label)
+
+    def thumb(self, kind):
+        return self.art.get(kind, "")
