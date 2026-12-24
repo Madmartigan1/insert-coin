@@ -1,6 +1,6 @@
 """MUGEN games: finding their folders, listing them, and starting and closing their programs. All made up."""
 import support as S  # noqa: F401  (must come first: points HOME etc. at a temp dir)
-import json, os, sys, time, unittest
+import json, os, sys, time, types, unittest
 from unittest import mock
 import paths
 from insertcoin import launch, library, mugen, procs
@@ -19,7 +19,8 @@ def game(name, exes=("mugen.exe",), files=("data/mugen.cfg",), top=TOP, dirs=("c
 class OnWindows(unittest.TestCase):
     def setUp(self):
         S.reset()
-        p = mock.patch.object(mugen.procs, "WINDOWS", True); p.start(); self.addCleanup(p.stop)
+        p = mock.patch.object(mugen, "procs", types.SimpleNamespace(WINDOWS=True)); p.start()   # only here: programs still start
+        self.addCleanup(p.stop)
 
     def found(self): return {g.title: (os.path.basename(g.path), g.engine) for g in mugen.find_games()}
 
