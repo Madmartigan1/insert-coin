@@ -5,7 +5,7 @@ minor versions add features and patch versions fix bugs (before 1.0, minor versi
 things work).
 Each version is also a [GitHub Release](https://github.com/Madmartigan1/insert-coin/releases).
 
-## [Unreleased]
+## [1.2.4] — 2026-12-23
 
 ### Fixed
 - Flash games ignored the keyboard, so a game played without a controller could get stuck at a screen
