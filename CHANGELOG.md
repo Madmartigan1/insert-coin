@@ -10,6 +10,7 @@ Each version is also a [GitHub Release](https://github.com/Madmartigan1/insert-c
 ### Added
 - **MUGEN games** have their own playlist (Windows): put each game's folder in a `MUGEN` folder in your
   Documents and it shows up by itself, with favorites, Recently Played and search. Select + Start comes back.
+  With an Xbox-type controller, Player 1's D-pad and six arcade buttons are set for you.
 
 ### Fixed
 - Recently Played was not up to date right after a browser game on Windows.

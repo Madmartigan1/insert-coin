@@ -5,7 +5,8 @@ others: https://github.com/ikemen-engine/Ikemen-GO). Neither engine comes with I
 Windows only for now: the programs in these folders are Windows ones.
 
 Insert Coin looks in the MUGEN folder of the player's home and Documents folders, and in the folders named in
-mugen_games.json in the config folder: {"folders": ["D:/Fighting games"]}. It never writes in a game's folder."""
+mugen_games.json in the config folder: {"folders": ["D:/Fighting games"]}. In a
+game's folder it only changes Player 1's buttons (insertcoin/mugenpad.py)."""
 import json, os
 from paths import CONFDIR, HOME, native, slash
 from insertcoin import procs

@@ -3,7 +3,7 @@ import os, pygame, signal, subprocess, sys, time, urllib.parse
 from pygame._sdl2 import controller as sdlc
 from paths import APPDIR, CORES_DIR, HERE, LOGDIR
 from insertcoin.bios import needs_missing, neogeo_bios_missing
-from insertcoin import mugen, procs, window
+from insertcoin import mugen, mugenpad, procs, window
 from insertcoin.coreinstall import own_core
 from insertcoin.snes import chip_core
 from insertcoin.logs import log
@@ -255,6 +255,7 @@ class Launcher:
         rc = job = None; quit_by_user = False; t0 = time.time()
         try:
             log.info("Launch (%s): %s | %s", g.engine, g.label, g.path)
+            log.info("Player 1's buttons: %s", mugenpad.set_up(g))
             self.leave_screen_to_browser()
             with open(ralog, "w") as out:
                 proc = subprocess.Popen(**mugen.command(g), stdin=subprocess.DEVNULL, stdout=out, stderr=subprocess.STDOUT,

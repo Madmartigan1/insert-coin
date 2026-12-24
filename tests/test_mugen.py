@@ -87,7 +87,7 @@ class Starting(OnWindows):
         d = game("Comet Fighters"); g = mugen.find_games()[0]
         m = mock.MagicMock(screen_hidden=True); m.watch_quit_combo = quits
         cmd = {"args": [sys.executable, "-c", code], "cwd": d}
-        with mock.patch.object(mugen, "command", lambda g: cmd), mock.patch.object(launch, "close_browser", lambda pid: os.kill(pid, 15)):
+        with mock.patch.object(mugen, "command", lambda g: cmd), mock.patch.object(launch.mugenpad, "set_up", lambda g: "x"), mock.patch.object(launch, "close_browser", lambda pid: os.kill(pid, 15)):
             launch.Launcher.launch_mugen(m, g)
         return m, d
 

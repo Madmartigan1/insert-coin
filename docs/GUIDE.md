@@ -415,8 +415,13 @@ consoles. A game is called what its folder is called, so rename the folder to re
 
 - **Quitting:** **Select + Start** closes the game and brings you back; on the keyboard, **Alt + F4**. There's no
   Insert Coin pause menu, and **Esc** does whatever the game uses it for.
-- **Controllers and screen:** the game reads the pad itself and opens the way it is set up, often in a window. Change
-  the buttons in the game's own options.
+- **Screen:** the game opens the way it is set up, often in a window.
+- **Controllers:** each game comes with button numbers made for its maker's controller. With an Xbox-type controller,
+  Insert Coin sets Player 1's before the game starts: the **D-pad** moves, **X, LB, RB** are the light, medium and heavy
+  punch (MUGEN's x, y, z), **Y, A, B** the kicks (a, b, c). Some games use only four attacks. Buttons you save in the
+  game's own options afterwards are kept. Another layout, or none, goes in `mugen_games.json`:
+  `"buttons": {"y": "Y", "z": "RB", "a": "A", "b": "B", "c": "LB"}`, or `"buttons": false`. With other controllers,
+  use the game's own options.
 - **Pictures:** Insert Coin has no box art for these games. Put your own in `%APPDATA%\Insert Coin\mugen-art`, named
   like the game's folder (`Star Clash.png` or `.jpg`).
 - **Games somewhere else:** name the folders in `%APPDATA%\Insert Coin\mugen_games.json`:
@@ -424,7 +429,9 @@ consoles. A game is called what its folder is called, so rename the folder to re
 - **A game isn't listed?** It needs its `chars` and `data` folders and its program right inside its folder. If there are
   several programs and none is called `mugen.exe` or `Ikemen_GO.exe`, Insert Coin doesn't guess; its log says so.
 
-Insert Coin never changes a game's folder (the games write their own logs and settings there). These games are programs
+In a game's folder Insert Coin changes only those buttons (in `data\mugen.cfg`, or `save\config.json` for Ikemen GO),
+after copying the file as it was to `%LOCALAPPDATA%\Insert Coin\mugen-originals`. To have Insert Coin set the buttons again
+after you saved your own, delete `%APPDATA%\Insert Coin\mugen-buttons.json`. These games are programs
 made by other people: scan what you download before you start it.
 
 ## Prerequisites
@@ -831,7 +838,7 @@ can overwrite each other's settings.
 | `~/.config/retroarch/content_history.lpl` | Recently Played |
 | `~/.config/retroarch/database/rdb/*.rdb` | Year and publisher information, and (`--scan`) the checksums and arcade set names games are recognised by (together with Insert Coin's own copy, if any) |
 | `~/.config/insert-coin/browser_games.json` | Your browser and Flash game playlists (optional) |
-| `~/.config/insert-coin/mugen_games.json`, `mugen-art/` | More folders with MUGEN games, and your pictures for them (optional) |
+| `~/.config/insert-coin/mugen_games.json`, `mugen-art/` | More folders with MUGEN games, their button layout, and your pictures for them (optional) |
 
 **Writes:**
 
@@ -866,6 +873,7 @@ can overwrite each other's settings.
 | `~/.local/share/insert-coin/browser/` | The browser profile browser games run in |
 | `~/.local/state/insert-coin/browser-last.log` | The browser's output for the last browser game (`browser-previous.log`: the one before) |
 | `~/.local/state/insert-coin/mugen-last.log` | What the last MUGEN game printed (`mugen-previous.log`: the one before) |
+| `~/.config/insert-coin/mugen-buttons.json`, `~/.local/share/insert-coin/mugen-originals/` | The buttons Insert Coin set in each MUGEN game, and the games' settings files as they were before |
 | `~/.local/state/insert-coin/insert-coin.log` | A log of start-ups, game launches and how each one ended, and any errors (kept to about 1 MB) |
 | `~/.local/state/insert-coin/retroarch-last.log` | RetroArch's detailed log of the last game played (`retroarch-previous.log`: the one before) |
 | `~/.local/state/insert-coin/engine-last.log` | The built-in player's log of the last game it played (`engine-previous.log`: the one before) |
